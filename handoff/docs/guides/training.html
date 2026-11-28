@@ -517,6 +517,23 @@
     preview's <code>problem</code> is the sentence above (409) for what would still be left out without the capability.
     The record's and the preview's <code>base</code> keep <code>classes_left_out</code>; the dataset route answers it
     too. The bundle is never written.</li>
+    <li id="train-from-model-job-bundle"><b>From an existing model — a model whose job had a bundle, the hub</b> (§88.2,
+    U254 follow-up, S127, 2026-11-29). A model made by a hub job that itself started from a bundle (prod: hub job 105 =
+    bundle Abdomen 2.0.0, 266 train / 12 valid, + Kidney_Cortex items → Abdomen 2.0.2) is a <b>job</b> row, but it was
+    trained on the bundle too. Until S127 the hub took only that job's items as the base, so a job from such a model
+    lost the bundle (hub job 106: <code>cohort.base</code> null at the executor). Now the job row carries the bundle on:
+    the list's <code>train_n</code> / <code>valid_n</code> count the job's items <b>plus</b> the bundle's rows (minus what
+    the earlier job left out) and the row gains <code>bundle {name, version, train_n, valid_n}</code>; the dataset route
+    lists the job's rows, then the bundle's, and answers <code>bundle {name, version}</code>; the preview's
+    <code>base_train_n</code> / <code>base_valid_n</code> count both, with <code>base_bundle_train_n</code> /
+    <code>base_bundle_valid_n</code> for the bundle part (the summary's <i>model's data</i> line); the record's
+    <code>cohort.base</code> keeps <code>bundle {dataset, drop, train_n, valid_n, rois_added, classes_left_out}</code>
+    (so a model of that job carries the same bundle again); the executor gets the job's rows as items plus
+    <code>cohort.base {kind: bundle, name, version, drop}</code> — the earlier job's drop plus the bundle rows left out
+    now. A bundle row is left out like any row (its <code>ref</code>); leaving every bundle row out removes the bundle
+    (the job's items alone). Such a base needs <code>dataset_base</code> (else the row is unusable and the job refused
+    with <i>executor does not take a model's dataset yet</i>) and, when the earlier job added ROIs the bundle lacks,
+    <code>dataset_base_added_rois</code>.</li>
     <li id="train-from-model-added-rois-web"><b>From an existing model — the Target ROIs panel</b> (v1.91 §100.1, U216,
     web W84). Once a model is picked, the <b>Data</b> step shows <b>대상 ROI / Target ROIs</b>: the model's classes as
     chips marked <i>모델 / from the model</i> (a lock, not removable), the added ROIs as chips marked <i>추가 / added</i> with
