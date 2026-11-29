@@ -318,7 +318,19 @@
     <code>service</code> lane and owner count back for the whole wait, as the capacity wait does (D224). It keeps the Ray
     job id on its own row and <b>re-attaches after an executor restart</b> (§54 amended, D236): the log says
     <code>re-attached to &lt;ray job&gt; after an executor restart</code>, and the deadline still counts from the first start.
-    A resume clears the stored id, so a wait after a re-run submit follows the new Ray job.</li>
+    A resume clears the stored id, so a wait after a re-run submit follows the new Ray job.
+    <span id="e-j96"><b>The deadline does not end a healthy training</b> (E-J96, U255 — 2026-11-29).</span> The deadline
+    guards against a training that hangs or never starts. It is not a time limit on one that is still learning.
+    Hub job 96 shows why: TotalBone, 1191 cases, 62 classes, about 1592 s per epoch and about 4590 s every 50th, on a
+    GPU at 99 % on its own node. It would have been near epoch 730 of 1000 at its 336-hour deadline, and the timeout
+    would have failed the stage and skipped export while Ray kept training. Past the deadline the wait now goes on
+    while the trainer keeps writing <code>training_log.json</code>. The log says once
+    <code>deadline … passed while the training progresses (epoch N logged M min ago …)</code>. The wait times out only
+    when no epoch has arrived within the stall window: 6 h, or 3 × the longest gap between two logged epochs if that
+    is longer. That log line reads <code>timed out: no epoch for … h</code>, and with no epoch logged at all it reads
+    <code>timed out: no epoch logged by the trainer</code>; neither polls Ray again. Code:
+    <code>trainstop.progress</code> / <code>past_deadline</code>, <code>runner._await_training</code>; tests
+    <code>test_wait_deadline.py</code>.</li>
     <li id="oom-retry"><b>A CUDA out-of-memory retries at half the batch size</b> (v1.39 §48.2, D249 — 2026-10-21):
     when the Ray training ends <code>FAILED</code> with <code>OutOfMemoryError</code> / <code>CUDA out of memory</code>
     in its status message or the tail of its driver log, <i>Wait for training</i> does not fail. It builds the
