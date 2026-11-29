@@ -1434,6 +1434,15 @@
     DSC · HD95 and the number of ROIs measured appears only when at least one ROI was measured
     (<a href="../components/hub.html#s96-metrics-measured">hub › S96</a>,
     <a href="../components/hub.html#web-release-unmeasured">W83</a>).</li>
+    <li id="lesion-metrics"><b>Per-lesion scores and kept predictions (§124, A-GTV2).</b> Two calculator options, set per
+    queue job: <code>OS_LESION_METRICS=1</code> adds per-lesion fields to every ROI of a case, scored on the same arrays as the
+    DSC (<code>inference/lesion_metrics.py</code>: a lesion = a 3-D connected component, 26-connectivity;
+    <code>lesions_ref</code>, <code>lesions_found</code> = reference lesions any predicted voxel overlaps,
+    <code>sensitivity</code> = found / reference, <code>fp_components</code> = predicted components that touch no reference);
+    <code>OS_SAVE_PRED_DIR</code> keeps each validation case's prediction as a uint8 label map with the image's own array order
+    and affine (<code>/mnt/deploy/metrics/&lt;family&gt;/&lt;mv&gt;/&lt;dv&gt;/PRED/&lt;case&gt;.nii.gz</code>). The GTV models were rerun
+    this way into a scratch folder; <code>lesion_metrics.py merge</code> compared each case's DSC with the stored one and added
+    only the lesion fields to the stored results (<a href="../components/ai-pipeline.html#gtv-profile">ai-pipeline › GTV</a>).</li>
     <li><b>Leaked cases are left out.</b> Validation cases the model trained on (same DICOM series, or identical image
     content) are skipped and listed as excluded; the training split comes from the hub's record of the job that produced
     the weights. Label states (§6.12) do not change what is scored.</li>

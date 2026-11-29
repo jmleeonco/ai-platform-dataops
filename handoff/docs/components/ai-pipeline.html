@@ -116,7 +116,13 @@
     US / Others / Total, patients), one Test row per model over <i>all</i> its evaluated test cases (counts, mean GT volume,
     size, criteria, mean and sample SD of DSC, 95% HD and MSD = <code>asd_mm</code>), RA's Source_GTV rows,
     <code>definitions</code> and <code>missing[]</code> (what the data does not carry, and why). Sensitivity and false-positive
-    rate per lesion stay empty: no prediction is stored (calculate.py scores in memory).
+    rate per lesion (A-GTV2): <code>scripts/gtv_lesion_rerun.py enqueue | status | merge</code> reruns each GTV model's test
+    cases valid-only on the queue with <code>OS_LESION_METRICS=1</code> and predictions kept in <code>PRED/</code> (a job's
+    <code>extra_env</code>, only those two keys), into <code>instance/gtv_rerun/</code>; <code>merge</code> checks the rerun DSC per
+    case and adds the lesion fields to the stored results. The reply then carries <code>sensitivity_mean/_sd/_n</code>,
+    <code>fp_mean/_sd/_n</code> (false-positive components per case), <code>lesions_ref</code>, <code>lesions_found</code>, and the
+    workbooks columns P–S. A series with an older duplicate result file (GTV_MR_Brain: 62 files named by patient id from
+    before the 2026-09 naming fix) counts once.
     Workbooks: POST <code>spec/xlsx-jobs</code> {variant: <code>gtv_ra</code> | <code>gtv_boost</code>} →
     <code>data_profile_&lt;date&gt;_GTV.xlsx</code> / <code>…_GTV_FDA target(Ideal).xlsx</code>. Each is RA's workbook
     (<code>data/ra_profile/OncoStudio_AI_Model_Data_profile_GTV.xlsx</code>, config <code>RA_GTV_TEMPLATE</code>) reduced to
