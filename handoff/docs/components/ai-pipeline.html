@@ -489,7 +489,19 @@
   the newest one, then the upcoming set applied on top of that line as the last <code>lines[]</code> entry <code>{line: "upcoming",
   state: "upcoming", build: null, …}</code>. <code>target_state</code> is upcoming, <code>target_build</code> null, plus <code>candidate</code>.
   Every signed-in role (§115; the public principal 401 <code>sign_in_required</code>, before A37 403 <code>admin_only</code>);
-  404 <code>no_upcoming</code> when nothing waits.</td></tr>
+  404 <code>no_upcoming</code> when nothing waits. Without <code>base</code> (§125, A39) the base is the upcoming set's
+  <code>base_build</code>.</td></tr>
+  <tr id="a39-upcoming-compare"><td><code>GET spec/compare?target=upcoming[&amp;base=]</code> (§125, A39)</td><td>The DSC / HD95
+  comparison of the upcoming release: <code>base</code> (default: the upcoming set's <code>base_build</code>, today 1.7.0.4) against
+  that build with each upcoming model's rows replaced by the rows of the version it goes to (its released folder's fingerprint,
+  measured like a package on the model's latest deployed data version). Rows as for two packages: <code>change</code>
+  kept / added / removed per ROI, both sides' DSC / HD95 ± SD and n. A side without numbers on the latest data shows what its model
+  version was measured on: <code>base_dv</code> / <code>target_dv</code> name that data version, <code>base_latest_dv</code> /
+  <code>target_latest_dv</code> the latest one it lacks; such a row is <code>uncontrolled</code> (데이터버전 상이). The pair it lacks
+  stays in <code>missing[]</code> when the pair has no result at all. Reply: <code>target</code> upcoming, <code>target_build</code>
+  null, <code>target_state</code> upcoming, <code>upcoming_models[]</code> {family, from_version, to_version, kind}. Every signed-in
+  role; the public principal 401 <code>sign_in_required</code>. Before A39 "upcoming" was looked up as a package folder, so every
+  ROI came back <code>removed</code>.</td></tr>
   </tbody></table></div>
 
   <h2 id="a35-public-downloads">Released models without a login: the public download set (v1.94 §103.1, U220, D380 — A35)</h2>
