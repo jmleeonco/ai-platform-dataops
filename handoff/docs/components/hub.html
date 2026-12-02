@@ -863,7 +863,10 @@ clause compares <code>manifest.assignment_id</code> as a uuid (primary key). Hea
 <section id="jobs">
   <h2>Background jobs</h2>
   <p>User crontab on the platform host, one block written by <code>deploy/setup.sh cron</code>; most lines run for
-  production and dev. Every job records its last result in <code>ops_status</code> (관리 › 시스템).</p>
+  production and dev. Every job records its last result in <code>ops_status</code> (관리 › 시스템).
+  Since S132 (D412) every job runs under <code>python -m jobs.guard [--needs deploy|dcm] --max-s N -- jobs.&lt;name&gt;</code>
+  inside the container: one run in flight per job (a second one logs <i>skipped — the previous run still in flight</i>),
+  skipped while a share it needs is degraded, and ended at its deadline even when stuck in an NFS call.</p>
   <div class="tbl"><table><thead><tr><th>Job</th><th>When</th><th>What it does</th><th>If it fails</th></tr></thead><tbody>
   <tr><td>reconcile_pacs</td><td>every 5 min</td><td>confirms delivered RTSTRUCTs against the PACS index</td><td>disabled until a read-only account exists</td></tr>
   <tr><td>roi_sync</td><td>every 30 min</td><td>reloads the ROI registry file</td><td>the previous registry stays</td></tr>
@@ -877,6 +880,7 @@ clause compares <code>manifest.assignment_id</code> as a uuid (primary key). Hea
   <tr><td>sync_spec_profiles</td><td>:13</td><td>pulls ai-pipeline's regulatory profiles for 인구통계 대조</td><td>the page shows the last pull</td></tr>
   <tr><td>policy_tick</td><td>every 10 min</td><td>fires armed training policies at the executor</td><td>the executor's refusal is shown on the policy</td></tr>
   <tr><td>exec poll (in the app)</td><td>every 30 s</td><td>re-reads unfinished training jobs from the executor (events are the main path), then moves the training loop's iterations on (export → pre-label, evaluation → deploy; v1.28 §41)</td><td>the job page says the executor is unreachable</td></tr>
+  <tr><td>storage-ensure (S132)</td><td>every 5 min</td><td><code>deploy/setup.sh storage-ensure</code>: binds <code>/mnt/deploy</code> and <code>/media/dcmFileBase</code> into each instance's local folder <code>~/.local/share/oncolab-storage/&lt;prod|dev&gt;/{mnt,media}</code> (a one-off helper container with rshared propagation) when they are not bound yet — after a reboot, or a share that was absent</td><td>the helper waits on a hung share (never twice); the hub runs degraded meanwhile</td></tr>
   <tr><td>backup</td><td>03:30 UTC</td><td><code>pg_dump</code> to <code>~/oncolab-backups/</code> (keeps 14)</td><td>an alert on 관리 › 시스템</td></tr>
   </tbody></table></div>
 </section>
@@ -898,7 +902,10 @@ clause compares <code>manifest.assignment_id</code> as a uuid (primary key). Hea
     <li><b>Rollback</b>: retag the previous image (<code>docker tag oncolab-ingest:&lt;commit&gt; oncolab-ingest</code>) and run
     <code>bash deploy/setup.sh prod-restart</code>; migrations only add, so older code runs on the newer schema. Restore the
     dump only if data itself was damaged.</li>
-    <li><b>Health</b>: <code>/api/v1/health</code> on :8790 and :8792 answers status, database and version. <b>Logs</b>:
+    <li><b>Health</b>: <code>/api/v1/health</code> (and <code>/ui/api/health</code>) on :8790 and :8792 answers status,
+    database, version and — S132 (D412) — <code>storage: ok | degraded</code> with <code>storage_since</code> and
+    <code>storage_detail</code> per share (<code>deploy</code> = /mnt/deploy, <code>dcm</code> = /media/dcmFileBase: state,
+    reason, last probe). A degraded share keeps health 200: it is read from the hub's breaker, never from the share. <b>Logs</b>:
     <code>docker logs oncolab-ingest</code> (or <code>-dev</code>); cron jobs in <code>~/oncolab-logs/</code>; each production
     container's log up to its replacement in <code>~/oncolab-backups/logs/</code> (14 days, S10).</li>
   </ol>
@@ -913,6 +920,21 @@ clause compares <code>manifest.assignment_id</code> as a uuid (primary key). Hea
   <div class="note warn"><b>ai-pipeline figures missing on 인구통계 대조</b><span>ai-pipeline only accepts the production token pair; the dev hub reads with that pair (<code>SPEC_PROFILES_SECRET</code>).</span></div>
   <div class="note warn"><b>A job page shows no model although one was registered</b><span>A checkpoint re-export has the same weights as an older run; the page matches by the job's own model hash.</span></div>
   <div class="note warn"><b>A pre-label push times out</b><span>The destination PC is busy or off; the push is retried every 10 minutes.</span></div>
+  <div class="note warn"><b>503 <code>{reason: "storage_unavailable"}</code></b><span>S132 (D412): the NAS share behind
+  <code>/mnt/deploy</code> (or the CIFS share <code>/media/dcmFileBase</code>) did not answer. The container does not bind
+  the shares directly (it starts and restarts while they hang or are missing); every call into them runs in its own thread
+  under a deadline (5 s; at most 8 stuck per share), and a timeout or a failed probe marks the share <i>degraded</i> —
+  then what needs it answers 503 at once: model downloads (<code>/api/v1/models/{md5}/files</code>), release packages and
+  notes, minting a deploy version, the registry csv read. Everything served from the database and the hub's volumes keeps
+  working: login, projects, worklists, assignments, claims, events, label (RTSTRUCT) uploads and downloads
+  (<code>/srv/labels</code>), imports (<code>/srv/imports</code>), pre-labels (<code>/srv/prelabels</code>); the model list,
+  hidden models and the loop's versions fall back to the registry. A probe every 10 s closes it again without a restart.
+  The NAS itself is its owner's to fix.</span></div>
+  <div class="note warn"><b>The hub restarted during label saves (OOM, 768 MB)</b><span>Before S132 the label upload, the
+  pre-label pull and the §11.5 transport copies parsed the whole RTSTRUCT and walked every element: a 15 MB file peaked at
+  975 MB and the kernel killed uvicorn; OncoStudio retried the upload and it happened again (11-26, 11-30, 12-01, 12-02).
+  Now the contours are never parsed (<code>app/rtss_light.py</code>, peak ≈ 2× the file), one such read runs at a time
+  (another waits ≤ 30 s, then 503 <i>retry</i>), and no database connection is held while it runs.</span></div>
   <div class="note warn"><b>Old backups disappeared</b><span>The nightly job keeps the newest 14 dumps including pre-deploy dumps; copy one elsewhere to keep it longer.</span></div>
 </section>
 
