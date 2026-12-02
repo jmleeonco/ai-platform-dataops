@@ -738,6 +738,37 @@
   its teardown wrote a test-tree <code>spec_profile_deployed4</code> and <code>roi_eval_index</code> into production's <code>data/</code> (served
   stale on :5000 until removed; copies in <code>~/aip-backup-2026-11-16-a26/polluted/</code>).</p>
 
+  <h2 id="a-gtv4-storage-guard">A share outage never answers zeros (U266 — A-GTV4, 2026-12-02)</h2>
+  <p>On 2026-12-02, 13:25–16:13 KST, the NAS behind <code>/mnt/deploy</code> failed on 183 (<code>[Errno 107] Transport endpoint is not
+  connected</code>, then stale handles). Every reader of the share skips a file or folder it cannot read, so the GTV profile, the CT / MR
+  profile (<code>spec/profile/all</code>), the model inventory, the package list and the shipped-versions list were rebuilt from "nothing
+  there". All their numbers were 0, and those replies were kept, persisted and exported: the GTV workbook made at 16:07 had only zeros.
+  The cache signature scan also counted the unreadable folders as "0 files", and that signature matched the zero payload.
+  Now <code>app/spec/storage.py</code> guards every build:</p>
+  <ul>
+    <li><b>Probe.</b> It lists <code>METRICS_ROOT</code> (to <code>&lt;m&gt;/&lt;mv&gt;/&lt;dv&gt;</code>), <code>DEPLOY_DATA_ROOT</code> (to
+    <code>&lt;m&gt;/&lt;dv&gt;</code>), <code>MODELS_ROOT</code> (to <code>&lt;m&gt;/&lt;v&gt;</code>) and <code>RELEASE_ROOT</code> (to
+    <code>&lt;v&gt;/&lt;m&gt;</code>): about 0.4 s, memoized for 10 s. Only errors a broken mount gives count as an outage (ENOTCONN, ESTALE, EIO,
+    ETIMEDOUT, EHOST*, ECONN*, ENODEV, ENXIO, …). An absent root (ENOENT) or an unreadable one (EACCES) does not, so tests, the dev instance and an
+    off-host clone work as before.</li>
+    <li><b>Every cached build</b> (<code>metrics_reader._cached</code>, in the request and the stale-while-revalidate rebuild behind it, so
+    every <code>/spec</code>, profile, ROI catalogue and compare aggregate) runs between a full probe before and a quick probe (roots and
+    their children, at most 1 s old) after. An outage raises <code>StorageUnavailable</code> and nothing is memoized or saved; a rebuild
+    behind a read keeps the previous value.</li>
+    <li><b>Signatures.</b> A folder that cannot be listed in an outage makes <code>_compute_signature</code> return "unknown" (the last good
+    signature is kept), never <code>[0, 0.0]</code>.</li>
+    <li><b>Deploy API.</b> A kept or persisted reply (§93.3, A26) is stored only after a quick probe. If the probe fails, the good reply stays
+    and is served, and its file is not rewritten. The A24 snapshots (dashboard, models) keep the previous one. A read with nothing kept answers
+    <b>503</b> <code>{ok:false, detail:"results unavailable, storage", error:"storage_unavailable", path, message}</code> with
+    <code>Retry-After: 60</code>; a slow read's job (§70.3) answers the same. An xlsx job (<code>spec/xlsx-jobs</code>, GTV and CT / MR)
+    fails with that message as its <code>error</code>. A :5000 page shows a 503 page.</li>
+  </ul>
+  <p><b>Clean-up of the outage.</b> The 16:07 workbook and the caches written during the outage (<code>spec_profile_deployed5</code>,
+  <code>model_inventory</code>, <code>spec_packages</code>, <code>deploy_shipped_versions</code>, and the persisted <code>spec/profile/all</code> and
+  <code>spec/profile/gtv</code> replies) were removed and rebuilt from the stored results. Copies are in
+  <code>~/aip-backup-2026-12-02-agtv4/outage-caches/</code>. No stored result was changed. Test: <code>test_deploy_api</code>
+  <code>test_a_profile_built_while_the_share_is_out_fails_and_keeps_the_last_good_reply</code>.</p>
+
   <h2 id="a25-deployed-model">The deployed model of an ROI (§93.2, v1.81, U194, D361 — A25)</h2>
   <p>Several models emit the same ROI (Liver: Abdomen, Bag_Bowel, Kidney, TotalSoftTissue, MR_AbdChest, MR_WholeBody …). The
   <b>deployed</b> one is the model the package's <code>default_roi_presets.json</code> routes the ROI to: the entry's top-level
