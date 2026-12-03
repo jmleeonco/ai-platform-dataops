@@ -94,6 +94,7 @@
   releases only the series that round's sampler froze. A series that already has a pre-label cannot become valid
   (§11.4); a sampler-frozen series leaves the set only on an explicit <i>train</i> mark by a lead; the admin reset on
   the Rounds tab clears everything.</p>
+  <p id="valid-by-source"><b>Validation Dice per source (E-ABD-RUN3, U269).</b> After each evaluate stage, the executor also writes <code>metrics_by_source.json</code> into the run folder and appends one line per source to the stage log. It works from the same per-case <code>predictions.json</code> as the evaluation the hub receives. The sources are <code>bundle</code> (entries of a data bundle used as <code>cohort.base</code>), <code>AMOS</code> (hub items of the AMOS dataset, which has its own labelling convention) and <code>hub</code> (every other hub item). <code>by_dataset</code> breaks the hub items down by dataset, as in §118. Each source lists its cases, case × class pairs, mean Dice and Dice per class. Background and non-finite values are left out. A pooled mean hides a model that gains on one source while it loses on another, as the Abdomen audits E-ABD-CMP and E-ABD-WHY found. The evaluation sent to the hub (§7.2) is unchanged.</p>
   <p>The <b>split hash does not change</b> with label states (D75): it names the role, sample, image series, RTSTRUCT series and image checksum, and the state is information <i>about</i> that RTSTRUCT. The file the pipeline trains from (<code>train_valid_dict.json</code>) is the same format either way.</p>
 </section>
 

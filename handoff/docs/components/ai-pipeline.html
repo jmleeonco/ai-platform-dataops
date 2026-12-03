@@ -795,6 +795,58 @@
   feed cursor nor the snapshot is saved (<code>test_phase2</code> <code>test_a_share_outage_never_changes_the_snapshot</code>). Of the 24
   jobs still waiting, the 19 whose pair already had metrics were cancelled; the 5 unmeasured pairs were kept.</p>
 
+  <h2 id="a-oom">Every evaluation job in its own memory cap (A-OOM, 2026-12-03)</h2>
+  <p>On 2026-12-03 the host ran out of memory twice (11:40 and 12:04 KST). The kernel killed a <code>calculate.py</code> of the queue
+  each time at 38.7 GB RSS, with swap full, inside the site's own scope; ai-training-web's watcher was reaped as well. The jobs were
+  <code>e56ecf49</code> (MR_HNN 1.0.0 × data 2.0.0, validation case 2/17, a 192×512×512 MR: 1.0.0's export runs the softmax and
+  binarisation of its 30 classes at the original resolution on the CPU, about 19 min per case) and <code>e1b4962b</code> (MR_Pelvic
+  1.0.1 × data 1.2.0, training case 126/130, a 1024×1024×420 MR: training cases run only the contrast classifier, whose
+  19-class TotalVessels output comes back at the original resolution). The memory gate checked <code>MemAvailable ≥ 12 GB</code>
+  once, before the start; nothing bounded a job after that.</p>
+  <ul>
+    <li><b>Cap.</b> The worker starts every job with <code>systemd-run --user --scope -p MemoryMax=&lt;cap&gt; -p MemorySwapMax=0</code>
+    (<code>app/spec/runner.py</code>). The cap is <code>MemAvailable − 12 GB</code> at launch in 0.5 GB steps, at most
+    <code>AIPIPELINE_JOB_MEMORY_MAX_GB</code> (32). A job waits while the cap would be below
+    <code>AIPIPELINE_JOB_MEMORY_MIN_GB</code> (12), so it needs 24 GB free to start. <code>AIPIPELINE_JOB_SCOPE=0</code> turns the
+    scope off. Without a user manager the job runs as before and its log says so.</li>
+    <li><b>Kill → failed, no automatic retry.</b> The job's shell outlives a kill inside the scope. Before the exit code it
+    writes the scope's <code>oom_kill</code> count and <code>memory.peak</code>. The worker then marks the job <code>error</code>
+    with <code>failure: "memory"</code> and the cap in its note. Jobs keep <code>memory_max_gb</code> /
+    <code>memory_peak_gb</code>. The automation (<code>pair_admission(auto=True)</code>: change feed, minor-release detector)
+    refuses the pair while its latest finished job is a memory kill (409 <code>memory_failed</code>). A person may still queue it.</li>
+    <li><b>The case is excluded, with its reason.</b> <code>calculate.py</code> writes the case and step to
+    <code>OS_CASE_MARKER</code> before the contrast classifier and before the inference. On a memory kill, the worker records it
+    in <code>memory_exclusions</code>: step <code>con</code> for the classifier, <code>case</code> for the inference. The next
+    run of that pair gets the list (<code>OS_MEMORY_EXCLUDE</code>) and skips that step of that case. The case's result
+    carries <code>excluded: "memory"</code>, <code>excluded_steps</code> and <code>excluded_reason</code>; a skipped
+    inference also gets <code>metrics.error "excluded (memory): …"</code>. <code>pair_progress</code> counts an excluded
+    validation case like a leaked one, so the pair can complete without it.</li>
+    <li><b>The two cases of 2026-12-03</b> are recorded this way. MR_Pelvic 1.0.1 × 1.2.0 skips the contrast classifier of
+    YCC_mr_pelvis_095. MR_HNN 1.0.0 × 2.0.0 skips the inference of ANON842514. Both jobs are marked
+    <code>failure: memory</code>. MR_HNN 1.0.0 needs more than the cap on every case of that data, so a person should decide
+    whether that pair is worth measuring at all.</li>
+  </ul>
+  <p>Tests: <code>test_inference_queue</code> MemoryCapTests (a real scope kills a fake job at 0.25 GB: failed, case excluded,
+  automation refused, a person's run gets the list).</p>
+
+  <h2 id="a-tv-prio">A person's job never waits behind automation (A-TV-PRIO, U272, 2026-12-03)</h2>
+  <p>The user's TotalVessels comparison jobs waited behind automation's evaluations. The user asked "why are they waiting? do
+  them". The queue (<code>app/spec/runner.py</code>) now follows this rule:</p>
+  <ul>
+    <li><b>Order.</b> Queued jobs run non-<code>auto</code> first (a person, the orchestrator, a §98.1 release evaluation), then
+    by age (<code>QUEUE_ORDER = "origin = 'auto', created"</code>). The pick, the queue list (<code>queue_state</code>) and
+    <code>enqueue</code>'s <code>position</code> all use it.</li>
+    <li><b>A running auto job makes room.</b> While a non-auto job waits, the worker stops a running <code>origin=auto</code> job
+    (SIGTERM to its process group, <code>canceled = 2</code>). When it ends, the job goes back to the queue behind the waiting
+    job. Its note reads "사람의 작업 우선 — 그 뒤 다시 실행 (U272, n/m 산출 후)". Its finished per-case results stay as files,
+    and the job is not marked failed or canceled. A running non-auto job is never stopped.</li>
+    <li><b>A share outage is not a failure.</b> When <code>calculate.py</code> exits 75 (configuration on the share still
+    unreadable after its retries, nothing scored), the job goes back to the queue with the note "공유 저장소 대기". The
+    queue then starts nothing for 2 minutes (<code>storage_pause_until</code>). After 30 such tries the job is marked failed.</li>
+  </ul>
+  <p>Tests: <code>test_inference_queue</code> PriorityTests (a manual job passes older queued auto jobs; a running auto job is
+  stopped and requeued, then runs after; a running manual job is never stopped; exit 75 requeues and pauses).</p>
+
   <h2 id="a-gtv4-storage-guard">A share outage never answers zeros (U266 — A-GTV4, 2026-12-02)</h2>
   <p>On 2026-12-02, 13:25–16:13 KST, the NAS behind <code>/mnt/deploy</code> failed on 183 (<code>[Errno 107] Transport endpoint is not
   connected</code>, then stale handles). Every reader of the share skips a file or folder it cannot read, so the GTV profile, the CT / MR

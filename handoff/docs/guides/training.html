@@ -1415,6 +1415,33 @@
     <i>standard</i> evaluation (the model on its family's latest data, or new data with the latest model). It waits for
     free memory and the shared GPU lock, so it never competes with a running training stage. A lead can also queue a pair
     in ai-pipeline's 추론 관리.</li>
+    <li id="eval-memory-cap"><b>Each evaluation has its own memory cap (A-OOM, 2026-12-03).</b> A job runs in its own systemd
+    scope with <code>MemoryMax</code> = what free memory leaves above the host's 12 GB reserve at launch (at most 32 GB) and no
+    swap, so a job that outgrows it dies alone, never the site or a training job. Such a job is marked failed with the reason
+    and is never queued again automatically; the case it was working on (contrast classifier or inference) is recorded, and
+    the next run a person starts skips it and writes the reason into that case's result (<code>excluded: "memory"</code>,
+    <code>excluded_reason</code>; an excluded validation case is reported, not missing, like a leaked one). See
+    <a href="../components/ai-pipeline.html#a-oom">ai-pipeline › A-OOM</a>.</li>
+    <li id="eval-storage-retry"><b>A file the share briefly cannot find is waited for, never scored (A-TV-CMP, 2026-12-03).</b>
+    The NAS answered "no such file" for existing files on 2026-11-27 and 2026-12-03; TotalVessels 2.0.1 lost every validation
+    case of data 2.0.0 to it twice. The calculator now retries a case's image and reference for about a minute before
+    reading them. A file still missing after that leaves the case unscored with <code>error "storage: … (not scored)"</code>,
+    and the next run scores it.</li>
+    <li id="eval-config-guard"><b>A run never starts without its configuration (A-TV-CMP, 2026-12-03).</b>
+    On 2026-12-03 about 25 runs started while the share answered "no such file" for <code>/mnt/deploy/config</code>: 01:23–02:56,
+    11:40, 15:38 and 15:43 KST. Each one read no ROI aliases (<code>roi_names.csv</code>) and no <code>case_meta</code> groups, and it
+    went on without them. In TotalVessels that left Clavicula_L/R without a model channel, so the references were mapped the
+    wrong way. Before the first case, the calculator now retries, for about a minute, every configuration path it needs that sits on a
+    network share: the model and data folders, <code>roi_names.csv</code>, <code>population_rules.csv</code>, the <code>case_meta</code>
+    folder, and the fingerprint and <code>classes.json</code> when their folder lists them. A path that stays unreadable stops the run
+    with exit 75 before anything is written. The queue puts that job back and tries again 2 minutes later. A file that is truly absent from a readable folder is not an error.</li>
+    <li id="eval-short-onehot"><b>A one-hot reference with fewer channels than its classes is read by position (A-TV-CMP, 2026-12-03).</b>
+    When the reference has a background channel 0 and fewer channels than the data's <code>classes.json</code>, and the
+    item names no classes, channel c is class c and the missing trailing classes are absent. TotalVessels data 2.0.0 has 18
+    channels for 19 classes, with no V_Venacava_S. The reference becomes a label map by argmax, so an overlap goes to the
+    lower channel. The stored 2.0.0 results were scored the same way, voxel for voxel. Before this, the calculator refused
+    such a reference (<code>GT one-hot has 18 channels but the model has 19 classes</code>) whenever the model returned one
+    channel per class.</li>
     <li id="release-evaluation"><b>A model release triggers it too (v1.89 §98.1).</b> After the release and its dataset bundle,
     the hub asks ai-pipeline for the full standard evaluation of the released version on that bundle
     (<code>POST /api/v1/deploy/models/{family}/{version}/evaluate</code>); it runs on the same queue and writes
@@ -1483,7 +1510,17 @@
   rendered slice never changes, so a matching <code>If-None-Match</code> gets <code>304</code> from the hub without asking
   the executor. A bad <code>layer</code>, <code>window</code> or plane name → 400 at the hub; the executor's 404 (no
   evaluation yet, no such case, a slice outside <code>n_slices</code>), 410 (<i>evaluation files gone</i> — the run dir was
-  cleaned) and 416 (a plane it does not serve) are passed through with its text. An imported legacy run → 404 <i>no
+  cleaned) and 416 (a plane it does not serve) are passed through with its text. <span id="s134-eval-storage">S134
+  (2026-12-03, §126): the executor's 503 <code>storage_unavailable</code> (its <code>reason</code>, or
+  <code>error</code> / <i>results unavailable, storage…</i> as ai-pipeline words it) stays a 503 with
+  <code>reason: storage_unavailable</code> and the share, path and since it names (<code>app/exec_client.py</code>
+  <code>_error / _storage_unavailable</code>, <code>routes_training._fail</code>) — before S134 every executor 5xx became a
+  502 — so the card shows the §126.1 sentence and reads again instead of saying the files were cleaned up; any other
+  executor 5xx stays 502. The hub keeps no verdict: the next read after the fault is asked again. Whether the run's
+  files are <i>gone</i> (410) is the executor's verdict (<code>backend/app/evalview.py</code> <code>of_run</code>): on
+  2026-12-03 16:10–16:25 KST the NAS answered ENOENT and it said 410 for job 103, whose files were there (ordered to
+  ai-training-web: 410 only for a recorded cleanup or a parent listing without the folder). Test
+  <code>tests/test_eval_storage_s134.py</code>.</span> An imported legacy run → 404 <i>no
   evaluation</i> without asking the executor; the card then stays as before.</p>
   <p id="eval-prerender-hub"><b>v1.45 §56.4 — prerendered samples, hub side.</b> The executor's parameter
   <code>report.eval_prerender_n</code> (<i>Prerendered evaluation samples</i>, integer &ge; 0, default 5: the cases whose
@@ -1602,6 +1639,7 @@
   <div class="tbl"><table><thead><tr><th>What the hub shows</th><th>Why</th><th>What to do</th></tr></thead><tbody>
   <tr><td>"ask an admin to bind your NAS account (관리 › 계정 연결)"</td><td>your hub user has no NAS account link (or, as a viewer, no <i>학습 허용</i>)</td><td>an admin links it on 관리 › 계정 연결</td></tr>
   <tr><td>503 <code>storage_unavailable</code> on submit, deploy defaults or release (S132)</td><td>the NAS share <code>/mnt/deploy</code> does not answer: the next deploy version is read from <code>models/&lt;family&gt;</code> there and is never guessed from the registry alone (it could clash); the job page itself keeps working (an unreachable share = weights <i>unknown</i>, not missing)</td><td>retry when health shows <code>storage: ok</code> again (probed every 10 s, no restart needed); the NAS owner fixes the share</td></tr>
+  <tr><td>the Evaluation card: "the evaluation images are gone (the run's files were cleaned up)", though nothing was cleaned (S134)</td><td>the executor read the NAS while it failed (ENOENT) and took that for a cleanup (its 410); the hub relays the executor's verdict and remembers none</td><td>reload once the NAS answers again (the images come back, e.g. job 103 at 16:26 KST); an executor 503 <code>storage_unavailable</code> shows the storage sentence instead</td></tr>
   <tr><td>409 <code>in_flight</code> — "… is already running as job …"</td><td>one live job per project and template</td><td>wait, cancel it, or pick another template</td></tr>
   <tr><td>409 <code>pipeline_unverified</code></td><td>the pinned research pipeline failed verification</td><td>see 파이프라인; the pipeline owners fix the pin</td></tr>
   <tr><td>Submit training failed: <code>zero_voxel_target: CTVn_LN_Ax_L2_L (requested as CTVn_L2_L), …</code></td><td>no case of the cohort has a contour for that target under any of its names (v1.34 §48) — before 2026-10-18 this trained on a NaN loss and failed later with "exit 1"</td><td>label the target, add its spelling to the registry's or the project's alternative names, or train without it</td></tr>
