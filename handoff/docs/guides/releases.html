@@ -419,10 +419,15 @@
   <a href="../components/hub.html#web-release-compare">hub W82</a>.</p>
   <p id="upcoming-release-report"><b>The upcoming release's report</b> (v2.08 §117, U239, hub S119): the same agent that
   writes a package's report writes one for the upcoming release (Korean and English PDFs, figures), comparing each
-  model's packaged version with its new version. It starts by itself a minute or so after the set changes (a model
-  release, a withdrawal, a new released package) and takes as long as a package report; until it is ready the page
-  shows the part written from the data, marked as being generated. A report is for one set only: when the set changes,
-  the old report is no longer shown and a new one is written. Admins can start it again by hand.</p>
+  model's packaged version with its new version. <b>Since §131 (U281, 2026-12-03) it is written only when an admin
+  presses the button</b> — nothing starts it by itself (no set change, release, package, deploy or start-up). An admin
+  sees <b>리포트 생성 / Generate report</b> (<b>다시 생성 / Regenerate</b> when a report exists) on the upcoming row of
+  <b>배포 › 릴리즈</b> and on the upcoming page, and on a packaged line (1.7.0 on) without a report or with an outdated one;
+  one confirm line says it starts a Claude run of roughly 5–10 USD and 30–90 minutes, with the last run's cost. Until a
+  report exists the page shows the part written from the data. A report is written for one set: when the set changes,
+  the old report stays readable, marked <i>written for another set of models</i>, with the set it was written for and
+  what differs from the current one (models added, removed, new version). Other roles see the state and that note, no
+  button. Details: <a href="../components/hub.html#web-report-button">hub W118</a>.</p>
 <p id="upcoming-release-who"><b>Who sees the upcoming release</b> (v2.06 §115, U237, hub S117): since 2026-11-25 every
   signed-in user (labelers too), not only admins; without a login it stays hidden. The Releases tab shows it as a block
   above the released packages (W97).</p>
