@@ -154,6 +154,26 @@
     evaluated; hovering a point names its job, model, items and DSC. The live-job card still opens its job when you click
     its body — only the project name opens the progress view. A project whose jobs are all still running shows the empty
     state with its job table.</li>
+    <li id="compare-web"><b>Comparing trained models</b> (§129.2, U276, W116): on the Training <i>Dashboard</i> every
+    finished job has a checkbox; with 2 to 6 ticked, <b>Compare</b> opens <code>/training/compare?jobs=&lt;id&gt;,&lt;id&gt;…</code>
+    — an address you can send (<i>Copy link</i>). A finished job's page has <b>Compare with…</b>: pick 1–5 other finished
+    jobs (the same project's first, searchable). The page has four parts. <b>1 · What differs</b>: a column per job — state,
+    train / valid cases, epochs and best epoch, deployed version, finished — then only the settings that are not the same
+    in every job (<code>params_diff</code>). <b>2 · Per class</b>: a row per class, a column per job, DSC or HD95 (toggle);
+    the best in each row is marked ✓ (higher DSC, lower HD95; a tie marks all), and under each value its difference to the
+    <b>baseline</b> job you choose; a last row averages the classes every job has. A switch picks <b>Common cases (n)</b> —
+    the cases every job evaluated and none of them trained on, the default when n &gt; 0 — or <b>Each job's own
+    validation</b>; the cases left out of the common set are listed with the job that trained on them. When n is 0 the page
+    says so and shows the own validations; it never compares on cases a model trained on. <b>3 · Per case</b>: a row per
+    common case, a column per job (mean DSC or one class), sorted by the difference between two jobs you choose
+    (<i>B worse first</i> / <i>B better first</i>); each number opens that job's page with its evaluation viewer on that
+    case. <b>4 · Per class chart</b>: grouped bars of the part-2 numbers. Parts 2 and 3 each have a CSV download. A job
+    without an evaluation is a column with its state and no numbers; the hub's warnings are listed above the parts; one
+    job or more than six in the address shows how to pick them; a 503 <code>storage_unavailable</code> shows the §126.1
+    sentence, never "no evaluation". Usable at phone width (the tables scroll sideways inside their cards). Web:
+    <code>web/src/pages/TrainingCompare.svelte</code>, <code>web/src/components/CompareView.svelte</code>,
+    <code>JobComparePicker.svelte</code>, <code>web/src/lib/compare.js</code>; the hub route is
+    <a href="#compare-hub">§129.1</a>.</li>
     <li id="model-type-web"><b>Model type on the web</b> (v1.47 §63, W19): in <i>Parameters &amp; submit</i> a
     <b>Model type: 3D | 2D</b> choice sits under the pipeline cards (3D — volumes, the default; 2D — slices, the pinned
     pipeline's 2d rule, batch 32); the parameter <code>train.mode</code> leaves the parameter form because the choice owns
@@ -1542,6 +1562,29 @@
   streams the PNG as before; with no answer by then it answers <b>504</b> <i>the training executor did not answer within
   180 s</i> (<code>reason: timeout</code>), which the viewer shows as <i>Could not load slice k (504)</i>. The first slice
   of such a case still takes as long as the executor's volume read.</p>
+  <p id="compare-hub"><b>§129.1 — comparing training jobs, hub side (U276, D421, S137).</b>
+  <code>GET /ui/api/training/compare?jobs=&lt;id&gt;,&lt;id&gt;[,…]</code> (2–6 hub job ids, any signed-in role as the job
+  page; else 400 <i>jobs: 2–6 hub job ids, comma separated</i>, an unknown id 404) puts the jobs side by side from what
+  the hub and the executor already keep (<code>app/training_compare.py</code>, the route in
+  <code>routes_training.py</code>): <code>jobs</code> (name, deploy version, template, state, finished, n_train / n_valid
+  from the job's dataset version, else its cohort, configured epochs, best epoch, <code>deployed</code> = the model folder
+  of its exported md5, <code>evaluated</code>, <code>params_diff</code>), <code>params_keys</code> = only the facts that
+  differ (parameters without the deploy / report bookkeeping, the effective data parameters
+  <code>data.&lt;k&gt; (effective)</code>, the base, the left-out ROIs, the data sources and counts). A case is the executor's
+  <code>sample_id</code> (<code>img:&lt;content hash&gt;</code> — the same image has the same id in every job; no patient
+  identifier, so it is also the <code>label</code>). Each job's per-case rows are the executor's
+  <code>GET /jobs/{id}/metrics</code>; its training list is the <code>split_item</code> rows (role <code>train</code>) of its
+  dataset version. <code>sets.common</code> = the cases every job with per-case rows evaluated; <code>common_clean</code> =
+  those minus any case in a selected job's training list, each named <code>{key, reason: "train_in:&lt;job&gt;", jobs}</code>;
+  n 0 is said in <code>warnings</code>, never replaced by a leaky set. <code>per_class</code>: per class and job
+  <code>own</code> (the job's whole validation: mean, sample SD, n, HD95 mean; the hub's registered per-ROI numbers when the
+  executor has no per-case rows) and <code>common</code> (the clean cases). <code>per_case</code>: one row per clean case —
+  per job its mean DSC, per-class DSC / HD95 and <code>i</code>, the case's index in that job's evaluation viewer (when its
+  stem names exactly one sample). A job without an evaluation (running, legacy, the executor's 404) is listed with its
+  state and no numbers; cleaned-up files (410) say so; unreadable evaluation files answer 503 <code>storage_unavailable</code>
+  (§126) for the whole reply. A job whose training list is unknown (no dataset version, e.g. an executor-only job before
+  its split is registered) is named in <code>warnings</code>: the cases it trained on cannot be excluded. Tests
+  <code>tests/test_training_compare_s137.py</code>.</p>
   <p id="eval-viewer-web"><b>The viewer on the job page</b> (v1.39 §56.3). Once a job's evaluate stage has succeeded,
   its Evaluation card spans the page width and shows a <b>Viewer</b> under the tables (a job imported from the old aitw has
   none). On the left are the validation cases: each shows its id, its overall DSC (the mean over the classes) and one
