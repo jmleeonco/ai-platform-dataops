@@ -829,6 +829,40 @@
   <p>Tests: <code>test_inference_queue</code> MemoryCapTests (a real scope kills a fake job at 0.25 GB: failed, case excluded,
   automation refused, a person's run gets the list).</p>
 
+  <h2 id="a-dataroi">Which ROIs of each dataset a model uses (A-DATAROI, U277, 2026-12-03)</h2>
+  <p>The user asked whether the dataset of a released model is visible, and which of its ROIs are used, because a
+  bundle sometimes takes only a few ROIs of a dataset (relevant classes). Before this change, the case list
+  (<code>spec/data/{m}/{dv}</code>, the "사용된 데이터" window) showed each case's <code>dataset_name</code> and its relevant
+  classes. Nothing grouped them per dataset or marked partial use. A list stored as the text of a dict (Breast 2.3.0,
+  MR_AbdChest) showed no ROIs at all. The release pages open the same window.</p>
+  <ul>
+    <li><b>The matrix</b> (<code>app/spec/roi_usage.py</code>) is read from the bundle's <code>train_valid_dict.json</code>
+    alone. A <b>dataset</b> is the item's <code>dataset_name</code>, else its <code>source</code>, else its
+    <code>folder</code>, else the leading token of <code>patient_id</code> when at least 3 cases share it
+    (<code>attributed_by</code>). <code>source_name</code> comes from the case metadata group that matches. The
+    <b>classes</b> are the model's: the fingerprint of the model version named like the data version, else the newest
+    one. A <b>cell</b> counts the dataset's cases whose relevant classes (<code>relevant-classes</code>, legacy
+    <code>relevant_classes</code> / <code>relevent-classes</code>; a dict, a list or the text of a dict) name the class.
+    Names resolve the way <code>calculate.py</code> resolves them (exact, the ROI registry's aliases, a renamed slot).
+    States are <code>full</code>, <code>partial</code> (n of N) and <code>not_used</code>; <code>absent_n</code> counts
+    <code>absent-classes</code>. A dataset that contributes only some of the model's classes has
+    <code>partial_roi_use: true</code>. A relevant name that matches no model class goes into
+    <code>other_classes</code>.</li>
+    <li><b>Old bundles that store no relevant classes</b> (Abdomen 2.0.0, the Total* 2.0.0 bundles, HNN_22_HELIX …) are
+    marked <code>relevance.state: not_recorded</code> and every cell <code>not_recorded</code>. The trainer then
+    supervises the whole mask. Whether an empty channel means "absent" or "not labelled" is not recorded, so it is never
+    guessed. <code>partly_recorded</code> means only some cases carry a list (Kidney 2.1.0: 75 of 115).</li>
+    <li><b>Served</b> as <code>GET /api/v1/deploy/spec/data/{m}/{dv}/roi-usage</code> (every role, like the other spec
+    reads; <code>?format=csv</code> gives one row per dataset × class) and as <code>GET …/spec/data/roi-usage</code> (every
+    model × data version in brief, released first). On the site: <code>/spec/data/{m}/{dv}/roi-usage[.csv]</code>,
+    and a "데이터셋 × ROI 사용" panel in the "사용된 데이터" window. No patient id, name or image name is in the reply;
+    a rare id prefix is grouped as "other (rare id prefixes)".</li>
+    <li><b>Storage.</b> The build runs inside the A-GTV4 probe. Today's NAS fault answers ENOENT for folders that exist,
+    so the split file, the ROI registry and the case metadata folder are also retried. A path still unreadable gives
+    503 <code>storage_unavailable</code>, never an empty matrix.</li>
+  </ul>
+  <p>Tests: <code>test_deploy_api</code> <code>test_roi_usage_per_dataset_marks_partial_use_and_never_names_a_patient</code>.</p>
+
   <h2 id="a-tv-prio">A person's job never waits behind automation (A-TV-PRIO, U272, 2026-12-03)</h2>
   <p>The user's TotalVessels comparison jobs waited behind automation's evaluations. The user asked "why are they waiting? do
   them". The queue (<code>app/spec/runner.py</code>) now follows this rule:</p>
