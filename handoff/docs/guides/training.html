@@ -259,6 +259,25 @@
   <code>GET /ui/api/projects/{id}/loop</code> (the app: <code>GET /api/v1/projects/{code}/loop</code>); Train is
   <code>POST /ui/api/projects/{id}/loop/train</code>. Each iteration is a <a href="rounds.html#iterations">round</a>
   record with its metrics.</p>
+  <h3 id="template-names">The four pipeline templates, named by what the job does (W120, U283, 2026-12-03)</h3>
+  <p>The user found <i>Train once → evaluate</i> unclear and misleading, so the web names the four templates people start
+  by what the job does, in English and Korean (the web's names win over the executor's Korean titles and over
+  <code>title_en</code>). Each has one short line: the Dashboard's tooltip on a job (<i>name — line</i>), under the
+  template in the Training wizard, and on the job page under its heading, followed by the job's <b>stages in order</b>
+  (the job's own stages, else the template's steps: the two training stages as one <i>Train</i>, the evaluation report
+  with the evaluation, the HTML previews not listed, a skipped stage struck through; a pre-label job's <code>evaluate</code>
+  stage that predicts reads <i>Predict</i>).</p>
+  <table>
+    <tr><th>id</th><th>Old label</th><th>New (en / ko)</th><th>Line</th></tr>
+    <tr><td><code>once</code></td><td>Train once → evaluate</td><td>Full training / 전체 학습</td><td>Prepare the data, train to the end, export the model, evaluate on the validation cases. No pre-labels.</td></tr>
+    <tr><td><code>hub_loop</code></td><td>Project loop: train → evaluate → pre-label</td><td>Full training + pre-labels / 전체 학습 + 초벌</td><td>Train on the project's approved labels, export and evaluate the model, then pre-label the project's new series for its labelers. Usually started by the project's policy.</td></tr>
+    <tr><td><code>hub_checkpoint</code></td><td>Evaluate an existing checkpoint → pre-label</td><td>Evaluate an existing model + pre-labels / 기존 모델 평가 + 초벌</td><td>No training (no GPU): evaluate an existing model on the project's approved labels, then pre-label the project's series.</td></tr>
+    <tr><td><code>prelabel_only</code></td><td>Pre-label series with an existing model</td><td>Pre-labels only / 초벌만</td><td>No training, no evaluation: an existing model pre-labels the series a labeling round chose and sends them to the hub.</td></tr>
+  </table>
+  <p>The same names appear in the project's automation and round policy template choices, the loop settings and the
+  Default pipeline line. Other templates (e.g. the example) keep their names. Labeling-web:
+  <code>web/src/lib/trainpanel.js</code> (<code>NAMED_TEMPLATES</code>, <code>templateTitle</code>, <code>templateLine</code>,
+  <code>templateTip</code>, <code>templateSteps</code>), locale groups <code>tpl.*</code> and <code>tplstep.*</code>.</p>
   <h3 id="train-page"><span id="training-view"></span>Training: Dashboard and the Training wizard</h3>
   <p><b>Menu.</b> The Training group has two entries: <i>Dashboard</i> and <i>Training</i>. Models, Datasets,
   Evaluations, Releases, Run records, ROI registry, Reconciliation and Pipeline are not in the menu; their pages open from

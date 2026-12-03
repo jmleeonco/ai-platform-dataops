@@ -312,6 +312,9 @@
   deadline. While that share does not answer, the loop's page and the round tick read them from the hub's registry, but a
   deploy that needs the <i>next</i> version waits (503 <code>storage_unavailable</code>; the tick retries) — a version is
   never minted without the share. Pre-labels are pulled from the hub's own volume and are not affected.</p>
+  <p>The round policy's template choice shows the templates by what the job does (W120: <i>Full training + pre-labels</i>
+  for <code>hub_loop</code>, <i>Evaluate an existing model + pre-labels</i> for <code>hub_checkpoint</code>, …; see
+  <a href="training.html#template-names">Training › template names</a>).</p>
   <p>While the round is <b>labeling</b>, the hub checks every 10 minutes (<code>round_tick</code>): when the round's
   delivered-or-later share reaches the policy's ratio (default 90 %) <b>and</b> every validation series is labeled, it
   starts training itself (<code>requested_by app:hub</code>): the project's label set in the policy's label states (default
