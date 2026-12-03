@@ -738,6 +738,61 @@
   its teardown wrote a test-tree <code>spec_profile_deployed4</code> and <code>roi_eval_index</code> into production's <code>data/</code> (served
   stale on :5000 until removed; copies in <code>~/aip-backup-2026-11-16-a26/polluted/</code>).</p>
 
+  <h2 id="a-minor-detector">A new middle version of a model is detected and drafted as a release (U270 — A-MINOR, 2026-12-03)</h2>
+  <p>User rule: when a model family's middle version goes up under <code>/mnt/deploy/models/&lt;family&gt;/</code>, the platform treats it
+  as a release and prepares the documents without being asked. This also applies when a researcher deployed the folder outside this
+  framework. Publishing is still done by a person: the detector never writes <code>/mnt/deploy/release</code>, creates no model release and
+  creates no package. Code: <code>app/spec/minor_release.py</code>.</p>
+  <ul>
+    <li><b>Rule.</b> For every family the current product release ships, the detector looks at the newest <code>x.y.z</code> folder of
+    that family (weights + fingerprint, not hidden). It must have the <b>same first and a higher middle number</b> than the shipped
+    version, and other weights (md5). The current product release is the newest released line's current build, today 1.7.0.4. The
+    shipped version comes from its <code>RELEASE.json</code> <code>changes.models[]</code>; for a legacy folder, from the pinned
+    fingerprints. A patch bump, a new major and a family the product does not ship are outside the rule.</li>
+    <li><b>Schedule.</b> <code>automation.tick</code> runs the detector in the queue-worker process (production :5000) every 15 min, in a
+    thread of its own; the first pass runs at start-up. Each pass first runs a fresh storage probe (<code>storage.require(max_age=0)</code>,
+    A-GTV4) and lists the folders directly, with no cached listing. During an outage, or with a missing models or release root, it
+    decides nothing. <code>MINOR_RELEASE_DETECTOR=0</code> turns it off.</li>
+    <li><b>Handled once.</b> The marker is <code>&lt;RELEASE_DRAFTS_ROOT&gt;/&lt;family&gt;/&lt;version&gt;/DETECTED.json</code>, by default
+    <code>data/release_drafts/</code> (gitignored, kept by the nightly backup). When the same md5 is seen again, the detection is known:
+    its documents are rebuilt only when their inputs changed. New weights in the same folder make a new detection (<code>history[]</code>).
+    The state stays <code>draft</code> until a released package ships the version (<code>released</code>), a newer version takes its
+    place (<code>superseded</code>) or the folder goes away (<code>gone</code>).</li>
+    <li><b>Documents</b> in the draft folder: <code>RELEASE_NOTES_DRAFT.md</code> (classes added, removed or replaced per channel;
+    fingerprint differences; train and valid counts of the data versions; valid DSC / HD95 per class and the mean, shipped vs new);
+    <code>metrics_compare.csv</code>; <code>profile_rows.csv</code> (the family's rows of the 인허가 프로파일, <code>spec/profile/all</code>,
+    which already lists every model at its latest version, A27); <code>data_profile_&lt;family&gt;_&lt;version&gt;_&lt;dv&gt;.xlsx</code> (the
+    model's data profile workbook) and <code>data_profile_all_&lt;date&gt;.xlsx</code> (every deployed model).</li>
+    <li><b>Evaluation.</b> The new version is measured on its data version (the bundle named like it, else the newest). The per-class
+    delta uses a data version both versions have numbers on, so it is a controlled comparison. A missing pair is queued on the
+    normal queue (origin <code>auto</code>: GPU flock, memory gate, leak guard, daily auto cap). A pair that already has results is
+    never run again.</li>
+    <li><b>Candidate entry.</b> <code>releases/upcoming</code> lists the detected version (<code>source: "detected"</code>,
+    <code>draft: "releases/detected/{family}/{version}"</code>, its last step's memo says it has no model-release record). The other
+    rows carry <code>source: "model_release"</code>. The virtual <code>upcoming</code> line, <code>releases/changes?target=upcoming</code>
+    and <code>spec/compare?target=upcoming</code> follow. A family in <code>MINOR_RELEASE_DOCS_ONLY</code> (default <code>Kidney</code>:
+    the user reserved the Kidney swap) gets documents only: no candidate entry and no queued evaluation.</li>
+    <li><b>Notice.</b> A STATUS line <code>NOTICE: release detected (U270 A-MINOR) — …</code> is posted once per detection
+    (<code>MINOR_RELEASE_STATUS_POST</code>, default onco-mlops <code>scripts/post.sh</code>; <code>""</code> = none, as on the dev
+    instance). Signed-in users see a banner on every :5000 page and the page <code>/releases/detected</code>. The hub reads
+    <code>GET /api/v1/deploy/releases/detected</code> → <code>{rule, schedule_seconds, docs_only, drafts_root, last_run,
+    detections[{family, version, md5, folder, shipped_version, shipped_md5, base_build, state, candidate, documents[{name, title, kind,
+    path, api_path, site_path}], classes, data, metrics, evaluation, …}]}</code> and
+    <code>…/releases/detected/{family}/{version}/files/{name}</code>; both are for signed-in roles, and the public principal gets 401.
+    The <code>dashboard</code> reply carries <code>detected_releases[]</code>.</li>
+  </ul>
+  <p>First run (2026-12-03, product 1.7.0.4): <b>MR_AbdChest 1.1.0</b> (ships 1.0.0), <b>MR_HNN 2.2.0</b> (ships 2.1.0) and
+  <b>Kidney 2.1.1</b> (ships 2.0.0, documents only). Tests: <code>test_releases</code> <code>MinorReleaseTests</code>.</p>
+  <p><b>Found on the way (2026-12-03).</b> (1) :5000 was down from 03:02 to the restart: it had been started from an agent's ORCA
+  terminal, and <code>setsid</code> alone kept it in that terminal's cgroup, so it was killed when systemd stopped the terminal's scope
+  (user journal 03:02:45 KST, <code>orca_pty_…_155.scope</code>). <code>restart_server.sh</code> now starts it in a systemd user scope of
+  its own (<code>systemd-run --user --scope</code>, <code>ai-pipeline-5000-&lt;time&gt;</code>), with plain <code>setsid</code> as the
+  fallback. (2) At 02:14 KST the auto-enqueue (D36) queued every old model folder as new. The saved deploy snapshot had lost them,
+  because the snapshot was taken during the 2026-12-02 NAS fault, when <code>Path.is_file()</code> answers False. Now the snapshot is
+  taken between a fresh full probe and a quick one, a file check that meets an outage errno raises, and in an outage neither the
+  feed cursor nor the snapshot is saved (<code>test_phase2</code> <code>test_a_share_outage_never_changes_the_snapshot</code>). Of the 24
+  jobs still waiting, the 19 whose pair already had metrics were cancelled; the 5 unmeasured pairs were kept.</p>
+
   <h2 id="a-gtv4-storage-guard">A share outage never answers zeros (U266 — A-GTV4, 2026-12-02)</h2>
   <p>On 2026-12-02, 13:25–16:13 KST, the NAS behind <code>/mnt/deploy</code> failed on 183 (<code>[Errno 107] Transport endpoint is not
   connected</code>, then stale handles). Every reader of the share skips a file or folder it cannot read, so the GTV profile, the CT / MR
