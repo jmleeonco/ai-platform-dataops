@@ -768,7 +768,9 @@
     normal queue (origin <code>auto</code>: GPU flock, memory gate, leak guard, daily auto cap). A pair that already has results is
     never run again.</li>
     <li><b>Candidate entry.</b> <code>releases/upcoming</code> lists the detected version (<code>source: "detected"</code>,
-    <code>draft: "releases/detected/{family}/{version}"</code>, its last step's memo says it has no model-release record). The other
+    <code>draft: "releases/detected/{family}/{version}"</code>, its last step's memo says it has no model-release record; its
+    <code>metrics</code> are the draft's controlled comparison, so a later failed or cancelled queue job of the pair does not hide the
+    stored numbers). The other
     rows carry <code>source: "model_release"</code>. The virtual <code>upcoming</code> line, <code>releases/changes?target=upcoming</code>
     and <code>spec/compare?target=upcoming</code> follow. A family in <code>MINOR_RELEASE_DOCS_ONLY</code> (default <code>Kidney</code>:
     the user reserved the Kidney swap) gets documents only: no candidate entry and no queued evaluation.</li>
