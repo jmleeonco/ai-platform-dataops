@@ -85,6 +85,20 @@
   for Liver today, never a customer build such as wsch_1.3.0; a ROI held only by superseded packages shows the newest of them
   marked <i>superseded</i>; <i>all n</i> under it opens the full list. The CSV keeps every column. An HD95 column next to DSC
   follows once ai-pipeline's catalogue rows carry the deployed model's HD95 (A29).</p>
+  <p id="roi-catalog-tabs"><b>ROI 카탈로그 by modality: CT and MR tabs</b> (W123, CONTRACT §133, U289, 2026-12-04). Two tabs,
+  <b>CT</b> (first) and <b>MR</b> (<code>?modality=MR</code>), replace the Modality column and its chips; a ROI that exists
+  for both modalities is one row in each tab, and every count (the tab, the scopes) is the tab's. Three columns come from
+  the hub's own <code>GET /ui/api/roi-catalog</code> (<a href="../components/hub.html#s143-roi-catalog">S143</a>) per ROI ×
+  modality: <b>Packaged model (1.7.0.4)</b> — the model the newest released package routes that ROI to for that modality;
+  <b>Train / valid set</b> — that model's training / validation cases as recorded (<code>1,106 / 122</code> for A_Aorta on
+  CT); <b>Guideline</b> — a link to the ROI's contouring guideline. A value with no recorded source reads <b>—</b>
+  (nothing is estimated): today the train / valid counts of ten packaged models whose data is recorded only as a lower
+  bundle (Heart 2.0.2, MR_HNN 2.1.0, MR_WholeBody 2.0.5, …) and the derived ROIs (Bowels, Lungs, …). <b>Best DSC</b> is the
+  best of the tab's modality. The ROI name opens its ROI page with that tab's packaged model only
+  (<code>/deploy/spec/roi/&lt;roi&gt;?modality=MR&amp;model=MR_Prostate&amp;version=2.2.0</code>): one card — its metrics,
+  the per-patient results, its data version and the full spec — with no other section, version or candidate; the same
+  page without <code>?modality=</code> is unchanged. The CSV is the tab's, with <code>packaged_model, train_n, valid_n,
+  guideline_url</code> added.</p>
   <p id="immutable"><b>Since 2026-11-05 a package never changes</b> (two exceptions, both 1.7.0.3: the text of its notes, D349 — <a href="release-flow.html#amended-notes">amended notes</a>; its ROI names repaired in place to the registry's official names on 2026-11-16, weights untouched, D361 — <a href="release-flow.html#repaired">repaired names</a>) (CONTRACT v1.61 §77, D331–D333). A config, model or
   OD change becomes a <b>new folder</b> made with the hub's 배포 › 새 릴리즈 wizard. It is written by ai-pipeline's
   release writer, with <code>RELEASE.json</code> (state candidate → released → superseded, or withdrawn),
@@ -353,6 +367,14 @@
   row of <code>scope released</code>, should the hub send one, gets a <b>Released</b> section); a released row
   below its goal shows the count as it is (<code>90 / 100</code>, not <code>100 %</code>), the diamond at
   <code>dates.released_at</code> and the version from <code>released.version</code>.</p>
+  <p id="roadmap-finished-web"><b>Finished projects leave the roadmap (W121, CONTRACT §133, U286, 2026-12-04).</b> The
+  recently finished list above is gone: a finished project — scope <code>released</code>, or a closed / released
+  status — is not listed on the roadmap in any view (no card, no project group, no <i>also in …</i> note, not in a row's
+  Projects column; a row of scope <code>released</code> is not drawn). The page filters; <code>GET
+  /ui/api/roi-board</code> is unchanged. An ROI of such a project stays a row while the hub's row scope says
+  ongoing / future, listed under its other projects or <i>No project</i>; a <code>past</code> project keeps its place
+  in a row's Projects column. Finished work is read here, in the release notes and in the ROI catalog. The
+  <b>릴리즈됨 / Released</b> badge stays on a project still in progress and on its group head.</p>
 </section>
 
 <section id="release-notes-customers">
@@ -360,6 +382,13 @@
   <p><b>배포 › 릴리즈 노트</b> (<code>/deploy/release-notes</code>, no login needed) is the page a customer reads (v1.84
   §95.3, U203, D365; W71 on the data of 2026-11-17). It opens on <b>the newest release line only</b> — a three-number
   version such as 1.7.0 — and in this order:</p>
+  <p id="release-notes-folded"><b>Every entry starts folded (W122, CONTRACT §133, U287, 2026-12-04).</b> Each entry of
+  the list — <i>다음 릴리즈 (예정) / Upcoming release</i> for a signed-in reader, then the newest line — first shows its
+  <b>title line only</b>: the version (or <i>다음 릴리즈 (예정)</i>), its date and its tag (<i>최신 / Latest</i>,
+  <i>미패키징</i>), with a ▸. A click on the title line (or Enter on it) opens that entry with everything below; another
+  click folds it. Entries open and fold one by one, nothing is open on load and the choice is not kept: a new visit
+  starts folded. A deep link opens its entry: <code>?line=1.7.0</code>, <code>?line=upcoming</code> and the links under
+  <i>Earlier versions</i>. A folded entry draws no PDF. The parts of an open entry, in order:</p>
   <ul>
     <li><b>The line</b>: its number, its date (the release date; for 1.7.0, which was imported without one, the earliest
     release date of its builds) and <i>Compared with 1.6.4</i> — the previous line, the next lower three-number version
