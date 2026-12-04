@@ -93,7 +93,7 @@ Runtime state (gitignored): `runtime/runs/<run>/` (run.json status + events, pla
 artifacts), `runtime/jobs/`, `runtime/deploy_scan/` (cached header scans of the deploy bundles, ~65 MB),
 `runtime/legacy_schema.json`.
 
-## 5. What the management DB holds now (`public_dataops`, migration 0010)
+## 5. What the management DB holds now (`public_dataops`, migration 0011)
 
 datasets 128 · subjects 23,788 · studies 13,041 · series 43,560 · dataset_series 90,368 · instances 98,975 ·
 transfer_results 99,066 · ingest_runs 1 · external_mappings 68. Three origins (`series.source_kind` tells
@@ -141,6 +141,8 @@ page carry 샘플 / 파일럿 / 로컬 SCP (`row_actions.py`, `web/dataset_actio
 run), admin-only through the hub, never Central; a button that cannot run says why and links the next step. Samples:
 ≤ 3 subjects, 3 axial PNGs each with label contours (`preview.py`), cached in `~/.cache/ai-platform-dataops/previews`
 (200 MiB cap, outside the backup, `python -m dataops previews --purge`).
+
+**Finding a dataset (2026-12-04, D-FIND, U291).** 데이터셋 has one search box on top that filters as you type (name, aliases incl. NAS folder names / TCIA collection / subject-ID prefix / acronym, prefix, modality, region, ROI; 'lnctv' finds 'LN CTV'). Each row has one status with the next step (central · running · failed · pilot · analysed · registered · nas_only · not_on_nas, `dataset_status.py`). Public NAS folders that no entry holds are rows of their own (`/mnt2/data/Public_dataset/TCIA` is a root, so its collections are folders); the scan probes each folder read-only (format, cases, subject prefix, LICENSE line; migration 0011). Rows open their detail (`/catalog/<id>`, `/datasets/folder/<id>`): paths, licence + citation, counts per modality, deploy bundles that use the dataset, intake history. Catalogue entry 107 (SegRap 2025 LN CTV = LNCTVSeg) was linked to its two folders with evidence (coordinator OK). 435 rows on 2026-12-04.
 
 ## 6. Runs on disk (`runtime/runs`)
 

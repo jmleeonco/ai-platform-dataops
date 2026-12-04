@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from .. import catalogue as cat
 from .. import dataset_list as dl
+from .. import dataset_status as dst
 from .. import db as dbmod
 from .. import row_actions as ra
 from .actions import checked_form
@@ -27,8 +28,8 @@ LABELS = {"commercial": cat.COMMERCIAL_KO, "availability": {**cat.AVAILABILITY_K
           "origin": {**cat.ORIGIN_KO, "unknown": "모름"}, "new_rois": {"yes": "있음", "no": "없음"},
           "kind": {"list": "목록 행", "folder": "내부 폴더", "marker": "팀 메모 행", "registered": "등록만 (목록 밖)"},
           "stand": dl.STAND_KO, "registered": dl.REGISTERED_KO, "source": dl.SOURCES, "link": dl.LINKS,
-          "method": dl.LINK_METHODS}
-OPEN_FACETS = ("stand", "registered", "commercial", "source")
+          "method": dl.LINK_METHODS, "status": dst.STATUS_KO}
+OPEN_FACETS = ("status", "registered", "commercial", "source")
 
 
 def _params(request: Request) -> tuple[dict[str, list[str]], str]:
@@ -64,6 +65,7 @@ def _in_input_root(path: str, roots) -> bool:
 def register_catalogue_views(app, settings, page, db_conn, csv_response, lists: dl.ListCache) -> None:
     def empty(request, err):
         return page(request, "datasets.html", db_error=err, rows=[], acts={}, counts={}, params={}, q="", facets=dl.FACETS,
+                    status_order=dst.STATUSES, status_cls=dst.STATUS_CLASS,
                     labels=LABELS, unmatched=[], total=0, qs="", query=_query, open_facets=(), totals=None)
 
     def with_conn(request, fn):
@@ -94,7 +96,9 @@ def register_catalogue_views(app, settings, page, db_conn, csv_response, lists: 
                         labels=LABELS, total=len(rows), unmatched=extra["unmatched"], last=last,
                         qs=_query(params, q), query=_query, open_facets=OPEN_FACETS, totals=extra["totals"],
                         n_entries=len(entries), n_registered=len(extra["datasets"]),
-                        tot={"stand": dict(cat.Counter(r["stand"] for r in rows)),
+                        status_order=dst.STATUSES, status_cls=dst.STATUS_CLASS,
+                        tot={"status": dict(cat.Counter(r["status"]["key"] for r in rows)),
+                             "stand": dict(cat.Counter(r["stand"] for r in rows)),
                              "registered": dict(cat.Counter(r["registered"] for r in rows)),
                              "commercial_use": dict(cat.Counter(r["eff"]["commercial_use"] for r in rows))})
         return with_conn(request, run)
@@ -170,10 +174,26 @@ def register_catalogue_views(app, settings, page, db_conn, csv_response, lists: 
             linked = {x["dataset_uuid"] for x in links}
             acts = ra.actions(row, ra.Context(settings, getattr(request.state, "hub", None)), resolve_root=False)
             return page(request, "catalog_entry.html", e=e, row=row, acts=acts, headers=headers, edits=edits,
+                        d=dl.detail(conn, row),
                         labels=LABELS,
                         intake=intake, sources=sources, unmatched=extra["unmatched"], editable=cat.EDITABLE,
                         input_roots=settings.input_roots, quote=quote, links=links,
                         linkable=[d for d in datasets if d["dataset_uuid"] not in linked])
+        return with_conn(request, run)
+
+    @app.get("/datasets/folder/{folder_id}", response_class=HTMLResponse)
+    def folder_page(request: Request, folder_id: int):
+        """D-FIND: a NAS folder nothing in the list or the DB holds — its detail, before any intake."""
+        def run(conn):
+            rows, *_ = lists.get(conn)
+            row = next((r for r in rows if r.get("folder_id") == folder_id and r["kind"] == "nas"), None)
+            if row is None:
+                held = next((r for r in rows if any(m["folder_id"] == folder_id for m in r["folders"])), None)
+                if held is not None and held.get("entry_id"):
+                    return RedirectResponse(url(f"/catalog/{held['entry_id']}"), status_code=302)
+                raise HTTPException(404, "그런 NAS 폴더 행이 없습니다")
+            acts = ra.actions(row, ra.Context(settings, getattr(request.state, "hub", None)), resolve_root=False)
+            return page(request, "dataset_folder.html", row=row, acts=acts, d=dl.detail(conn, row), labels=LABELS)
         return with_conn(request, run)
 
     def back(entry_id: int, msg: str = "", err: str = "") -> RedirectResponse:

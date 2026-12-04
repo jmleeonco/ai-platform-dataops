@@ -1,0 +1,73 @@
+{# D-FIND: one dataset's status, next step, source paths, licence + citation, counts per modality, the bundles that
+   use it, and its intake history. `row` is a dataset_list row, `d` is dataset_list.detail(). #}
+{% macro status_badge(st) -%}
+<span class="badge st-badge {{ st.cls }}" title="{{ st.label }}">{{ st.label }}</span>{% if st.detail %} <span class="small">{{ st.detail }}</span>{% endif %}
+{%- endmacro %}
+{% macro status_next(st) -%}
+{%- if st.next %}<div class="st-next">다음: {% if st.next_url %}<a href="{{ root }}{{ st.next_url }}">{{ st.next }} →</a>{% else %}{{ st.next }}{% endif %}</div>{% endif -%}
+{%- endmacro %}
+{% macro detail_block(row, d) -%}
+<section>
+<h2>상태 (status)</h2>
+<p>{{ status_badge(row.status) }}</p>
+{{ status_next(row.status) }}
+</section>
+
+<section>
+<h2>원본 위치 (source path)</h2>
+{% if d.folders %}
+<div class="table-wrap"><table>
+<tr><th>폴더</th><th>형식</th><th class="num">케이스</th><th class="num">용량 · 파일</th><th>LICENSE 파일</th></tr>
+{% for f in d.folders %}
+<tr><td class="mono small">{{ f.path }}{% if f.role == 'converted' %} <span class="badge">변환본</span>{% endif %}</td>
+  <td>{{ f.data_format or '-' }}</td><td class="num">{{ f.case_count if f.case_count is not none else '-' }}</td>
+  <td class="num">{% if f.size_bytes is not none %}{{ (f.size_bytes / 1e9)|round(1) }} GB · {{ "{:,}".format(f.file_count or 0) }}{% else %}-{% endif %}</td>
+  <td class="small">{{ f.licence_note or '-' }}</td></tr>
+{% endfor %}
+</table></div>
+{% else %}<p class="muted">NAS에서 찾은 폴더가 없습니다.</p>{% endif %}
+{% if d.prefixes %}<p class="small">환자 ID 접두어: {% for p in d.prefixes %}<code>{{ p }}</code> {% endfor %}</p>{% endif %}
+</section>
+
+<section>
+<h2>라이선스 · 인용 (licence, citation)</h2>
+{% if d.licences or d.citations %}
+<dl class="kv">
+  {% for src, v in d.licences %}<dt>라이선스 — {{ src }}</dt><dd>{{ v }}</dd>{% endfor %}
+  {% for k, v in d.citations %}<dt>{{ k }}</dt><dd class="small">{{ v }}</dd>{% endfor %}
+</dl>
+{% else %}<p class="muted">기록된 라이선스·인용이 없습니다 (목록에 없는 폴더). 분석 때 데이터셋의 LICENSE·README로 정합니다.</p>{% endif %}
+</section>
+
+<section>
+<h2>모달리티별 규모 (counts per modality)</h2>
+{% if d.counts %}
+<div class="table-wrap"><table>
+<tr><th>모달리티</th><th class="num">환자</th><th class="num">시리즈</th><th class="num">파일</th></tr>
+{% for c in d.counts %}<tr><td>{{ c.modality }}</td><td class="num">{{ "{:,}".format(c.subjects) }}</td><td class="num">{{ "{:,}".format(c.series) }}</td><td class="num">{{ "{:,}".format(c.files|int) }}</td></tr>{% endfor %}
+</table></div>
+<p class="muted small">관리 DB에 등록된 시리즈 기준.</p>
+{% endif %}
+{% if d.listed %}<dl class="kv">{% for n, v in d.listed %}<dt>감수 목록 — {{ n }}</dt><dd class="small">{{ v }}</dd>{% endfor %}</dl>{% endif %}
+{% if not d.counts and not d.listed %}<p class="muted">{% if d.folders and d.folders[0].case_count %}NAS 폴더: 케이스 {{ d.folders[0].case_count }}개 ({{ d.folders[0].data_format }}) — 모달리티별 수는 인테이크 뒤에 나옵니다.{% else %}아직 모릅니다 — 인테이크(분석) 뒤에 나옵니다.{% endif %}</p>{% endif %}
+</section>
+
+<section>
+<h2>쓰는 모델 · 묶음 (used by)</h2>
+{% if d.used %}
+<ul>{% for u in d.used %}<li><b>{{ u.bundle }}</b> — 환자 {{ u.n }}명 <span class="muted small">({{ u.by }}로 시작하는 환자 ID)</span></li>{% endfor %}</ul>
+{% else %}<p class="muted">관리 DB에 기록된 배포 묶음 사용이 없습니다.</p>{% endif %}
+<p class="muted small">배포 묶음(<code>/mnt/deploy/data</code>)의 환자 ID로 찾습니다. 허브 프로젝트의 사용 기록은 이 DB에 없습니다.</p>
+</section>
+
+<section>
+<h2>인테이크 이력 (intake history)</h2>
+{% if d.runs %}
+<div class="table-wrap"><table>
+<tr><th>run</th><th>상태</th><th>입력 폴더</th><th>만든 때</th><th>바뀐 때</th></tr>
+{% for r in d.runs %}<tr><td class="mono small"><a href="{{ root }}/runs/{{ r.run_id }}">{{ r.run_id }}</a></td><td><span class="badge">{{ r.status }}</span></td>
+  <td class="mono small">{{ r.input_root }}</td><td class="small">{{ (r.created_at or '')[:16] }}</td><td class="small">{{ (r.updated_at or '')[:16] }}</td></tr>{% endfor %}
+</table></div>
+{% else %}<p class="muted">이 시스템에서 인테이크한 적이 없습니다.</p>{% endif %}
+</section>
+{%- endmacro %}

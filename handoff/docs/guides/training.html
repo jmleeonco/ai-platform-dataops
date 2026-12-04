@@ -1408,6 +1408,19 @@
       training fails for good, the stage error is Ray's own cause (for example <i>EADDRINUSE</i>, <i>node has died</i>)
       instead of <i>exit 1</i>. An error of the training itself before epoch 0 is not retried
       (<a href="../components/executor.html#e-port-free-port-start-retry">executor</a>).</li>
+    <li id="executor-nas-read-retry"><b>A NAS read error no longer ends a training</b> (E-NFS, D433 — 2026-12-04):
+      jobs 113 and 115 died on one failed read of a preprocessed volume that was there (<i>No such file or
+      directory</i> at epoch 50's first full validation on ray-node-2; <i>[Errno 121] Remote I/O error</i> in epoch 0's
+      patch validation on ray-node-17). The trainer has no retry there and cannot resume. Every training image the
+      executor builds now carries <code>aitw_nas_retry.py</code>, which the generated
+      <code>configs/training_config.py</code> installs before anything is read. It wraps Research's
+      <code>LoadNumpyWithMetad</code>, the first step of the training, patch-validation and full-validation pipelines,
+      and reads a volume again on any <code>OSError</code> (a missing file included): 6 tries, waiting 5, 10, 20, 30 and
+      40 s (about 2 min). Each retry is a line in the Ray job's log, <i>aitw: NAS read retry: try 1/6 failed on
+      &lt;file&gt; (…); reading again in 5 s</i>, and the image's start says <i>NAS read retry installed on
+      train.transforms.custom.LoadNumpyWithMetad</i>. The submit log says <i>image adds aitw_nas_retry.py</i>. A volume
+      still unreadable after the last try fails the training as before. Research is not edited. A training submitted
+      before this (its image was built without it) is not protected.</li>
     <li id="executor-full-eval-workers"><b>Full validation of a model with many classes</b> (E-FULLVAL): full
       validation holds whole cases with one channel per class in memory, so a model of many classes (62 bones, for
       example) could fill the training container's memory and be killed. The executor now sizes the number of

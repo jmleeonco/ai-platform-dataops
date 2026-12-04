@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "_catalog.html" import avail, comm, stand, acts_full with context %}
 {% from "_macros.html" import csrf_field %}
+{% from "_dataset_detail.html" import detail_block, status_badge with context %}
 {% block title %}{{ e.name }} · 데이터셋{% endblock %}
 {% block body %}
 <p><a href="{{ root }}/datasets">← 데이터셋</a></p>
 <h1>{{ e.name }}</h1>
-<p>{{ stand(row.stand) }} {{ avail(e.eff.availability) }} {{ comm(e.eff.commercial_use) }}
+<p>{{ status_badge(row.status) }} {{ stand(row.stand) }} {{ avail(e.eff.availability) }} {{ comm(e.eff.commercial_use) }}
   <span class="badge">{{ labels.origin.get(e.eff.origin, e.eff.origin) }}</span>
   <span class="badge">{{ e.eff.licence or 'none stated' }}</span>
   {% if e.is_marker %}<span class="badge">팀 메모 행 (링크 없음)</span>{% endif %}
@@ -16,6 +17,7 @@
 <h2>작업</h2>
 {{ acts_full(acts, row.key) }}
 </section>
+{% if d %}{{ detail_block(row, d) }}{% endif %}
 {% if row.entries|length > 1 %}
 <section>
 <h2>한 행으로 묶인 목록 행 (모달리티별)</h2>

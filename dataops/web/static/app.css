@@ -201,3 +201,14 @@ table.std th { white-space: normal; }
 table.std td.mono, table.std td .mono { overflow-wrap: anywhere; }
 table.wrap-cells td { overflow-wrap: anywhere; }
 table.std.wrap-cells td { overflow-wrap: anywhere; }
+/* D-FIND: the dataset search box and one status per dataset */
+.b-info { color: var(--accent); } .b-mute { color: var(--muted); }
+.ds-search { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; flex-wrap: wrap; }
+.ds-search input[type=search] { flex: 1 1 420px; font-size: 16px; padding: 8px 12px; border: 1px solid var(--line, #d0d7de);
+  border-radius: 8px; background: var(--bg, #fff); color: var(--ink, inherit); min-width: 0; }
+.ds-search .ds-count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.st-badge { font-weight: 600; }
+.st-next { font-size: 12px; color: var(--muted); }
+.st-tiles .stat.on { outline: 2px solid var(--accent); }
+.alias { font-size: 12px; color: var(--muted); }
+tr.ds-hide { display: none; }

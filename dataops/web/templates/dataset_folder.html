@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_catalog.html" import acts_full with context %}
+{% from "_dataset_detail.html" import detail_block with context %}
+{% block title %}{{ row.name }} · 데이터셋{% endblock %}
+{% block body %}
+<p><a href="{{ root }}/datasets">← 데이터셋</a></p>
+<h1>{{ row.name }}</h1>
+<p class="muted">NAS에 있지만 감수 목록에도 관리 DB에도 없는 폴더입니다 (읽기만 한 결과). 인테이크하기 전에 찾을 수 있도록 보여 줍니다.</p>
+<section>
+<h2>작업</h2>
+{{ acts_full(acts, row.key) }}
+</section>
+{{ detail_block(row, d) }}
+{% endblock %}

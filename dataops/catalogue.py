@@ -37,6 +37,7 @@ ROOTS = (("/mnt2/data/Public_dataset", "source", "public"),
          ("/mnt2/data/Onco_dataset", "source", "internal"),
          ("/mnt2/data/pseudonymized_data", "source", "internal"),
          ("/mnt/lsh/public_dataset/raw", "source", "public"),
+         ("/mnt2/data/Public_dataset/TCIA", "source", "public"),     # D-FIND: each TCIA collection is a dataset
          ("/mnt2/data/processed_Public_dataset_dicom", "converted", "public"),
          ("/mnt2/data/processed_Public_dataset_Onconii", "converted", "public"))
 SKIP_NAMES = re.compile(r"^(\.|00 |#)|\.(txt|csv|zip|xlsx?|json|md)$", re.I)   # notes and archives, not datasets
@@ -327,6 +328,8 @@ def list_folders(roots=ROOTS) -> list[dict]:
             if SKIP_NAMES.search(name):
                 continue
             path = os.path.join(root, name)
+            if any(path == r for r, _, _ in roots):
+                continue                          # a root inside a root (TCIA): its collections are the datasets
             try:
                 if not nfs.is_dir(path):
                     continue
@@ -337,6 +340,106 @@ def list_folders(roots=ROOTS) -> list[dict]:
             out.append({"root": root, "role": role, "origin": origin, "name": name, "path": path,
                         "top_entries": top, "error": err})
     return out
+
+
+# --------------------------------------------------------------------------- what a folder holds (D-FIND)
+PROBE_MAX_ENTRIES = 400                 # directory entries looked at per folder: a glance, not a walk
+PROBE_MAX_DEPTH = 5
+PROBE_MAX_AGE_DAYS = 30
+LICENCE_FILE = re.compile(r"^(licen[cs]e|copying|terms)(\.(txt|md))?$", re.I)
+LICENCE_LINE = re.compile(r"(creative commons[^.\n]{0,80}?\d\.\d[^.\n]{0,30}|cc[- ]by[- a-z0-9.]*\d\.\d|"
+                          r"cc0[^.\n]{0,20}|public domain|apache license[^.\n]{0,20}|mit license)", re.I)
+DICOM_EXT = re.compile(r"\.(dcm|dicom|ima)$", re.I)
+NIFTI_EXT = re.compile(r"\.nii(\.gz)?$", re.I)
+NNUNET_CASE = re.compile(r"^(.+?)(?:_\d{4})?\.nii(\.gz)?$")
+
+
+def _subject_prefix(ids: list[str]) -> str | None:
+    """The common leading letters of subject IDs (QIN-BREAST-01-0006 -> QIN-BREAST, CCTH-A01 -> CCTH)."""
+    ids = [i for i in ids if i]
+    if not ids:
+        return None
+    head = os.path.commonprefix(ids)
+    m = re.match(r"[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z]+[A-Za-z0-9]*)*", head)
+    return m.group(0).rstrip("-_")[:64] if m and len(m.group(0)) >= 2 else None
+
+
+def probe_folder(path: str) -> dict:
+    """A bounded look into one folder (read only): data format, case count where cheap, subject-ID prefix and the
+    first licence line of a LICENSE file. Never opens an image; reads at most one metadata.csv and one licence file."""
+    out = {"data_format": None, "case_count": None, "subject_prefix": None, "licence_note": None}
+    seen, kinds, queue = 0, set(), [(path, 0)]
+    meta_csv, licence, nn_cases = None, None, {}
+    while queue and seen < PROBE_MAX_ENTRIES:
+        d, depth = queue.pop(0)
+        try:
+            with os.scandir(nfs.readable(d)) as it:           # d_type: no stat per entry
+                listing = sorted((e.name, e.is_dir()) for e in it)
+        except OSError:
+            continue
+        for n, is_dir in listing:
+            seen += 1
+            full = os.path.join(d, n)
+            if DICOM_EXT.search(n):
+                kinds.add("DICOM")
+            elif NIFTI_EXT.search(n):
+                kinds.add("NIfTI")
+                if os.path.basename(d) in ("imagesTr", "imagesTs", "labelsTr", "labelsTs") and n[:1] != ".":
+                    m = NNUNET_CASE.match(n)
+                    if m and os.path.basename(d).startswith("images"):
+                        nn_cases.setdefault(d, set()).add(m.group(1))
+            elif n.lower() == "metadata.csv" and meta_csv is None:
+                meta_csv = full
+            elif LICENCE_FILE.match(n) and licence is None:
+                licence = full
+            elif is_dir:
+                if depth < PROBE_MAX_DEPTH and not n.startswith("."):
+                    queue.append((full, depth + 1))
+            elif "." not in n[-6:] and not n.startswith("."):
+                kinds.add("?")                         # extension-less files: DICOM exports often look like this
+            if seen >= PROBE_MAX_ENTRIES:
+                break
+    out["data_format"] = "+".join(sorted(k for k in kinds if k != "?")) or ("unknown" if kinds else None)
+    if meta_csv:
+        import csv
+        try:
+            with open(nfs.readable(meta_csv), newline="", encoding="utf-8", errors="replace") as f:
+                ids = sorted({r.get("Subject ID") or "" for r in csv.DictReader(f)} - {""})
+            if ids:
+                out["case_count"], out["subject_prefix"] = len(ids), _subject_prefix(ids)
+                if not out["data_format"] or out["data_format"] == "unknown":
+                    out["data_format"] = "DICOM"
+        except (OSError, csv.Error):
+            pass
+    if out["case_count"] is None and nn_cases and seen < PROBE_MAX_ENTRIES:     # a cut-short glance: no count
+        out["case_count"] = sum(len(v) for v in nn_cases.values())
+    if licence:
+        try:
+            with open(nfs.readable(licence), encoding="utf-8", errors="replace") as f:
+                text = f.read(4000)
+            m = LICENCE_LINE.search(text)
+            note = (m.group(0) if m else text.strip().splitlines()[0] if text.strip() else "").split(" (http")[0]
+            out["licence_note"] = note.strip()[:500] or None
+        except OSError:
+            pass
+    return out
+
+
+def probe_folders(cur, budget_s: float = 300.0, max_age_days: int = PROBE_MAX_AGE_DAYS) -> int:
+    """Probe the public source folders not probed yet or probed long ago, within a time budget. Returns how many."""
+    rows = _q(cur, "SELECT folder_id, path FROM catalog_folders WHERE present=1 AND role='source'"
+                   " AND (probed_at IS NULL OR probed_at < NOW() - INTERVAL %s DAY) ORDER BY probed_at IS NOT NULL,"
+                   " probed_at", (max_age_days,))
+    deadline, n = time.monotonic() + budget_s, 0
+    for r in rows:
+        if time.monotonic() > deadline:
+            break
+        p = probe_folder(r["path"])
+        cur.execute("UPDATE catalog_folders SET data_format=%s, case_count=%s, subject_prefix=%s, licence_note=%s,"
+                    " probed_at=CURRENT_TIMESTAMP WHERE folder_id=%s",
+                    (p["data_format"], p["case_count"], p["subject_prefix"], p["licence_note"], r["folder_id"]))
+        n += 1
+    return n
 
 
 def propose_matches(entries: list[dict], folders: list[dict]) -> dict[str, list[tuple[str, str, float]]]:
@@ -537,7 +640,7 @@ def import_list(conn, path: Path, sheet: str = SHEET, by: str = "cli", dry_run: 
     return report
 
 
-def scan(conn, folders: list[dict] | None = None, by: str = "cli") -> dict:
+def scan(conn, folders: list[dict] | None = None, by: str = "cli", probe_budget_s: float = 300.0) -> dict:
     """List the NAS roots (read only), record the folders, create entries for internal folders, propose and
     confirm matches, recompute every entry's availability. Cheap: directory listings only."""
     folders = list_folders() if folders is None else folders
@@ -573,6 +676,7 @@ def scan(conn, folders: list[dict] | None = None, by: str = "cli") -> dict:
                             " VALUES (%s,%s,%s,%s,%s)", (e["entry_id"], f["folder_id"], method, state, score))
                 decided[(e["entry_id"], f["folder_id"])] = {"state": state}
         summary = recompute(cur)
+        summary["probed"] = probe_folders(cur, probe_budget_s) if probe_budget_s else 0
         report = {"roots": sorted({f["root"] for f in folders}), "folders": sum(1 for f in folders if f.get("path")),
                   "root_errors": [f for f in folders if not f.get("path")],
                   "internal_entries_added": fres["added"], "internal_entries_gone": fres["gone"], **summary}

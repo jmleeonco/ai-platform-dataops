@@ -543,7 +543,7 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
 
     register_actions(app, settings, page, get_run)
     register_db_views(app, settings, page, db_conn, _csv, map_conn)
-    lists = dataset_list.ListCache(settings.runs_dir)                # the one dataset list (§78.8), shared by both views
+    lists = dataset_list.ListCache(settings.runs_dir, jobs_dir=settings.jobs_dir, input_roots=settings.input_roots)                # the one dataset list (§78.8), shared by both views
     register_dataset_actions(app, settings, page, db_conn, lists, CATALOGUE_LABELS)
     register_catalog_views(app, page, db_conn, settings.runs_dir, lists, settings=settings)
     register_browse_views(app, page, db_conn, _csv)

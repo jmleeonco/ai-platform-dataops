@@ -280,7 +280,7 @@ def test_catalogue_pages_filters_exports_and_edits(settings, test_db, tmp_path, 
     r = client.get("/datasets?commercial=yes")
     assert "02 Pancreas-CT TCIA" in r.text and ">CHAOS-MR<" not in r.text
     r = client.get("/datasets?commercial=yes&origin=public&q=pancreas")
-    assert re.search(r"<b>1</b> / 7 행", r.text)                  # CMB-MML CT + PT: one row (§102)
+    assert re.search(r"<b[^>]*>1</b> / 7 행", r.text)                  # CMB-MML CT + PT: one row (§102)
     csv_text = client.get("/catalog.csv?commercial=no").text            # follows the redirect
     assert "CHAOS-MR" in csv_text and "Pancreas" not in csv_text and "라이선스 정보" in csv_text
     x = client.get("/datasets.xlsx?availability=downloaded")
@@ -323,8 +323,12 @@ def test_migration_is_additive():
     sql = (cat.Path(dbmod.MIGRATIONS_DIR) / "0010_catalog_match_note.sql").read_text(encoding="utf-8")
     stmts = [x.strip() for x in re.sub(r"--[^\n]*", "", sql).split(";") if x.strip()]
     assert stmts == ["ALTER TABLE catalog_matches ADD COLUMN note VARCHAR(2000) NULL AFTER decided_at"]
+    sql = (cat.Path(dbmod.MIGRATIONS_DIR) / "0011_catalog_folder_probe.sql").read_text(encoding="utf-8")
+    body = re.sub(r"--[^\n]*", "", sql)
+    assert not re.search(r"\b(DROP|DELETE|UPDATE|TRUNCATE|MODIFY|CHANGE)\b", body, re.I)   # D-FIND: columns only
+    assert len(re.findall(r"ADD COLUMN \w+ [A-Z]+(?:\(\d+\))? NULL", body)) == 5
     assert os.path.basename(sorted(cat.Path(dbmod.MIGRATIONS_DIR).glob("0*.sql"))[-1]) == \
-        "0010_catalog_match_note.sql"
+        "0011_catalog_folder_probe.sql"
 
 
 # --------------------------------------------------------------------------- §78.8 one dataset list
