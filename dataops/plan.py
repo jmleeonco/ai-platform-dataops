@@ -13,10 +13,10 @@ from collections import defaultdict
 from pathlib import Path
 from uuid import UUID
 
-from . import deid
+from . import deid, dicom_tags
 from .legacy import n2d
 from .rtstruct import rtstruct_ids
-from .rules import PREFIX_RULE, REGIONS, TIERS
+from .rules import OUR_LABEL_REASON, PREFIX_RULE, REGIONS, TIERS, our_label
 from .util import now_iso, sha256_file, valid_uid
 
 SCHEMA_VERSION = 1
@@ -257,6 +257,8 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
                 f = inv_files.get(r)
                 if f is None or f["kind"] != "nifti":
                     errors.append(f"{key}: 입력 목록에 없는 라벨 NIfTI {r}")
+                if our_label(r):
+                    errors.append(f"{key}: {r}: {OUR_LABEL_REASON}")
         elif s["kind"] == "nifti":
             conv = s["conversion"]
             rel = s["sources"][0]
@@ -318,6 +320,12 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
             errors.append(f"{key}: 대상자 {s['subject_key']!r} 에 PatientID가 여러 개")
         if studies.setdefault(s["study_uid"], s["subject_key"]) != s["subject_key"]:
             errors.append(f"{key}: Study UID {s['study_uid']} 가 여러 대상자에 속함")
+    errors += dicom_tags.problems(plan.get("dicom_tags"), "plan", "plan")
+    for s in plan["series"]:
+        if s.get("dicom_tags") and not s.get("excluded"):
+            errors += ([f"{s['series_key']}: dicom_tags 는 변환하는 시리즈(NIfTI 영상·RTSTRUCT)에만"]
+                       if s["kind"] not in ("nifti", "rtstruct") else
+                       dicom_tags.problems(s["dicom_tags"], s["kind"], s["series_key"]))
     active = [s for s in plan["series"] if not s.get("excluded")]
     pids = defaultdict(set)
     for skey, pid in subjects.items():

@@ -12,7 +12,7 @@
   {{ csrf_field(csrf) }}<input type="hidden" name="on" value="{{ '0' if deid_on else '1' }}">
   <span>비식별 <b class="{{ 'b-ok' if deid_on else 'muted' }}">{{ '켜짐' if deid_on else '꺼짐' }}</b></span>
   <button type="submit" {{ 'disabled' if not editable }}>{{ '비식별 끄기' if deid_on else '비식별 켜기' }}</button>
-  <span class="muted small">{{ '대상자 키를 가명으로, 원본 경로를 해시로 바꿔서 내보냅니다.' if deid_on else '내부 데이터는 켜 두세요. 끄면 원본 ID·UID가 그대로 나갑니다.' }}</span>
+  <span class="muted small">{{ '대상자 키를 가명으로, 원본 경로를 해시로 바꿔서 내보냅니다.' if deid_on else '기본은 꺼짐: 원본 ID·날짜·UID가 그대로 나갑니다. 필요할 때만 켜세요.' }}</span>
 </form>{% endif %}
 
 <div id="live" data-run="{{ run.id }}" data-status="{{ meta.status }}" data-active="{{ '1' if active else '' }}"></div>

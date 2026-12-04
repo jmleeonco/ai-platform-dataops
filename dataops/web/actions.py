@@ -106,9 +106,8 @@ def register_actions(app: FastAPI, settings: Settings, page, get_run) -> None:
     async def new_submit(request: Request):
         form = await checked_form(request)
         try:
-            choice = form.get("deid", "auto")
             run, _ = start_analysis(settings, form.get("input_root", ""), form.get("by", ""),
-                                    None if choice not in ("1", "0") else choice == "1")
+                                    form.get("deid") == "1")        # off unless asked (U292)
         except RunError as e:
             return RedirectResponse(url(f"/new?err={quote(str(e))}"), status_code=303)
         return back(run.id, msg="분석을 시작했습니다. 폴더 크기에 따라 몇 분 걸립니다.")

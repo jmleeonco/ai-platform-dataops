@@ -21,7 +21,7 @@ from . import nfs
 from .legacy import n2d
 from .plan import PREFIX_RE, dicom_series, validate_plan
 from .rtstruct import RTSTRUCT_VERSION
-from .rules import RULES_VERSION
+from .rules import OUR_LABEL_REASON, RULES_VERSION, our_label
 from .scan import file_kind, list_files
 from .util import now_iso, ppmap
 
@@ -76,8 +76,11 @@ def check_proposal(root: Path, p: dict) -> dict:
     if ds.get("commercial_use") not in ("Y", "N", "U"):
         ds["commercial_use"] = "U"
     ds["patient_id_prefix"] = prefix
-    sources = []
+    sources, ours = [], []
     for s in p.get("sources") or []:
+        if s.get("role") == "label" and our_label(f"{s.get('path')}/{s.get('pattern') or ''}"):
+            ours.append({"path": str(s.get("path"))[:500], "reason": OUR_LABEL_REASON})   # provider labels only
+            continue
         if s.get("role") not in ROLES or s.get("split") not in SPLITS:
             raise SpecError(f"source {s.get('path')!r}: role/split 값 오류")
         pattern = str(s.get("pattern") or "").strip()
@@ -90,7 +93,7 @@ def check_proposal(root: Path, p: dict) -> dict:
         if (s["path"], s["pattern"]) in seen:
             raise SpecError(f"source {s['path']!r} 가 같은 pattern {s['pattern']!r} 으로 두 번 나옵니다")
         seen.add((s["path"], s["pattern"]))
-    excluded = []
+    excluded = list(ours)
     for e in p.get("excluded") or []:
         try:
             excluded.append({"path": _clean_rel(root, e["path"]), "reason": str(e.get("reason") or "")[:500]})
@@ -119,6 +122,9 @@ def check_proposal(root: Path, p: dict) -> dict:
     if kind not in LABEL_KINDS:
         raise SpecError(f"label_kind 는 {', '.join(LABEL_KINDS)} 중 하나")
     roi_rx = str(p.get("roi_name_regex") or "")
+    ref_rx = str(p.get("label_reference_regex") or "")
+    if ref_rx:
+        _regex(ref_rx, "label_reference_regex")
     if roi_rx and _regex(roi_rx, "roi_name_regex").groups < 1:
         raise SpecError("roi_name_regex 에는 ROI 이름을 잡는 그룹 1이 있어야 합니다")
     layout = p.get("nifti_layout") or "standard"
@@ -127,7 +133,7 @@ def check_proposal(root: Path, p: dict) -> dict:
     return {"summary_ko": str(p.get("summary_ko") or "")[:4000], "dataset": ds, "sources": sources,
             "excluded": excluded, "subject_pattern": {"regex": subj["regex"], "note": str(subj.get("note") or "")},
             "modality_rules": rules, "label_pairing": p["label_pairing"], "label_kind": kind,
-            "roi_name_regex": roi_rx, "label_names": names,
+            "roi_name_regex": roi_rx, "label_reference_regex": ref_rx, "label_names": names,
             "pilot_subjects": [str(x) for x in (p.get("pilot_subjects") or [])][:4], "nifti_layout": layout,
             "rules_version": str(p.get("rules_version") or ""),
             "findings": ([] if p.get("rules_version") == RULES_VERSION else       # the skill was not read
@@ -270,6 +276,9 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
             m = subj_rx.search(path.name)
             entry = {"rel": rel, "name": path.name, "split": src["split"], "geo": geo,
                      "subject": m.group(1) if m else None}
+            if src["role"] == "label" and our_label(rel):
+                skipped.append({"rel": rel, "kind": "label", "reason": OUR_LABEL_REASON})
+                continue
             (images if src["role"] == "image" else labels).append(entry)
         elif kind in ("dicom?",) and src["role"] == "image":
             if pr["dicom"] is not None:
@@ -330,6 +339,8 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
             cands = by_dir.get(posix_parent(lb["rel"]), [])
         else:
             cands = by_subj.get(lb["subject"], []) if lb["subject"] else []
+        if len(cands) > 1 and spec["label_reference_regex"]:     # several channels: the label is drawn on one
+            cands = [k for k in cands if re.search(spec["label_reference_regex"], image_series[k][1]["rel"])]
         if len(cands) != 1:
             skipped.append({"rel": lb["rel"], "kind": "label",
                             "reason": "짝 영상 없음" if not cands else f"짝 영상 후보 {len(cands)}개 (모호)"})
@@ -435,6 +446,7 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
                          "rules_version": spec["rules_version"],
                          "label_pairing": spec["label_pairing"], "label_kind": spec["label_kind"],
                          "roi_name_regex": spec["roi_name_regex"],
+                         "label_reference_regex": spec["label_reference_regex"],
                          "label_names": {str(k): v for k, v in spec["label_names"].items()},
                          "citation": ds.get("citation"), "left_out": left_out, "agent": agent_meta or {}}}
     inventory = {"schema_version": 1, "input_root": str(root), "created_at": now_iso(),

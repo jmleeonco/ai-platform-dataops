@@ -93,15 +93,14 @@ def deid_allowed(settings: Settings, input_root: str) -> bool:
 
 def start_analysis(settings: Settings, input_root: str, by: str = "", deid_on: bool | None = None) -> tuple[Run, dict]:
     """deid_on: pseudonymise from the start, so even the first sample extraction carries no identifiers.
-    None decides by location: on for internal data (DATAOPS_INTERNAL_ROOTS). Public data are never pseudonymised."""
+    Off unless asked (user 2026-12-04, U292: "We don't need any deidentification (default). We need
+    deidentification only when I turn it on."): ids, dates, descriptions and source tags are carried as they are.
+    It is an explicit per-run switch (here, or 비식별 켜기 on the run page), for internal data only; public data are
+    never pseudonymised."""
     root = check_input_root(settings, input_root)
-    auto = deid_on is None
-    if not is_internal(settings, root):
-        deid_on = False
-    elif auto:
-        deid_on = True
+    deid_on = bool(deid_on) and is_internal(settings, root)
     run = Run.create(settings.runs_dir, dataset_uuid_for(str(root)), str(root))
-    why = (" · 비식별 켜짐" if deid_on else "") + (" (내부 데이터 위치라 자동)" if auto and deid_on else "")
+    why = " · 비식별 켜짐 (요청)" if deid_on else ""
     run.set_status("ANALYZING", f"분석 요청{f' ({by})' if by else ''}{why}")
     return run, submit(settings, "analyze", run.id, {"input_root": str(root), "deid": deid_on}, by)
 

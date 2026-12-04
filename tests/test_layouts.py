@@ -77,10 +77,10 @@ def test_nothing_to_convert_needs_input_not_failure(tmp_path, monkeypatch, data)
     assert run.load("plan.json")["analysis"]["questions"] == ["영상과 라벨을 어떻게 나눌까요?"]
 
 
-def test_pseudonymisation_follows_location(tmp_path, monkeypatch, data):
+def test_pseudonymisation_only_when_switched_on(tmp_path, monkeypatch, data):
     s = settings_for(tmp_path, monkeypatch, MASKS_PROPOSAL, internal=[str(tmp_path / "public" / "SynMixed")])
-    assert analyse(s, data).load("plan.json")["deid"]["enabled"] is True          # internal root: on
-    assert not (analyse(s, data, deid_on=False).load("plan.json").get("deid") or {}).get("enabled")
+    assert not (analyse(s, data).load("plan.json").get("deid") or {}).get("enabled")   # internal root: off (U292)
+    assert analyse(s, data, deid_on=True).load("plan.json")["deid"]["enabled"] is True  # on when asked
     s2 = settings_for(tmp_path, monkeypatch, MASKS_PROPOSAL)
     assert not (analyse(s2, data).load("plan.json").get("deid") or {}).get("enabled")   # public: off
     assert not (analyse(s2, data, deid_on=True).load("plan.json").get("deid") or {}).get("enabled")  # and never on

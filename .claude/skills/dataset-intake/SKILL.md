@@ -37,7 +37,11 @@ the rules were read.
    duplicates, archives and previews.
 3. Decide the license, commercial use and tier from the dataset's own license text (vocabulary.md).
 4. Build the prefix from naming.md and check it against the rules there.
-5. Fill findings with what a reviewer must know. Fill questions only with what the files cannot decide,
+5. Labels: only the provider's own labels are a `label` source (U293). Our own model output — `predictions_*`
+   folders, pseudo-labels, `ALTJ_EXT_*` masks, inference output — is never converted or sent: put it in `excluded`
+   ("우리 예측/가성 라벨 — 별도 pseudolabel 파이프라인"). The code drops such label sources and refuses them in a plan.
+   Pseudonymisation is off unless the owner switches it on for a run (U292); do not ask for it.
+6. Fill findings with what a reviewer must know. Fill questions only with what the files cannot decide,
    such as a source code not yet in the table, or an unsupported layout.
 
 Security, always:

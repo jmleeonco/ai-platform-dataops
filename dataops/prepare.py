@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pydicom
 
-from . import deid, nfs
+from . import deid, dicom_tags, nfs
 from .inventory import read_dicom_header
 from .legacy import n2d
 from .plan import validate_plan
@@ -95,7 +95,7 @@ def prepare(run: Run, scope: str = "full", log=lambda msg: None) -> dict:
                 elif s["kind"] == "nifti":
                     rows, report = _convert_nifti(root, s, sdir, run.dir, plan, pins)
                 else:
-                    rows, report = _convert_rtstruct(root, s, sdir, run.dir, by_key[s["reference"]], pins)
+                    rows, report = _convert_rtstruct(root, s, sdir, run.dir, by_key[s["reference"]], pins, plan)
             instances += rows
             series_out.append({"series_key": s["series_key"], "series_uid": s["series_uid"], "kind": s["kind"],
                                "subject_key": s["subject_key"], "dir": sdir.relative_to(run.dir).as_posix(),
@@ -272,13 +272,19 @@ def _convert_nifti(root: Path, s: dict, sdir: Path, run_dir: Path, plan: dict, p
                                 f"주의: {s['modality']} 로 지정했지만 값 분포는 "
                                 f"{'CT(HU, 공기 ≤ -900)' if hu else 'CT(HU)가 아님'}")
     files = report.pop("files")
+    tags = dicom_tags.effective(plan, s)
+    for f in files:
+        dicom_tags.apply(f, tags)
+    if tags:
+        report["dicom_tags"] = tags
     rows = [_instance_row(f, run_dir, sha256_file(f), {"kind": "nifti", "rel": rel, "sha256": src_sha,
                                                         "slice_index": i})
             for i, f in enumerate(files)]
     return rows, report
 
 
-def _convert_rtstruct(root: Path, s: dict, sdir: Path, run_dir: Path, image: dict, pins: dict):
+def _convert_rtstruct(root: Path, s: dict, sdir: Path, run_dir: Path, image: dict, pins: dict,
+                      plan: dict | None = None):
     """One RTSTRUCT from a label map (one ROI per value) or from binary masks (one ROI per file)."""
     from .spec import header_geometry               # local import: spec imports plan/agent
     conv, rel = s["conversion"], s["sources"][0]
@@ -302,6 +308,10 @@ def _convert_rtstruct(root: Path, s: dict, sdir: Path, run_dir: Path, image: dic
                                 series_uid, sop_uid, int(s["series_number"]), s["description"], out)
     except RtstructError as e:
         raise RunError(f"RTSTRUCT 변환 실패 {rel}: {e}") from None
+    tags = dicom_tags.effective(plan or {}, s)
+    dicom_tags.apply(out, tags)
+    if tags:
+        report["dicom_tags"] = tags
     source = {"kind": "rtstruct", "rel": rel, "sha256": src_sha, **({"files": files} if len(files) > 1 else {})}
     return [_instance_row(out, run_dir, sha256_file(out), source)], report
 

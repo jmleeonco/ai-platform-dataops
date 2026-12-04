@@ -30,7 +30,8 @@ PROPOSAL_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "required": ["rules_version", "summary_ko", "dataset", "sources", "excluded", "subject_pattern",
-                 "modality_rules", "label_pairing", "label_kind", "roi_name_regex", "label_names", "pilot_subjects",
+                 "modality_rules", "label_pairing", "label_kind", "roi_name_regex", "label_reference_regex", "label_names",
+                 "pilot_subjects",
                  "findings", "questions", "nifti_layout"],
     "properties": {
         "rules_version": {"type": "string", "maxLength": 64},
@@ -66,6 +67,7 @@ PROPOSAL_SCHEMA = {
         "label_pairing": {"type": "string", "enum": PAIRINGS},
         "label_kind": {"type": "string", "enum": LABEL_KINDS},
         "roi_name_regex": {"type": "string", "maxLength": 200},
+        "label_reference_regex": {"type": "string", "maxLength": 200},
         "label_names": {"type": "array", "maxItems": 256, "items": {
             "type": "object", "additionalProperties": False, "required": ["value", "name"],
             "properties": {"value": {"type": "integer", "minimum": 1, "maximum": 65535},
