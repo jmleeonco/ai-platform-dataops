@@ -116,11 +116,11 @@ def test_db_browser_follows_links_and_stays_read_only(settings, prepared, test_d
         n_series = dbmod.query(conn, "SELECT COUNT(*) n FROM series")[0]["n"]
         sop = dbmod.query(conn, "SELECT sop_uid, series_uid FROM instances LIMIT 1")[0]
     client = TestClient(create_app(settings))
-    r = client.get("/db")
-    assert r.status_code == 200 and "데이터 흐름" in r.text and "subjects" in r.text
+    r = client.get("/db")                                              # the former DB tab: the DB 테이블 page
+    assert r.status_code == 200 and "DB 테이블" in r.text and "/tables?t=subjects" in r.text
     duuid = DATASET["dataset_uuid"]
     r = client.get(f"/db/datasets/row?dataset_uuid={duuid}")          # row view: children with counts
-    assert r.status_code == 200 and f"/db/subjects?dataset_uuid={duuid}" in r.text
+    assert r.status_code == 200 and f"/tables?t=subjects&amp;dataset_uuid={duuid}" in r.text
     assert XSS not in r.text and "&lt;script&gt;" in r.text
     r = client.get(f"/db/instances?series_uid={sop['series_uid']}&sort=sop_uid&dir=desc&n=25")
     assert r.status_code == 200 and sop["sop_uid"] in r.text
@@ -282,8 +282,9 @@ def test_legacy_page_without_and_with_a_snapshot(settings, test_db):
     snap = legacy_db.refresh(cfg, settings.runtime_dir)
     assert snap["version"] and {t["t"] for t in snap["tables"]} >= {"datasets", "instances"}
     assert any(c["t"] == "instances" and c["c"] == "source_path" for c in snap["columns"])
-    r = client.get("/legacy")
+    r = client.get("/legacy")                                          # now the open 기존 DB section of DB 테이블
     assert r.status_code == 200 and f't-{test_db["name"]}-instances' in r.text and "읽지 않은 schema" in r.text
+    assert f't-{test_db["name"]}-instances' not in client.get("/tables").text        # closed: read when opened
     with pytest.raises(legacy_db.LegacyError, match="연결 정보"):
         legacy_db.read_schema({"schemas": ("x",)})
 
@@ -430,12 +431,15 @@ def test_prefix_column_on_datasets_with_plan_fallback(settings, prepared, test_d
 def test_forwarded_prefix_reaches_every_url(settings, prepared):
     client = TestClient(create_app(settings))
     h = {"x-forwarded-prefix": "/dataops-ui"}
-    for path in ("/", f"/runs/{prepared.id}", "/datasets", "/search?q=x", "/jobs", "/new", "/db"):
+    for path in ("/", f"/runs/{prepared.id}", "/datasets", "/search?q=x", "/jobs", "/new", "/tables"):
         r = client.get(path, headers=h)
         assert r.status_code == 200, path
         urls = _root_urls(r.text)
         assert urls and all(u.startswith("/dataops-ui") for u in urls), (path, [u for u in urls
                                                                             if not u.startswith("/dataops-ui")])
+    for old in ("/db", "/browse", "/legacy", "/central"):               # former tabs redirect inside the prefix
+        r = client.get(old, headers=h, follow_redirects=False)
+        assert r.status_code == 307 and r.headers["location"].startswith("/dataops-ui/"), old
     page = client.get(f"/runs/{prepared.id}", headers=h).text
     assert f'action="/dataops-ui/runs/{prepared.id}/pilot"' in page and 'src="/dataops-ui/static/live.js' in page
     assert 'data-root="/dataops-ui"' in page and f'data-src="/dataops-ui/runs/{prepared.id}/series.json"' in page

@@ -84,8 +84,8 @@ screenshots.
 | Jobs / runs | `jobs.py` (analyze / pilot / publish jobs for the worker), `runs.py` (`runtime/runs/<run_id>/`) |
 | Dataset catalogue (§78.7) | `catalogue.py` (audited list import, licence → commercial use, read-only NAS scan + name matching, availability rule, throttled size walk, hand edits, filters/exports), `web/catalogue_view.py` (`/catalog`), `ops/catalogue_nightly.sh` (cron 02:30) |
 | One dataset list (§78.8) | `dataset_list.py` (registered datasets + catalogue entries → one row per dataset: links by intake run / prefix / person, name proposals, stand, filters, export, 60 s cache); view `web/catalogue_view.py` (`/datasets`, `/datasets.csv|xlsx`, `/catalog*` redirects, entry pages) |
-| Existing DB & catalogue imports | `legacy_db.py` (schema read, `/legacy` page), `legacy_import.py` (`import-legacy`), `deploy_import.py` (`import-deploy`), `central_find.py` (C-FIND / C-GET RTSTRUCT) |
-| Web | `web/app.py` (runs, reports, sample views, Central page, backups), `web/actions.py` (POST actions), `web/dbview.py` (`/db` raw tables, live), `web/catalog.py` (`/datasets`, `/series/<uid>`, `/search`), `web/browse.py` (`/browse` flat table + search panel) |
+| Existing DB & catalogue imports | `legacy_db.py` (schema read, 기존 DB section of `/tables`), `legacy_import.py` (`import-legacy`), `deploy_import.py` (`import-deploy`), `central_find.py` (C-FIND / C-GET RTSTRUCT) |
+| Web | `web/app.py` (runs, reports, sample views, Central page, backups), `web/actions.py` (POST actions), `web/dbview.py` (`/tables` DB 테이블 page: picker, raw tables, live, 기존 DB; `/db*`, `/legacy` redirects), `web/catalog.py` (`/datasets`, `/series/<uid>`, `/search`), `web/browse.py` (the joined views of `/tables` + search panel; `/browse` redirects, `/browse.csv`) |
 | Ops | `deploy/web.sh`, `deploy/db.sh`, `ops/backup/*`, `ops/transfer_progress.py` |
 | SQL | `sql/migrations/0001–0010` (management DB), `sql/deid_map_migrations/` (map DB) |
 
@@ -165,16 +165,25 @@ run), admin-only through the hub, never Central; a button that cannot run says w
 
 ## 7. Web pages
 
-`/` dashboard · **`/datasets`** the one dataset list (§78.8: registered + catalogue, stand, filters in the URL, counts,
+**Four tabs since A-DO-TABS (U319, 2026-12-07):** 대시보드 `/`, 데이터셋 `/datasets`, DB 테이블 `/tables`, 정책 `/policy`.
+**`/tables`** is one read-only page for the management DB: a compact line (schema, migrations, rows, live badge), a
+picker (`?t=`: the joined views `view-series` / `view-patients` first, then every base table of `public_dataops`
+with its row count, then the map DB's four tables, counts only, 숨김 — their rows, page, CSV and row view answer 403),
+the picked table as a grid (every column, sort, text filter, exact filters, paging, CSV of the filter) and 기존 DB
+as a collapsed section read when opened (`static/legacy.js`). Former URLs redirect (307, query and hub prefix kept):
+`/db`, `/db/<table>`, `/browse`, `/legacy` → `/tables…`; `/central` → `/#central` (a dashboard section, cached
+until a journal or the transfer_results count changes). `/search` and `/new` answer as before, without a tab.
+
+`/` dashboard (search box, 새 데이터셋 분석 button, run list, Central section) · **`/datasets`** the one dataset list (§78.8: registered + catalogue, stand, filters in the URL, counts,
 비상업 제외, CSV/xlsx; `/catalog` redirects here) · `/catalog/<id>` entry pages (every field, folder confirm, registered
 dataset link, hand edits) · `/new` start an analysis · `/runs/<run>` report, plan edits, pilot, approve, publish, sample
 views (source vs outgoing values), slice viewer with RTSTRUCT contours · `/reports` compare datasets ·
-`/central` everything sent to Central · `/datasets/<uuid>`
+`/#central` everything sent to Central · `/datasets/<uuid>`
 (split / modality / ROI filters) · `/series/<uid>` (datasets holding it, ROI, referenced image, siblings,
-transfers) · `/search` (datasets, ROI names, patients, series) · **`/browse`** ("표": one flat table per
+transfers) · `/search` (datasets, ROI names, patients, series; results link into `/tables`) · **`/tables?t=view-series|view-patients`** (formerly `/browse` "표": one flat table per
 series or per patient; search panel with dataset and ROI suggestions, ROI matching the RTSTRUCT and the image
 it points at, ticks for modality/split/origin, date range, a field per column, chips, column picker, CSV) ·
-`/db` raw tables (live) · `/legacy` existing DB's schema and compatibility · `/backups` · `/health` (no token).
+`/tables?t=<table>` raw tables (live) · `/tables?legacy=1` existing DB's schema and compatibility · `/backups` · `/health` (no token).
 The dashboard and `/datasets` have a 접두어 (PatientID prefix) column; for a policy v1.0 run it shows the dataset name.
 `/policy` (nav 정책) shows the naming policy v1.0 from `docs/POLICY.md` with the registered names.
 
@@ -197,7 +206,7 @@ research (hub lead) reads, general 403 — and writes are attributed to `hub:<us
 - **Naming**: the duplicate check covers the registry and the prefixes in the management DB; older prefixes that
   are only in the Notion Data List are not mirrored (look them up there). Track P keeps NIfTI on 138 instead of
   converting.
-- **Performance**: dashboard ~1.3 s; `/browse` patient view ~1–2 s (aggregates over all memberships).
+- **Performance**: dashboard ~1.3 s (the first after a restart ~5 s: the Central section's joins, then cached); `/browse` patient view ~1–2 s (aggregates over all memberships).
 - **Report**: plreport topic `ai-platform-dataops` — 실험 2 (system summary,
   https://plreport.oncosoft.io/topics/ai-platform-dataops/02/index.html) is as of 11-01 and lacks Central
   send, progress UI, NFS fallback, Central page, legacy/deploy imports and the catalogue/browse pages. Update

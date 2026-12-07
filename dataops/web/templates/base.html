@@ -10,16 +10,14 @@
 <body data-root="{{ root }}">
 <header><div class="wrap">
   <span class="brand">AI Platform DataOps</span>
-  <nav>
-    <a href="{{ root }}/">대시보드</a>
-    <a href="{{ root }}/new">새 분석</a>
-    <a href="{{ root }}/datasets">데이터셋</a>
-    <a href="{{ root }}/search">검색</a>
-    <a href="{{ root }}/browse">표</a>
-    <a href="{{ root }}/central">Central</a>
-    <a href="{{ root }}/db">DB</a>
-    <a href="{{ root }}/legacy">기존 DB</a>
-    <a href="{{ root }}/policy">정책</a>
+  {# A-DO-TABS (U319): four tabs. 새 분석 is the dashboard's button, Central a dashboard section, 검색 / 표 / DB /
+     기존 DB live on the DB 테이블 page; every former URL still answers (a redirect or the same page). #}
+  {% set here = request.url.path if request else '' %}
+  <nav class="tabs">
+    <a href="{{ root }}/" class="{{ 'on' if here in ('/', '') or here.startswith('/runs') or here.startswith('/new') or here.startswith('/jobs') }}">대시보드</a>
+    <a href="{{ root }}/datasets" class="{{ 'on' if here.startswith('/datasets') or here.startswith('/catalog') }}">데이터셋</a>
+    <a href="{{ root }}/tables" class="{{ 'on' if here.startswith('/tables') or here.startswith('/db') or here.startswith('/search') or here.startswith('/series') }}">DB 테이블</a>
+    <a href="{{ root }}/policy" class="{{ 'on' if here.startswith('/policy') }}">정책</a>
   </nav>
   <span class="muted push">로컬 전용 · v{{ version }}</span>
 </div></header>

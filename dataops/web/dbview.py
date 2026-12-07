@@ -1,11 +1,16 @@
-"""Read-only browser for the management DB: an overview of the tables and how they link, a table view with
-search / exact filters / sorting / CSV, and a row view that follows foreign keys up (parent rows) and down
-(child rows). Every page is live: it polls /db/state.json and re-renders itself when a table it shows
-changes. Only SELECTs; table and column names come from information_schema and are whitelisted, values are
-always bound parameters."""
+"""The DB 테이블 page (A-DO-TABS, U319): one read-only page for the management DB. A compact line (schema, migrations,
+live) on top, a picker of every table of public_dataops with its row count (the two joined views of the former 표 tab
+first), the picked table as a plain grid (every column, sort, text filter, exact filters, paging, CSV of the current
+filter) or the picked joined view, and the structure of the old DB (기존 DB) as a collapsed section at the bottom. The
+pseudonymisation map DB's tables are listed with their counts only, marked hidden: their rows are the
+re-identification key. The row view follows foreign keys up (parent rows) and down (child rows). Every view is live:
+it polls /db/state.json and re-renders itself when a table it shows changes. Only SELECTs; table and column names
+come from information_schema and are whitelisted, values are always bound parameters. The old URLs (/db, /db/<table>,
+/legacy, /browse) redirect here."""
 from __future__ import annotations
 
 import json
+import re
 from urllib.parse import quote, urlencode
 
 from fastapi import HTTPException, Query, Request
@@ -14,13 +19,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from .. import db as dbmod
 from .. import legacy_db
 from .actions import checked_form
+from .browse import VIEW_PREFIX, VIEWS
 from .prefix import url
 from ..util import now_iso
 
 PAGE_SIZES = (25, 50, 100, 200)
 LIVE_SECONDS = 5
 CSV_LIMIT = 100_000
-RESERVED = {"q", "sort", "dir", "p", "n"}
+RESERVED = {"q", "sort", "dir", "p", "n", "t", "legacy", "msg", "err"}
 TABLE_DESC = {
     "datasets": "공개 데이터셋 (이름·출처·라이선스·상업적 이용)",
     "subjects": "데이터셋별 대상자 (원본 키 → PatientID)",
@@ -32,6 +38,14 @@ TABLE_DESC = {
     "transfer_results": "SOP별 전송 결과 (대상·상태·시도 횟수)",
     "external_mappings": "외부 시스템의 데이터셋 ID 매핑",
     "schema_migrations": "적용된 DB migration",
+    "dataset_names": "데이터셋명 등록부 (정책 v1.0 — 이름·별칭·출처·메타데이터)",
+    "case_id_map": "바꾼 케이스 ID의 원래 값 (정책 v1.0)",
+    "catalog_entries": "감수 데이터셋 목록 (카탈로그 항목)",
+    "catalog_folders": "NAS 폴더 (읽기 전용 스캔)",
+    "catalog_matches": "카탈로그 항목 ↔ NAS 폴더 연결",
+    "catalog_dataset_links": "카탈로그 항목 ↔ 등록 데이터셋 연결",
+    "catalog_imports": "목록(xlsx) 가져오기 기록",
+    "catalog_edits": "카탈로그 손 수정 기록",
     "deid_runs": "가명화한 run (가명화 방식·접두어) — 가명 대응 DB",
     "deid_subject_mappings": "원본 PatientID ↔ 가명 PatientID — 가명 대응 DB",
     "deid_series_mappings": "원본 Series/Study UID·경로 ↔ 보낸 Series UID — 가명 대응 DB",
@@ -39,7 +53,19 @@ TABLE_DESC = {
 }
 SOFT_FKS = {("series", "first_run_uuid"): ("ingest_runs", "run_uuid")}   # links without a DB constraint
 CHAIN = ["datasets", "subjects", "studies", "series", "instances", "transfer_results"]
+FIRST = CHAIN + ["dataset_series", "ingest_runs", "external_mappings", "dataset_names", "case_id_map"]
+T_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")         # a table name or view-<name>
+HIDDEN_NOTE = "원본 ↔ 가명 대응(재식별 키)이라 이 화면에서는 내용을 보이지 않습니다. 행 수만 표시합니다."
 TEXTY = ("char", "varchar", "text", "tinytext", "mediumtext", "longtext", "json", "enum")
+
+
+def all_tables(conn) -> list[str]:
+    """Every base table of the connected schema: the data chain first, the rest by name, schema_migrations last."""
+    names = [r["t"] for r in dbmod.query(conn, "SELECT TABLE_NAME t FROM information_schema.TABLES"
+                                               " WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'")]
+    first = [t for t in FIRST if t in names]
+    rest = sorted(t for t in names if t not in first and t != "schema_migrations")
+    return first + rest + (["schema_migrations"] if "schema_migrations" in names else [])
 
 
 def schema(conn, browsable: list[str] = dbmod.BROWSABLE) -> dict:
@@ -94,7 +120,11 @@ def fk_href(sch: dict, fk, value) -> str | None:
     rt, rc = fk
     if sch.get(rt, {}).get("pk") == [rc]:
         return url(f"/db/{rt}/row?") + urlencode({rc: str(value)})
-    return url(f"/db/{rt}?") + urlencode({rc: str(value)})
+    return table_url(rt, **{rc: str(value)})
+
+
+def table_url(table: str, **filters) -> str:
+    return url("/tables?") + urlencode({"t": table, **filters})
 
 
 def live_sig(marks: dict, tables: list[str]) -> str:
@@ -120,9 +150,9 @@ def _pretty(v):
     return None if v is None else str(v)
 
 
-def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None):
-    """map_conn(): (connection, error) of the pseudonymisation map DB; its tables (dbmod.DEID_TABLES) are browsed
-    with the same pages, read from that DB."""
+def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, browse_ctx=None):
+    """map_conn(): (connection, error) of the pseudonymisation map DB — only its row counts are read (hidden tables).
+    browse_ctx(request, vname): the context of a joined view (browse.py)."""
     def open_db():
         conn, err = db_conn()
         if conn is None:
@@ -132,23 +162,13 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None):
     def is_map(table) -> bool:
         return table in dbmod.DEID_TABLES
 
-    def open_for(table):
-        if not is_map(table):
-            return open_db()
-        conn, err = map_conn() if map_conn else (None, "가명 대응 DB 설정 없음")
-        if conn is None:
-            raise _NoDb(err)
-        return conn
-
-    def browsable(table) -> list[str]:
-        return dbmod.DEIDMAP_BROWSABLE if is_map(table) else dbmod.BROWSABLE
-
     @app.exception_handler(_NoDb)
     async def no_db(request: Request, exc: _NoDb):
-        return page(request, "db.html", info=None, db_error=exc.message)
+        return page(request, "tables.html", **{**_empty(), **legacy_ctx(), "db_error": exc.message,
+                                               "legacy_open": request.query_params.get("legacy") == "1"})
 
     def table_meta(conn, table) -> tuple[dict, dict]:
-        sch = schema(conn, browsable(table))
+        sch = schema(conn, all_tables(conn))
         if table not in sch:
             raise HTTPException(404)
         return sch, sch[table]
@@ -157,20 +177,20 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None):
         return {"tables": ",".join(tables), "exact": int(exact), "every": LIVE_SECONDS, "at": now_iso(),
                 "sig": live_sig(dbmod.change_marks(conn, tables, exact), tables)}
 
-    @app.get("/legacy", response_class=HTMLResponse)
+    def hidden(request, table):
+        return page(request, "tables.html", **{**_empty(), **legacy_ctx(), "db_error": None, "kind": "hidden",
+                                               "t": table, "hidden_note": HIDDEN_NOTE}, status_code=403)
+
+    def again(path: str, request: Request, **extra) -> RedirectResponse:
+        """A former URL answers with a redirect to its place on the DB 테이블 page (the hub frames deep links)."""
+        rest = [(k, v) for k, v in request.query_params.multi_items() if k not in extra]
+        return RedirectResponse(url(path + "?") + urlencode([*extra.items(), *rest]), status_code=307)
+
+    # ------------------------------------------------------------------ former URLs
+    @app.get("/legacy")
     def legacy_page(request: Request):
-        snap = legacy_db.load(settings.runtime_dir)
-        new_types, new_db, conn, err = {}, None, *db_conn()
-        if conn is not None:
-            try:
-                sch = schema(conn)
-                new_types = {f"{t}.{c['c']}": c["ct"] for t, meta in sch.items() for c in meta["column_info"]}
-                new_db = {"migrations": dbmod.migration_status(conn), "counts": dbmod.table_counts(conn)}
-            finally:
-                conn.close()
-        return page(request, "legacy.html", snap=snap, v=legacy_db.view(snap, new_types), known=legacy_db.KNOWN,
-                    configured=legacy_db.configured(settings.legacy_db), cfg=settings.legacy_db,
-                    new_db=new_db, new_db_error=err)
+        return RedirectResponse(url("/tables?") + urlencode({"legacy": 1, **dict(request.query_params)}) + "#legacy",
+                                status_code=307)
 
     @app.post("/legacy/refresh")
     async def legacy_refresh(request: Request):
@@ -178,9 +198,13 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None):
         try:
             snap = legacy_db.refresh(settings.legacy_db, settings.runtime_dir)
         except legacy_db.LegacyError as e:
-            return RedirectResponse(url(f"/legacy?err={quote(str(e))}"), status_code=303)
+            return RedirectResponse(url(f"/tables?legacy=1&err={quote(str(e))}#legacy"), status_code=303)
         msg = f"{len(snap['tables'])}개 테이블 구조를 읽었습니다 ({snap['host']}, {snap['version']})"
-        return RedirectResponse(url(f"/legacy?msg={quote(msg)}"), status_code=303)
+        return RedirectResponse(url(f"/tables?legacy=1&msg={quote(msg)}#legacy"), status_code=303)
+
+    @app.get("/db")
+    def db_overview(request: Request):
+        return again("/tables", request)
 
     @app.get("/db/state.json")
     def db_state(t: str = "", exact: int = 0):
@@ -197,44 +221,18 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None):
                     continue
                 return JSONResponse({"error": err, "checked_at": now_iso()})
             try:
-                sch = schema(conn, dbmod.DEIDMAP_BROWSABLE if in_map else dbmod.BROWSABLE)
-                tables = [x for x in asked if x in sch and is_map(x) == in_map] if asked else \
-                    [x for x in sch if is_map(x) == in_map]
-                marks.update(dbmod.change_marks(conn, tables, bool(exact)))
+                known = dbmod.DEID_TABLES if in_map else all_tables(conn)
+                tables = [x for x in asked if x in known and is_map(x) == in_map] if asked else \
+                    [x for x in known if is_map(x) == in_map]
+                marks.update(dbmod.change_marks(conn, tables, bool(exact) and not in_map))
             except Exception as e:  # noqa: BLE001 - the page shows it and keeps polling
                 return JSONResponse({"error": str(e)[:300], "checked_at": now_iso()})
             finally:
                 conn.close()
         return {"marks": marks, "checked_at": now_iso()}
 
-    @app.get("/db", response_class=HTMLResponse)
-    def db_overview(request: Request):
-        conn = open_db()
-        try:
-            sch = schema(conn)
-            info = {"migrations": dbmod.migration_status(conn), "counts": dbmod.table_counts(conn), "schema": sch}
-            lv = live(conn, list(sch), exact=False)          # the overview shows row counts only
-        finally:
-            conn.close()
-        deid_map, deid_map_error = None, None
-        mconn, deid_map_error = map_conn() if map_conn else (None, "가명 대응 DB 설정 없음")
-        if mconn is not None:
-            try:
-                d = dbmod.DEIDMAP_MIGRATIONS_DIR
-                deid_map = {"migrations": dbmod.migration_status(mconn, d),
-                            "counts": dbmod.table_counts(mconn, dbmod.DEID_TABLES), "tables": dbmod.DEID_TABLES}
-            except Exception as e:  # noqa: BLE001 - shown on the page
-                deid_map_error = str(e)[:300]
-            finally:
-                mconn.close()
-        return page(request, "db.html", info=info, db_error=None, desc=TABLE_DESC, live=lv,
-                    deid_map=deid_map, deid_map_error=deid_map_error,
-                    chain=[t for t in CHAIN if t in sch], others=[t for t in sch if t not in CHAIN])
-
     def select(request, table, q, sort, dir, p, n, limit=None):
-        if table not in browsable(table):
-            raise HTTPException(404)
-        conn = open_for(table)
+        conn = open_db()
         try:
             sch, meta = table_meta(conn, table)
             where, args, filters = _where(meta, dict(request.query_params), q)
@@ -251,32 +249,94 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None):
 
     @app.get("/db/{table}.csv")
     def db_table_csv(request: Request, table: str, q: str = "", sort: str = "", dir: str = "asc"):
+        if is_map(table):
+            raise HTTPException(403, HIDDEN_NOTE)
         sch, meta, rows, total, filters, _, _ = select(request, table, q, sort, dir, 1, 0, limit=CSV_LIMIT)
         return to_csv([meta["columns"]] + [[_display(r[c], 10**9) for c in meta["columns"]] for r in rows],
                       f"{table}.csv")
 
-    @app.get("/db/{table}", response_class=HTMLResponse)
-    def db_table(request: Request, table: str, q: str = "", sort: str = "", dir: str = "asc",
-                 p: int = Query(1, ge=1), n: int = Query(50)):
+    @app.get("/db/{table}")
+    def db_table(request: Request, table: str):
+        if not dbmod.NAME_RE.fullmatch(table):
+            raise HTTPException(404)
+        return again("/tables", request, t=table)
+
+    def table_ctx(request: Request, table: str, q: str, sort: str, dir: str, p: int, n: int) -> dict:
         n = n if n in PAGE_SIZES else 50
         sch, meta, rows, total, filters, order_col, lv = select(request, table, q, sort, dir, p, n)
-        base = {**filters, **({"q": q} if q else {})}
+        base = {"t": table, **filters, **({"q": q} if q else {})}
 
         def link(**kw):
-            return "?" + urlencode({**base, "sort": order_col, "dir": dir, "n": n, **kw})
+            return url("/tables?") + urlencode({**base, "sort": order_col, "dir": dir, "n": n, **kw})
         cells = [[{"col": c, "text": _display(r[c]), "href": fk_href(sch, meta["fks"].get(c), r[c]),
                    "raw": None if r[c] is None else str(r[c])} for c in meta["columns"]] for r in rows]
         pk_links = [urlencode({k: str(r[k]) for k in meta["pk"]}) if meta["pk"] else None for r in rows]
-        return page(request, "table.html", table=table, meta=meta, desc=TABLE_DESC.get(table, ""), cells=cells,
-                    pk_links=pk_links, total=total, p=p, n=n, pages=max(1, -(-total // n)), q=q, filters=filters,
-                    sort=order_col, dir=dir, link=link, page_sizes=PAGE_SIZES, live=lv,
-                    csv_link=url(f"/db/{table}.csv?") + urlencode({**base, "sort": order_col, "dir": dir}))
+        return dict(table=table, meta=meta, tdesc=TABLE_DESC.get(table, ""), cells=cells, pk_links=pk_links,
+                    total=total, p=p, n=n, pages=max(1, -(-total // n)), q=q, filters=filters, sort=order_col,
+                    dir=dir, link=link, page_sizes=PAGE_SIZES, live=lv,
+                    csv_link=url(f"/db/{table}.csv?") + urlencode({k: v for k, v in base.items() if k != "t"}
+                                                                  | {"sort": order_col, "dir": dir}))
+
+    def legacy_ctx() -> dict:
+        snap = legacy_db.load(settings.runtime_dir)
+        new_types, new_db, conn, err = {}, None, *db_conn()
+        if conn is not None:
+            try:
+                sch = schema(conn)
+                new_types = {f"{t}.{c['c']}": c["ct"] for t, meta in sch.items() for c in meta["column_info"]}
+                new_db = {"migrations": dbmod.migration_status(conn), "counts": dbmod.table_counts(conn)}
+            finally:
+                conn.close()
+        return dict(snap=snap, v=legacy_db.view(snap, new_types), known=legacy_db.KNOWN,
+                    configured=legacy_db.configured(settings.legacy_db), cfg=settings.legacy_db,
+                    new_db=new_db, new_db_error=err)
+
+    # ------------------------------------------------------------------ the DB 테이블 page
+    @app.get("/tables", response_class=HTMLResponse)
+    def tables_page(request: Request, t: str = "", q: str = "", sort: str = "", dir: str = "asc",
+                    p: int = Query(1, ge=1), n: int = Query(50)):
+        if t and not T_RE.fullmatch(t):
+            raise HTTPException(404)
+        conn = open_db()
+        try:
+            tables = all_tables(conn)
+            counts = dbmod.table_counts(conn, tables)
+            migrations = dbmod.migration_status(conn)
+            sch = schema(conn, tables) if not t else None
+            lv = live(conn, tables, exact=False) if not t else None
+        finally:
+            conn.close()
+        deid = {"tables": dbmod.DEID_TABLES, "counts": {}, "error": None}
+        mconn, deid["error"] = map_conn() if map_conn else (None, "가명 대응 DB 설정 없음")
+        if mconn is not None:
+            try:
+                deid["counts"] = dbmod.table_counts(mconn, dbmod.DEID_TABLES)
+                deid["migrations"] = dbmod.migration_status(mconn, dbmod.DEIDMAP_MIGRATIONS_DIR)
+            except Exception as e:  # noqa: BLE001 - shown on the page
+                deid["error"] = str(e)[:300]
+            finally:
+                mconn.close()
+        ctx = dict(t=t, tables=tables, counts=counts, migrations=migrations, deid=deid, table_desc=TABLE_DESC,
+                   views=VIEWS, view_prefix=VIEW_PREFIX, legacy_open=request.query_params.get("legacy") == "1",
+                   db_error=None, kind="overview", sch=sch, live=lv)
+        if ctx["legacy_open"]:                      # 기존 DB is read when that section is opened (legacy.js)
+            ctx.update(legacy_ctx())
+        if t.startswith(VIEW_PREFIX) and t[len(VIEW_PREFIX):] in VIEWS and browse_ctx:
+            ctx.update(kind="view", **browse_ctx(request, t[len(VIEW_PREFIX):]))
+        elif is_map(t):
+            ctx.update(kind="hidden", hidden_note=HIDDEN_NOTE)
+            return page(request, "tables.html", **ctx, status_code=403)
+        elif t in tables:
+            ctx.update(kind="table", **table_ctx(request, t, q, sort, dir, p, n))
+        elif t:
+            raise HTTPException(404)
+        return page(request, "tables.html", **ctx)
 
     @app.get("/db/{table}/row", response_class=HTMLResponse)
     def db_row(request: Request, table: str):
-        if table not in browsable(table):
-            raise HTTPException(404)
-        conn = open_for(table)
+        if is_map(table):
+            return hidden(request, table)
+        conn = open_db()
         try:
             sch, meta = table_meta(conn, table)
             key = {k: request.query_params.get(k) for k in meta["pk"]}
@@ -290,8 +350,7 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None):
             children = []
             for child, ccol, pcol in meta["children"]:
                 cnt = dbmod.query(conn, f"SELECT COUNT(*) AS n FROM `{child}` WHERE `{ccol}`=%s", (row[pcol],))[0]["n"]
-                children.append({"table": child, "col": ccol, "n": cnt,
-                                 "href": url(f"/db/{child}?") + urlencode({ccol: str(row[pcol])})})
+                children.append({"table": child, "col": ccol, "n": cnt, "href": table_url(child, **{ccol: str(row[pcol])})})
             lv = live(conn, [table] + sorted({c[0] for c in meta["children"]} - {table}))
         finally:
             conn.close()
@@ -300,6 +359,13 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None):
                   for c in meta["columns"]]
         return page(request, "db_row.html", table=table, desc=TABLE_DESC.get(table, ""), key=key, fields=fields,
                     children=children, live=lv)
+
+
+def _empty() -> dict:
+    """The DB 테이블 page's context when the DB cannot be read."""
+    return dict(t="", tables=[], counts={}, migrations=None, deid={"tables": [], "counts": {}, "error": None},
+                table_desc=TABLE_DESC, views=VIEWS, view_prefix=VIEW_PREFIX, legacy_open=False, kind="overview", sch=None,
+                live=None, snap=None, v=None, known=None, configured=False, cfg=None, new_db=None, new_db_error=None)
 
 
 class _NoDb(Exception):

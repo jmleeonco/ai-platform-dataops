@@ -2,7 +2,7 @@
 {% from "_macros.html" import status %}
 {% block title %}시리즈 {{ s.series_uid|short }}{% endblock %}
 {% block body %}
-<p><a href="{{ root }}/datasets">← 데이터셋</a> · <a href="{{ root }}/search">검색</a></p>
+<p><a href="{{ root }}/datasets">← 데이터셋</a> · <a href="{{ root }}/tables?t=series&amp;series_uid={{ s.series_uid|urlencode }}">DB 테이블의 이 행</a> · <a href="{{ root }}/search">검색</a></p>
 <h1>{{ s.modality }} 시리즈 <span class="mono" style="font-size:15px">{{ s.series_uid }}</span></h1>
 <section>
 <dl class="kv">

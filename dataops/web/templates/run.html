@@ -214,7 +214,7 @@
 </table></div>
 {% for r in db_sec.rows %}
 <div class="sub" id="sub-{{ r[0] }}">
-<h3 class="mono">{{ r[0] }} <a class="small" href="{{ root }}/db/{{ r[0] }}">DB에서 보기</a></h3>
+<h3 class="mono">{{ r[0] }} <a class="small" href="{{ root }}/tables?t={{ r[0] }}">DB 테이블에서 보기</a></h3>
 {{ json_table("jt7-" ~ r[0], "/runs/" ~ run.id ~ "/records.json", "/runs/" ~ run.id ~ "/records/" ~ r[0] ~ ".csv", table=r[0], refresh=15) }}
 </div>
 {% endfor %}

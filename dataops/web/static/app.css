@@ -232,3 +232,16 @@ kbd { border: 1px solid #bbb; border-radius: 3px; padding: 0 .3em; font-size: .8
 .policy pre { background: var(--bg); padding: .6rem .8rem; border-radius: 4px; overflow-x: auto; }
 .policy td code, .policy li code, .policy p code { overflow-wrap: anywhere; }
 .policy-toc { margin: .3rem 0 1rem; }
+/* A-DO-TABS: the DB 테이블 page — compact line, table picker, 기존 DB collapsed at the bottom */
+p.dbline { margin: -6px 0 8px; }
+nav.tpick { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin: 8px 0 14px; }
+nav.tpick .tpick-g { font-size: 12px; color: var(--muted); margin: 0 2px 0 8px; }
+nav.tpick .tpick-g:first-child { margin-left: 0; }
+nav.tpick a { padding: 2px 9px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-decoration: none; color: var(--ink); font-size: 12.5px; }
+nav.tpick a:hover { border-color: var(--accent); }
+nav.tpick a .n { color: var(--muted); margin-left: 3px; }
+nav.tpick a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+nav.tpick a.on .n { color: #fff; }
+nav.tpick a.hid { border-style: dashed; color: var(--muted); }
+details.legacy-sec { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.legacy-sec > summary { cursor: pointer; font-size: 15px; }

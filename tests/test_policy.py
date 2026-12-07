@@ -2,6 +2,7 @@
 the dataset-name rules, the four Clinical Trial header tags on frozen files (originals kept in the run record),
 legacy prefix plans untouched, the dataset-name registry with aliases read by the search, and the 정책 page."""
 import json
+import re
 
 import pydicom
 import pytest
@@ -166,7 +167,7 @@ def test_registry_aliases_search_and_policy_page(settings, test_db, tmp_path, na
     assert "데이터셋 이름 · 환자 ID 규칙" in page and "v1.0" in page and "2026-12-07" in page
     assert naming.POLICY_NOTION in page and "<table>" in page and "NSCLC-Radiomics_LUNG1-233" in page
     assert "STMARY" in page and "CHAOS-MR_&lt;원래 케이스 ID&gt;" in page              # codes + the registry
-    assert '<a href="/policy">정책</a>' in client.get("/").text                     # the nav entry
+    assert re.search(r'<a href="/policy"[^>]*>정책</a>', client.get("/").text)          # the nav entry
     assert "CHAOS-MR_&lt;원래 케이스 ID&gt;" in client.get("/", params={"q": "chaos"}).text
     assert "CHAOS-MR_&lt;원래 케이스 ID&gt;" in client.get(f"/catalog/{entry}").text
     assert "<script" not in page.split("<article", 1)[1].split("</article>", 1)[0]

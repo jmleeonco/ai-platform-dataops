@@ -144,10 +144,11 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         """For the hub proxy's status check: no token, no DB (§79.2 e)."""
         return {"ok": True, "version": __version__}
 
-    def page(request, name, **ctx):
+    def page(request, name, status_code: int = 200, **ctx):
         return tpl.TemplateResponse(request, name, {"settings": settings, "csrf": request.state.csrf,
                                                     "msg": request.query_params.get("msg"),
-                                                    "err_msg": request.query_params.get("err"), **ctx})
+                                                    "err_msg": request.query_params.get("err"), **ctx},
+                                    status_code=status_code)
 
     def db_conn():
         if not settings.db_configured:
@@ -254,8 +255,11 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
                 db_info = {"migrations": dbmod.migration_status(conn), "counts": dbmod.table_counts(conn)}
                 if q:                  # A-DO-SEARCH (U313): the dashboard's dataset search, also without the script
                     found["hits"], found["n"] = dataset_list.find(lists.get(conn)[0], q)
+                sent = central_summary(conn, None)
             finally:
                 conn.close()
+        else:
+            sent = central_summary(None, db_error)
         runs = list_runs(settings.runs_dir)
         for m in runs:
             run = Run(settings.runs_dir, m["run_id"])
@@ -269,7 +273,8 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         holders = [m for m in runs if m["images"]["files"]]
         images = {"bytes": sum(m["images"]["bytes"] for m in holders), "holders": holders}
         return page(request, "index.html", runs=runs, db_info=db_info, db_error=db_error, images=images, mb=retention.mb,
-                    backups=_backups(settings)[:5], central=central_ready(settings.central), found=found)
+                    backups=_backups(settings)[:5], central=central_ready(settings.central), found=found,
+                    sent=sent)
 
     @app.get("/policy", response_class=HTMLResponse)
     def policy(request: Request):
@@ -536,41 +541,60 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
     # ------------------------------------------------------------------ DB browsing
-    @app.get("/central", response_class=HTMLResponse)
+    @app.get("/central")
     def central_page(request: Request):
-        """What this system has sent to Central: one row per run (its journal), with what the management DB holds."""
-        sends = central_history(settings.runs_dir)
-        conn, err = db_conn()
+        """The former Central tab: its summary is a section of the dashboard now (A-DO-TABS)."""
+        return RedirectResponse(prefix.url("/") + "#central", status_code=307)
+
+    central_cache = {}
+
+    def central_summary(conn, err) -> dict:
+        """What this system has sent to Central: one row per run (its journal), with what the management DB holds.
+        It is on the dashboard (A-DO-TABS), so both parts are kept until they can have changed: the journals while no
+        Central journal / run.json / registration.json of those runs changed, the DB part (two joins over
+        transfer_results) while also the transfer_results count is the same."""
+        files = []
+        for jp in sorted(settings.runs_dir.glob("*/transfers/central_*.json")):
+            for f in (jp, jp.parent.parent / "run.json", jp.parent.parent / "registration.json"):
+                st = f.stat() if f.exists() else None
+                files.append((str(f), st and st.st_mtime_ns, st and st.st_size))
+        files = tuple(files)
+        if central_cache.get("files") != files:
+            central_cache.clear()
+            central_cache.update(files=files, sends=central_history(settings.runs_dir))
+        sends = [dict(s) for s in central_cache["sends"]]
         held, mods = {}, defaultdict(list)
         if conn:
-            try:
-                base = (" FROM transfer_results t JOIN ingest_runs r ON r.run_uuid=t.run_uuid"
-                        " JOIN instances i ON i.sop_uid=t.sop_uid JOIN series se ON se.series_uid=i.series_uid"
-                        " WHERE t.target_key LIKE 'central:%%'")
-                for r in dbmod.query(conn, "SELECT r.run_label, t.target_key, d.dataset_uuid, d.name, d.patient_id_prefix,"
-                                           " d.license, d.commercial_use, COUNT(*) AS n_files,"
-                                           " SUM(t.status IN ('accepted','warning')) AS n_ok, SUM(i.size_bytes) AS bytes,"
-                                           " COUNT(DISTINCT se.series_uid) AS n_series,"
-                                           " COUNT(DISTINCT se.study_uid) AS n_studies,"
-                                           " (SELECT COUNT(*) FROM subjects s WHERE s.dataset_uuid=d.dataset_uuid)"
-                                           " AS n_subjects" + base.replace(" WHERE", " JOIN datasets d ON"
-                                           " d.dataset_uuid=r.dataset_uuid WHERE") +
-                                           " GROUP BY r.run_uuid, t.target_key"):
-                    for k in ("n_files", "n_ok", "bytes", "n_series", "n_studies", "n_subjects"):
-                        r[k] = int(r[k] or 0)                        # SUM/COUNT come back as Decimal
-                    held[(r["run_label"], r["target_key"])] = r
-                for r in dbmod.query(conn, "SELECT r.run_label, t.target_key, se.modality,"
-                                           " COUNT(DISTINCT se.series_uid) AS n" + base +
-                                           " GROUP BY r.run_uuid, t.target_key, se.modality ORDER BY n DESC"):
-                    mods[(r["run_label"], r["target_key"])].append(r)
-            finally:
-                conn.close()
+            sig = (files, dbmod.query(conn, "SELECT COUNT(*) AS n FROM transfer_results")[0]["n"])
+            if central_cache.get("sig") == sig:
+                held, mods = central_cache["held"], central_cache["mods"]
+                conn = None
+        if conn:
+            base = (" FROM transfer_results t JOIN ingest_runs r ON r.run_uuid=t.run_uuid"
+                    " JOIN instances i ON i.sop_uid=t.sop_uid JOIN series se ON se.series_uid=i.series_uid"
+                    " WHERE t.target_key LIKE 'central:%%'")
+            for r in dbmod.query(conn, "SELECT r.run_label, t.target_key, d.dataset_uuid, d.name, d.patient_id_prefix,"
+                                       " d.license, d.commercial_use, COUNT(*) AS n_files,"
+                                       " SUM(t.status IN ('accepted','warning')) AS n_ok, SUM(i.size_bytes) AS bytes,"
+                                       " COUNT(DISTINCT se.series_uid) AS n_series,"
+                                       " COUNT(DISTINCT se.study_uid) AS n_studies,"
+                                       " (SELECT COUNT(*) FROM subjects s WHERE s.dataset_uuid=d.dataset_uuid)"
+                                       " AS n_subjects" + base.replace(" WHERE", " JOIN datasets d ON"
+                                       " d.dataset_uuid=r.dataset_uuid WHERE") +
+                                       " GROUP BY r.run_uuid, t.target_key"):
+                for k in ("n_files", "n_ok", "bytes", "n_series", "n_studies", "n_subjects"):
+                    r[k] = int(r[k] or 0)                        # SUM/COUNT come back as Decimal
+                held[(r["run_label"], r["target_key"])] = r
+            for r in dbmod.query(conn, "SELECT r.run_label, t.target_key, se.modality,"
+                                       " COUNT(DISTINCT se.series_uid) AS n" + base +
+                                       " GROUP BY r.run_uuid, t.target_key, se.modality ORDER BY n DESC"):
+                mods[(r["run_label"], r["target_key"])].append(r)
+            central_cache.update(sig=sig, held=held, mods=mods)
         for s in sends:
             if (s["run_id"], s["target_key"]) not in held:      # not registered yet: the name from the plan
                 s["name"] = ((get_run(s["run_id"]).load("plan.json") or {}).get("dataset") or {}).get("name")
         totals = {k: sum(r[k] for r in held.values()) for k in ("n_files", "n_ok", "bytes", "n_series", "n_studies")}
-        return page(request, "central.html", sends=sends, held=held, mods=mods, totals=totals, db_error=err,
-                    central=central_ready(settings.central))
+        return {"sends": sends, "held": held, "mods": mods, "totals": totals, "db_error": err}
 
     # ------------------------------------------------------------------ backups
     @app.get("/backups", response_class=HTMLResponse)
@@ -579,11 +603,11 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
                     log_tail=_log_tail(settings.backup_root / settings.backup_system / "backup.log"))
 
     register_actions(app, settings, page, get_run)
-    register_db_views(app, settings, page, db_conn, _csv, map_conn)
     lists = dataset_list.ListCache(settings.runs_dir, jobs_dir=settings.jobs_dir, input_roots=settings.input_roots)                # the one dataset list (§78.8), shared by both views
     register_dataset_actions(app, settings, page, db_conn, lists, CATALOGUE_LABELS)
     register_catalog_views(app, page, db_conn, settings.runs_dir, lists, settings=settings)
-    register_browse_views(app, page, db_conn, _csv)
+    browse_ctx = register_browse_views(app, page, db_conn, _csv)
+    register_db_views(app, settings, page, db_conn, _csv, map_conn, browse_ctx)   # the DB 테이블 page (A-DO-TABS)
     register_catalogue_views(app, settings, page, db_conn, _csv, lists)
 
     @app.get("/healthz")

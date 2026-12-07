@@ -1,8 +1,5 @@
-{% extends "base.html" %}
+{# 기존 DB (scpdb / oncolabdb structure, read only): the collapsed bottom section of the DB 테이블 page. #}
 {% from "_macros.html" import csrf_field %}
-{% block title %}기존 DB{% endblock %}
-{% block body %}
-<h1>기존 DB <span class="muted small">운영 MariaDB {{ cfg.schemas|join(', ') }} — 구조만 읽음</span></h1>
 
 <div class="grid">
   <div class="stat"><span>연결</span>{% if configured %}<b class="mono small">{{ cfg.host }}:{{ cfg.port }}</b><span>읽기 전용 계정</span>
@@ -29,7 +26,7 @@ DATAOPS_LEGACY_DB_SCHEMAS=scpdb,oncolabdb</pre>
 {% set fits = v.mapping|map(attribute='fit')|list %}
 {% set req_ok = v.required|selectattr('covered')|list|length %}
 <section>
-<h2>새 DB 호환 점검 <span class="muted small">새 관리 DB를 나중에 기존 DB(oncolabdb)로 내보낼 수 있는가</span></h2>
+<h3>새 DB 호환 점검 <span class="muted small">새 관리 DB를 나중에 기존 DB(oncolabdb)로 내보낼 수 있는가</span></h3>
 <div class="grid">
   <div class="stat"><span>새 DB</span>{% if new_db %}<b class="b-ok small">{{ new_db.migrations.current }}</b><span>{{ settings.db.host }}:{{ settings.db.port }}/{{ settings.db.name }} · 데이터셋 {{ new_db.counts.datasets }} · 시리즈 {{ new_db.counts.series }}</span>
     {% else %}<b class="b-bad">연결 안 됨</b><span>{{ new_db_error }}</span>{% endif %}</div>
@@ -41,7 +38,7 @@ DATAOPS_LEGACY_DB_SCHEMAS=scpdb,oncolabdb</pre>
 </section>
 
 <section>
-<h2>새 DB → 기존 DB 대응</h2>
+<h3>새 DB → 기존 DB 대응</h3>
 <p class="muted small">새 관리 DB의 값이 나중에 기존 DB의 어느 열로 가는지입니다. "상태"는 마지막으로 읽은 구조에서 그 열이 있는지 확인한 결과입니다. 기존 DB로 내보내는 기능은 아직 없습니다 (docs/DATABASE.md).</p>
 <div class="table-wrap"><table class="std">
 <tr><th>새 DB</th><th>새 DB 타입</th><th>기존 DB</th><th>기존 타입</th><th>열</th><th>호환</th><th>방법</th><th>비고</th></tr>
@@ -56,7 +53,7 @@ DATAOPS_LEGACY_DB_SCHEMAS=scpdb,oncolabdb</pre>
 
 {% if v.coverage %}
 <section id="coverage">
-<h2>기존 열별 대응 <span class="muted small">{{ v.compared|join(', ') }} — 모든 열이 새 DB 값으로 채워지거나, 채우지 않는 이유가 있어야 합니다</span></h2>
+<h3>기존 열별 대응 <span class="muted small">{{ v.compared|join(', ') }} — 모든 열이 새 DB 값으로 채워지거나, 채우지 않는 이유가 있어야 합니다</span></h3>
 <div class="table-wrap"><table class="std">
 <tr><th>기존 열</th><th>타입</th><th>상태</th><th>새 DB 값 / 사유</th></tr>
 {% for c in v.coverage %}<tr><td class="mono small">{{ c.column }}</td><td class="mono small">{{ c.type }}</td>
@@ -68,13 +65,13 @@ DATAOPS_LEGACY_DB_SCHEMAS=scpdb,oncolabdb</pre>
 
 {% if not snap %}
 <section>
-<h2>지금까지 확인된 내용 <span class="muted small">2026-10-27 조사 (docs/CONTEXT.md, docs/DATABASE.md)</span></h2>
+<h3>지금까지 확인된 내용 <span class="muted small">2026-10-27 조사 (docs/CONTEXT.md, docs/DATABASE.md)</span></h3>
 <ul>{% for k in known %}<li>{{ k }}</li>{% endfor %}</ul>
 </section>
 {% else %}
 {% for schema, group in v.tables|groupby('s') %}
 <section>
-<h2 class="mono">{{ schema }} <span class="muted small">테이블 {{ group|length }}개</span></h2>
+<h3 class="mono">{{ schema }} <span class="muted small">테이블 {{ group|length }}개</span></h3>
 <div class="table-wrap"><table class="std">
 <tr><th>테이블</th><th class="num">행 (추정)</th><th class="num">크기 (MB)</th><th class="num">열</th><th>엔진</th><th>설명</th></tr>
 {% for t in group %}<tr><td class="mono"><a href="#t-{{ t.s }}-{{ t.t }}">{{ t.t }}</a></td><td class="num">{{ '{:,}'.format(t.rows_est|int) if t.rows_est is not none else '-' }}</td>
@@ -94,4 +91,3 @@ DATAOPS_LEGACY_DB_SCHEMAS=scpdb,oncolabdb</pre>
 </section>
 {% endfor %}
 {% endif %}
-{% endblock %}

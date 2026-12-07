@@ -15,7 +15,7 @@ import time
 from urllib.parse import quote, urlencode
 
 from fastapi import HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from .. import db as dbmod
 from .prefix import url
@@ -241,7 +241,16 @@ def _csv_value(c: dict, v):
     return None if v is None else c["labels"].get(str(v), v)
 
 
-def register_browse_views(app, page, db_conn, to_csv) -> None:
+VIEW_PREFIX = "view-"                    # /tables?t=view-series | view-patients (A-DO-TABS)
+
+
+def view_url(vname: str) -> str:
+    return url("/tables?") + urlencode([("t", VIEW_PREFIX + vname)])
+
+
+def register_browse_views(app, page, db_conn, to_csv):
+    """Registers /browse (a redirect into the DB 테이블 page since A-DO-TABS) and /browse.csv; returns
+    browse_ctx(request, vname) -> the template context of one joined view, rendered by tables.html."""
     cache, counts = {}, {}
 
     def cached(key, fn):
@@ -276,9 +285,9 @@ def register_browse_views(app, page, db_conn, to_csv) -> None:
             hit = counts[key] = (time.monotonic(), n)
         return hit[1]
 
-    def parse(request: Request):
+    def parse(request: Request, vname: str | None = None):
         qp = request.query_params
-        vname = qp.get("view", "series")
+        vname = vname or qp.get("view", "series")
         if vname not in VIEWS:
             raise HTTPException(404)
         view = VIEWS[vname]
@@ -310,7 +319,7 @@ def register_browse_views(app, page, db_conn, to_csv) -> None:
 
     def state_of(vname, view, shown, filters, special, q) -> list:
         default = [c["key"] for c in view["columns"] if c["show"]]
-        out = [("view", vname), *([("c", k) for k in shown] if shown != default else [])]
+        out = [("t", VIEW_PREFIX + vname), *([("c", k) for k in shown] if shown != default else [])]
         for k, v in filters.items():
             out += [(f"f_{k}", x) for x in v] if isinstance(v, list) else [(f"f_{k}", v)]
         return out + [(f"f_{k}", v) for k, v in special.items()] + ([("q", q)] if q else [])
@@ -321,7 +330,7 @@ def register_browse_views(app, page, db_conn, to_csv) -> None:
         out = []
 
         def without(*pairs):
-            return url("/browse?") + urlencode([kv for kv in state if kv not in pairs])
+            return url("/tables?") + urlencode([kv for kv in state if kv not in pairs])
         if q:
             out.append({"label": "검색", "value": q, "drop": without(("q", q))})
         for k, v in filters.items():
@@ -338,9 +347,17 @@ def register_browse_views(app, page, db_conn, to_csv) -> None:
                 out.append({"label": lab, "value": special[k], "drop": without((f"f_{k}", special[k]))})
         return out
 
-    @app.get("/browse", response_class=HTMLResponse)
+    @app.get("/browse")
     def browse(request: Request):
-        vname, view, shown, filters, special, q, sort, desc = parse(request)
+        """The old 표 tab: the same view, now an entry of the DB 테이블 page (deep links keep working)."""
+        vname = request.query_params.get("view", "series")
+        if vname not in VIEWS:
+            raise HTTPException(404)
+        rest = [(k, v) for k, v in request.query_params.multi_items() if k not in ("view", "t")]
+        return RedirectResponse(url("/tables?") + urlencode([("t", VIEW_PREFIX + vname), *rest]), status_code=307)
+
+    def browse_ctx(request: Request, vname: str) -> dict:
+        vname, view, shown, filters, special, q, sort, desc = parse(request, vname)
         try:
             n = int(request.query_params.get("n", 100))
             p = max(1, int(request.query_params.get("p", 1)))
@@ -351,9 +368,8 @@ def register_browse_views(app, page, db_conn, to_csv) -> None:
         ctx = {"views": VIEWS, "vname": vname, "view": view, "shown": shown, "filters": filters,
                "special": special, "q": q, "sort": sort, "desc": desc, "n": n, "p": p, "page_sizes": PAGE_SIZES}
         if conn is None:
-            return page(request, "browse.html", db_error=err, cols=[], cells=[], total=0, pages=1, bad=[],
-                        choices={}, suggest={}, chips=[], elapsed=0, link=lambda **kw: "", csv_link="",
-                        more_open=False, **ctx)
+            return dict(db_error=err, cols=[], cells=[], total=0, pages=1, bad=[], choices={}, suggest={}, chips=[],
+                        elapsed=0, link=lambda **kw: "", csv_link="", more_open=False, **ctx)
         t0 = time.monotonic()
         try:
             cols, rows, where, args, bad = run(conn, view, shown, filters, special, q, sort, desc, n, (p - 1) * n)
@@ -366,15 +382,15 @@ def register_browse_views(app, page, db_conn, to_csv) -> None:
 
         def link(**kw):
             kw = {"sort": sort, "dir": "desc" if desc else "asc", "n": n, **kw}
-            return url("/browse?") + urlencode(state + list(kw.items()))
+            return url("/tables?") + urlencode(state + list(kw.items()))
         more_open = any(not c["main"] for c in view["columns"] if c["key"] in filters) or \
             bool(special.get("date_from") or special.get("date_to"))
         cells = [[_cell(c, r) for c in cols] for r in rows]
-        return page(request, "browse.html", db_error=None, cols=cols, cells=cells, total=total,
-                    pages=max(1, -(-total // n)), bad=bad, choices=opts, suggest=suggest,
-                    chips=chips(view, state, filters, special, q), elapsed=time.monotonic() - t0, link=link,
-                    more_open=more_open,
-                    csv_link=url("/browse.csv?") + urlencode(state + [("sort", sort), ("dir", "desc" if desc else "asc")]),
+        csv_state = [("view", vname)] + state[1:]
+        return dict(db_error=None, cols=cols, cells=cells, total=total, pages=max(1, -(-total // n)), bad=bad,
+                    choices=opts, suggest=suggest, chips=chips(view, state, filters, special, q),
+                    elapsed=time.monotonic() - t0, link=link, more_open=more_open,
+                    csv_link=url("/browse.csv?") + urlencode(csv_state + [("sort", sort), ("dir", "desc" if desc else "asc")]),
                     **ctx)
 
     @app.get("/browse.csv")
@@ -389,3 +405,5 @@ def register_browse_views(app, page, db_conn, to_csv) -> None:
             conn.close()
         return to_csv([[c["label"] for c in cols]] + [[_csv_value(c, r[c["key"]]) for c in cols] for r in rows],
                       f"management-db-{vname}.csv")
+
+    return browse_ctx
