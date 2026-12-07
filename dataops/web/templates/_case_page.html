@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}케이스 {{ case }}{% endblock %}
+{% block body %}
+<p class="small"><a href="{{ root }}/tables/ds/{{ key }}#cases">← 데이터셋</a></p>
+<div id="{{ box }}">
+{% for s in series %}{% set hb = box ~ '-h' ~ loop.index %}
+<details class="dv-series" data-src="{{ root }}/tables/ds/{{ key }}/header?series={{ s.uid|urlencode }}&amp;box={{ hb }}" data-body="{{ hb }}">
+<summary><span class="dv-c1">{{ s.modality or '—' }}</span><span class="dv-c2">{{ s.desc or '(설명 없음)' }}</span><span class="dv-c3">{{ s.date or '—' }}</span><span class="dv-c4">{{ '{:,}'.format(s.files) if s.files else '—' }} 파일</span><span class="dv-c5">{{ s.source or '' }}{% if s.split and s.split != 'none' %} · {{ s.split }}{% endif %}</span></summary>
+{% if s.rois %}<p class="small dv-rois"><b>ROI</b> {{ s.rois }}</p>{% endif %}
+<div id="{{ hb }}"><p class="small"><a href="{{ root }}/tables/ds/{{ key }}/header?series={{ s.uid|urlencode }}&amp;box={{ hb }}">헤더 보기</a></p></div>
+</details>
+{% else %}<p class="muted small">이 케이스의 시리즈가 없습니다.</p>{% endfor %}
+</div>
+<script src="{{ root }}/static/lazy.js?v={{ static_v }}"></script>
+{% endblock %}

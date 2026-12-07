@@ -117,10 +117,10 @@ def test_db_browser_follows_links_and_stays_read_only(settings, prepared, test_d
         sop = dbmod.query(conn, "SELECT sop_uid, series_uid FROM instances LIMIT 1")[0]
     client = TestClient(create_app(settings))
     r = client.get("/db")                                              # the former DB tab: the DB 테이블 page
-    assert r.status_code == 200 and "DB 테이블" in r.text and "/tables?t=subjects" in r.text
+    assert r.status_code == 200 and "원본 테이블" in r.text and "/tables/raw?t=subjects" in r.text
     duuid = DATASET["dataset_uuid"]
     r = client.get(f"/db/datasets/row?dataset_uuid={duuid}")          # row view: children with counts
-    assert r.status_code == 200 and f"/tables?t=subjects&amp;dataset_uuid={duuid}" in r.text
+    assert r.status_code == 200 and f"/tables/raw?t=subjects&amp;dataset_uuid={duuid}" in r.text
     assert XSS not in r.text and "&lt;script&gt;" in r.text
     r = client.get(f"/db/instances?series_uid={sop['series_uid']}&sort=sop_uid&dir=desc&n=25")
     assert r.status_code == 200 and sop["sop_uid"] in r.text
@@ -284,7 +284,7 @@ def test_legacy_page_without_and_with_a_snapshot(settings, test_db):
     assert any(c["t"] == "instances" and c["c"] == "source_path" for c in snap["columns"])
     r = client.get("/legacy")                                          # now the open 기존 DB section of DB 테이블
     assert r.status_code == 200 and f't-{test_db["name"]}-instances' in r.text and "읽지 않은 schema" in r.text
-    assert f't-{test_db["name"]}-instances' not in client.get("/tables").text        # closed: read when opened
+    assert f't-{test_db["name"]}-instances' not in client.get("/tables/raw").text    # closed: read when opened
     with pytest.raises(legacy_db.LegacyError, match="연결 정보"):
         legacy_db.read_schema({"schemas": ("x",)})
 
@@ -431,7 +431,7 @@ def test_prefix_column_on_datasets_with_plan_fallback(settings, prepared, test_d
 def test_forwarded_prefix_reaches_every_url(settings, prepared):
     client = TestClient(create_app(settings))
     h = {"x-forwarded-prefix": "/dataops-ui"}
-    for path in ("/", f"/runs/{prepared.id}", "/datasets", "/search?q=x", "/jobs", "/new", "/tables"):
+    for path in ("/", f"/runs/{prepared.id}", "/datasets", "/search?q=x", "/jobs", "/new", "/tables", "/tables/raw"):
         r = client.get(path, headers=h)
         assert r.status_code == 200, path
         urls = _root_urls(r.text)

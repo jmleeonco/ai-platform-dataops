@@ -165,13 +165,20 @@ run), admin-only through the hub, never Central; a button that cannot run says w
 
 ## 7. Web pages
 
-**Four tabs since A-DO-TABS (U319, 2026-12-07):** 대시보드 `/`, 데이터셋 `/datasets`, DB 테이블 `/tables`, 정책 `/policy`.
-**`/tables`** is one read-only page for the management DB: a compact line (schema, migrations, rows, live badge), a
+**Four tabs:** 대시보드 `/`, 데이터셋 `/datasets`, 데이터 열람 `/tables`, 정책 `/policy` (A-DO-TABS 2026-12-07, A-DO-FIND
+2026-12-08). **데이터 열람** (`web/dataset_view.py`) is dataset-centred: a dataset-name search with suggestions and the
+plain list of datasets we hold data of; `/tables/ds/<key>` (key of the one dataset list: e<entry> / d<uuid> /
+f<folder>) shows 메타데이터 (every field, '—' gaps), 헤더 (a chosen series' header from the run's frozen file or
+`purged_headers.json`, else the DB's stored values; vary/constant summary), 추가된 정보 (what each intake run wrote:
+PatientID mapping — never for a pseudonymised run —, Clinical Trial tags, de-id on/off, conversions, label→ROI,
+overwritten tags, edit history; catalogue hand edits) and 케이스 (series and headers open in place). Not merged with
+데이터셋, which stays the catalogue / intake list with its buttons. **`/tables/raw`** (was `/tables`, linked once as
+원본 테이블 (고급)) is one read-only page for the management DB: a compact line (schema, migrations, rows, live badge), a
 picker (`?t=`: the joined views `view-series` / `view-patients` first, then every base table of `public_dataops`
 with its row count, then the map DB's four tables, counts only, 숨김 — their rows, page, CSV and row view answer 403),
 the picked table as a grid (every column, sort, text filter, exact filters, paging, CSV of the filter) and 기존 DB
 as a collapsed section read when opened (`static/legacy.js`). Former URLs redirect (307, query and hub prefix kept):
-`/db`, `/db/<table>`, `/browse`, `/legacy` → `/tables…`; `/central` → `/#central` (a dashboard section, cached
+`/tables?t=…`, `/db`, `/db/<table>`, `/browse`, `/legacy` → `/tables/raw…`; `/central` → `/#central` (a dashboard section, cached
 until a journal or the transfer_results count changes). `/search` and `/new` answer as before, without a tab.
 
 `/` dashboard (search box, 새 데이터셋 분석 button, run list, Central section) · **`/datasets`** the one dataset list (§78.8: registered + catalogue, stand, filters in the URL, counts,
@@ -180,10 +187,10 @@ dataset link, hand edits) · `/new` start an analysis · `/runs/<run>` report, p
 views (source vs outgoing values), slice viewer with RTSTRUCT contours · `/reports` compare datasets ·
 `/#central` everything sent to Central · `/datasets/<uuid>`
 (split / modality / ROI filters) · `/series/<uid>` (datasets holding it, ROI, referenced image, siblings,
-transfers) · `/search` (datasets, ROI names, patients, series; results link into `/tables`) · **`/tables?t=view-series|view-patients`** (formerly `/browse` "표": one flat table per
+transfers) · `/search` (datasets, ROI names, patients, series; results link into `/tables/raw`) · **`/tables/raw?t=view-series|view-patients`** (formerly `/browse` "표": one flat table per
 series or per patient; search panel with dataset and ROI suggestions, ROI matching the RTSTRUCT and the image
 it points at, ticks for modality/split/origin, date range, a field per column, chips, column picker, CSV) ·
-`/tables?t=<table>` raw tables (live) · `/tables?legacy=1` existing DB's schema and compatibility · `/backups` · `/health` (no token).
+`/tables/raw?t=<table>` raw tables (live) · `/tables/raw?legacy=1` existing DB's schema and compatibility · `/backups` · `/health` (no token).
 The dashboard and `/datasets` have a 접두어 (PatientID prefix) column; for a policy v1.0 run it shows the dataset name.
 `/policy` (nav 정책) shows the naming policy v1.0 from `docs/POLICY.md` with the registered names.
 

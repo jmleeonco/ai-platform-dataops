@@ -241,11 +241,11 @@ def _csv_value(c: dict, v):
     return None if v is None else c["labels"].get(str(v), v)
 
 
-VIEW_PREFIX = "view-"                    # /tables?t=view-series | view-patients (A-DO-TABS)
+VIEW_PREFIX = "view-"                    # /tables/raw?t=view-series | view-patients (A-DO-TABS)
 
 
 def view_url(vname: str) -> str:
-    return url("/tables?") + urlencode([("t", VIEW_PREFIX + vname)])
+    return url("/tables/raw?") + urlencode([("t", VIEW_PREFIX + vname)])
 
 
 def register_browse_views(app, page, db_conn, to_csv):
@@ -330,7 +330,7 @@ def register_browse_views(app, page, db_conn, to_csv):
         out = []
 
         def without(*pairs):
-            return url("/tables?") + urlencode([kv for kv in state if kv not in pairs])
+            return url("/tables/raw?") + urlencode([kv for kv in state if kv not in pairs])
         if q:
             out.append({"label": "검색", "value": q, "drop": without(("q", q))})
         for k, v in filters.items():
@@ -354,7 +354,7 @@ def register_browse_views(app, page, db_conn, to_csv):
         if vname not in VIEWS:
             raise HTTPException(404)
         rest = [(k, v) for k, v in request.query_params.multi_items() if k not in ("view", "t")]
-        return RedirectResponse(url("/tables?") + urlencode([("t", VIEW_PREFIX + vname), *rest]), status_code=307)
+        return RedirectResponse(url("/tables/raw?") + urlencode([("t", VIEW_PREFIX + vname), *rest]), status_code=307)
 
     def browse_ctx(request: Request, vname: str) -> dict:
         vname, view, shown, filters, special, q, sort, desc = parse(request, vname)
@@ -382,7 +382,7 @@ def register_browse_views(app, page, db_conn, to_csv):
 
         def link(**kw):
             kw = {"sort": sort, "dir": "desc" if desc else "asc", "n": n, **kw}
-            return url("/tables?") + urlencode(state + list(kw.items()))
+            return url("/tables/raw?") + urlencode(state + list(kw.items()))
         more_open = any(not c["main"] for c in view["columns"] if c["key"] in filters) or \
             bool(special.get("date_from") or special.get("date_to"))
         cells = [[_cell(c, r) for c in cols] for r in rows]

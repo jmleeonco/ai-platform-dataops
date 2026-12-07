@@ -245,3 +245,29 @@ nav.tpick a.on .n { color: #fff; }
 nav.tpick a.hid { border-style: dashed; color: var(--muted); }
 details.legacy-sec { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 10px; }
 details.legacy-sec > summary { cursor: pointer; font-size: 15px; }
+/* A-DO-FIND CHANGE: 데이터 열람 — dataset search, dataset page (메타데이터 · 헤더 · 추가된 정보 · 케이스) */
+.xf-search { display: flex; gap: 8px; margin: 4px 0 6px; }
+.xf-search input[type=search] { flex: 1; font-size: 17px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); min-width: 0; }
+.xf-search input[type=search]:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
+ul.dv-suggest { list-style: none; margin: 0 0 8px; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+ul.dv-suggest li { padding: 3px 0; }
+ul.dv-suggest .sub { color: var(--muted); font-size: 12px; }
+.dv-foot { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 8px; }
+nav.dv-toc { margin: -8px 0 12px; }
+table.dv-sheet th { width: 190px; text-align: left; vertical-align: top; white-space: nowrap; }
+table.dv-sheet td { white-space: pre-wrap; word-break: break-word; }
+p.dv-rois .badge { margin: 0 2px 4px 0; display: inline-block; }
+input.dv-filter { margin: 6px 0; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; width: min(420px, 100%); background: var(--panel); color: var(--ink); }
+table.dv-hdr td.dv-val { word-break: break-all; max-width: 640px; }
+.dv-scroll { max-height: 260px; overflow: auto; }
+.dv-case-h, details.dv-case > summary { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(120px, 1.4fr) 90px 130px 60px minmax(160px, 3fr); gap: 8px; align-items: baseline; }
+.dv-case-h { padding: 4px 8px 4px 24px; border-bottom: 1px solid var(--line); }
+details.dv-case { border-bottom: 1px solid var(--line); }
+details.dv-case > summary { cursor: pointer; padding: 5px 8px; font-size: 13px; }
+details.dv-case > summary span, details.dv-series > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.dv-case > div { padding: 4px 8px 10px 24px; background: var(--bg); }
+details.dv-series > summary { display: grid; grid-template-columns: 90px minmax(160px, 3fr) 100px 90px minmax(120px, 2fr); gap: 8px; cursor: pointer; padding: 4px 6px; font-size: 13px; }
+details.dv-series { border-bottom: 1px dashed var(--line); }
+details.dv-series > div { padding: 4px 0 8px 16px; }
+@media (max-width: 760px) { .dv-case-h { display: none; } details.dv-case > summary, details.dv-series > summary { grid-template-columns: 1fr 1fr; } }
+table.dv-hdr td:first-child, table.dv-hdr td:nth-child(3) { white-space: nowrap; }

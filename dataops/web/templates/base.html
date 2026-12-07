@@ -16,7 +16,7 @@
   <nav class="tabs">
     <a href="{{ root }}/" class="{{ 'on' if here in ('/', '') or here.startswith('/runs') or here.startswith('/new') or here.startswith('/jobs') }}">대시보드</a>
     <a href="{{ root }}/datasets" class="{{ 'on' if here.startswith('/datasets') or here.startswith('/catalog') }}">데이터셋</a>
-    <a href="{{ root }}/tables" class="{{ 'on' if here.startswith('/tables') or here.startswith('/db') or here.startswith('/search') or here.startswith('/series') }}">DB 테이블</a>
+    <a href="{{ root }}/tables" class="{{ 'on' if here.startswith('/tables') or here.startswith('/db') or here.startswith('/search') or here.startswith('/series') }}">데이터 열람</a>
     <a href="{{ root }}/policy" class="{{ 'on' if here.startswith('/policy') }}">정책</a>
   </nav>
   <span class="muted push">로컬 전용 · v{{ version }}</span>

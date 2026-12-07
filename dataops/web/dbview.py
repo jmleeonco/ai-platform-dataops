@@ -124,7 +124,7 @@ def fk_href(sch: dict, fk, value) -> str | None:
 
 
 def table_url(table: str, **filters) -> str:
-    return url("/tables?") + urlencode({"t": table, **filters})
+    return url("/tables/raw?") + urlencode({"t": table, **filters})
 
 
 def live_sig(marks: dict, tables: list[str]) -> str:
@@ -164,7 +164,7 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
 
     @app.exception_handler(_NoDb)
     async def no_db(request: Request, exc: _NoDb):
-        return page(request, "tables.html", **{**_empty(), **legacy_ctx(), "db_error": exc.message,
+        return page(request, "raw.html", **{**_empty(), **legacy_ctx(), "db_error": exc.message,
                                                "legacy_open": request.query_params.get("legacy") == "1"})
 
     def table_meta(conn, table) -> tuple[dict, dict]:
@@ -178,7 +178,7 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
                 "sig": live_sig(dbmod.change_marks(conn, tables, exact), tables)}
 
     def hidden(request, table):
-        return page(request, "tables.html", **{**_empty(), **legacy_ctx(), "db_error": None, "kind": "hidden",
+        return page(request, "raw.html", **{**_empty(), **legacy_ctx(), "db_error": None, "kind": "hidden",
                                                "t": table, "hidden_note": HIDDEN_NOTE}, status_code=403)
 
     def again(path: str, request: Request, **extra) -> RedirectResponse:
@@ -189,7 +189,7 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
     # ------------------------------------------------------------------ former URLs
     @app.get("/legacy")
     def legacy_page(request: Request):
-        return RedirectResponse(url("/tables?") + urlencode({"legacy": 1, **dict(request.query_params)}) + "#legacy",
+        return RedirectResponse(url("/tables/raw?") + urlencode({"legacy": 1, **dict(request.query_params)}) + "#legacy",
                                 status_code=307)
 
     @app.post("/legacy/refresh")
@@ -198,13 +198,13 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
         try:
             snap = legacy_db.refresh(settings.legacy_db, settings.runtime_dir)
         except legacy_db.LegacyError as e:
-            return RedirectResponse(url(f"/tables?legacy=1&err={quote(str(e))}#legacy"), status_code=303)
+            return RedirectResponse(url(f"/tables/raw?legacy=1&err={quote(str(e))}#legacy"), status_code=303)
         msg = f"{len(snap['tables'])}개 테이블 구조를 읽었습니다 ({snap['host']}, {snap['version']})"
-        return RedirectResponse(url(f"/tables?legacy=1&msg={quote(msg)}#legacy"), status_code=303)
+        return RedirectResponse(url(f"/tables/raw?legacy=1&msg={quote(msg)}#legacy"), status_code=303)
 
     @app.get("/db")
     def db_overview(request: Request):
-        return again("/tables", request)
+        return again("/tables/raw", request)
 
     @app.get("/db/state.json")
     def db_state(t: str = "", exact: int = 0):
@@ -259,7 +259,7 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
     def db_table(request: Request, table: str):
         if not dbmod.NAME_RE.fullmatch(table):
             raise HTTPException(404)
-        return again("/tables", request, t=table)
+        return again("/tables/raw", request, t=table)
 
     def table_ctx(request: Request, table: str, q: str, sort: str, dir: str, p: int, n: int) -> dict:
         n = n if n in PAGE_SIZES else 50
@@ -267,7 +267,7 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
         base = {"t": table, **filters, **({"q": q} if q else {})}
 
         def link(**kw):
-            return url("/tables?") + urlencode({**base, "sort": order_col, "dir": dir, "n": n, **kw})
+            return url("/tables/raw?") + urlencode({**base, "sort": order_col, "dir": dir, "n": n, **kw})
         cells = [[{"col": c, "text": _display(r[c]), "href": fk_href(sch, meta["fks"].get(c), r[c]),
                    "raw": None if r[c] is None else str(r[c])} for c in meta["columns"]] for r in rows]
         pk_links = [urlencode({k: str(r[k]) for k in meta["pk"]}) if meta["pk"] else None for r in rows]
@@ -292,7 +292,7 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
                     new_db=new_db, new_db_error=err)
 
     # ------------------------------------------------------------------ the DB 테이블 page
-    @app.get("/tables", response_class=HTMLResponse)
+    @app.get("/tables/raw", response_class=HTMLResponse)
     def tables_page(request: Request, t: str = "", q: str = "", sort: str = "", dir: str = "asc",
                     p: int = Query(1, ge=1), n: int = Query(50)):
         if t and not T_RE.fullmatch(t):
@@ -325,12 +325,12 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
             ctx.update(kind="view", **browse_ctx(request, t[len(VIEW_PREFIX):]))
         elif is_map(t):
             ctx.update(kind="hidden", hidden_note=HIDDEN_NOTE)
-            return page(request, "tables.html", **ctx, status_code=403)
+            return page(request, "raw.html", **ctx, status_code=403)
         elif t in tables:
             ctx.update(kind="table", **table_ctx(request, t, q, sort, dir, p, n))
         elif t:
             raise HTTPException(404)
-        return page(request, "tables.html", **ctx)
+        return page(request, "raw.html", **ctx)
 
     @app.get("/db/{table}/row", response_class=HTMLResponse)
     def db_row(request: Request, table: str):

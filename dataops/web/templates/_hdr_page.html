@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_hdr.html" import hdr_table %}
+{% block title %}헤더{% endblock %}
+{% block body %}
+<p class="small"><a href="{{ root }}/tables/ds/{{ key }}#header">← 데이터셋</a></p>
+<div id="{{ box }}">{{ hdr_table(h, box) }}</div>
+<script src="{{ root }}/static/dataset_view.js?v={{ static_v }}"></script>
+{% endblock %}

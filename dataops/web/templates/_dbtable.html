@@ -1,8 +1,8 @@
-{# One table of the DB 테이블 page (/tables?t=<table>): every column, sort, text filter, exact filters, paging, CSV. #}
+{# One table of the DB 테이블 page (/tables/raw?t=<table>): every column, sort, text filter, exact filters, paging, CSV. #}
 <h2 class="mono">{{ table }} <span class="muted small">{{ '{:,}'.format(total) }}행{% if filters or q %} (필터 적용){% endif %}</span></h2>
 <p class="muted small">{{ tdesc }}</p>
 <section>
-<form method="get" action="{{ root }}/tables" class="inline">
+<form method="get" action="{{ root }}/tables/raw" class="inline">
   <input type="hidden" name="t" value="{{ table }}">
   <input type="search" name="q" value="{{ q }}" placeholder="텍스트 컬럼 검색">
   {% for c, v in filters.items() %}<input type="hidden" name="{{ c }}" value="{{ v }}">{% endfor %}
@@ -11,7 +11,7 @@
   <button>찾기</button>
   <a class="button" href="{{ csv_link }}">CSV</a>
 </form>
-{% if filters %}<p class="small">필터: {% for c, v in filters.items() %}<span class="badge mono">{{ c }} = {{ v }}</span> {% endfor %}<a href="{{ root }}/tables?t={{ table }}">모두 해제</a></p>{% endif %}
+{% if filters %}<p class="small">필터: {% for c, v in filters.items() %}<span class="badge mono">{{ c }} = {{ v }}</span> {% endfor %}<a href="{{ root }}/tables/raw?t={{ table }}">모두 해제</a></p>{% endif %}
 <div class="table-wrap"><table class="std dbt">
 <tr>{% if meta.pk %}<th></th>{% endif %}{% for c in meta.columns %}<th><a href="{{ link(sort=c, dir='desc' if sort == c and dir == 'asc' else 'asc', p=1) }}">{{ c }}{{ (' ▲' if dir == 'asc' else ' ▼') if sort == c }}</a>{% if meta.fks.get(c) %}<div class="muted small">→ {{ meta.fks[c][0] }}</div>{% endif %}</th>{% endfor %}</tr>
 {% for row in cells %}<tr>

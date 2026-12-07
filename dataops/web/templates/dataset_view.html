@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_hdr.html" import hdr_table %}
+{# One dataset, readable top to bottom (A-DO-FIND CHANGE): 메타데이터 · 헤더 · 추가된 정보 · 케이스. '—' = we hold nothing. #}
+{% set row = v.row %}
+{% block title %}{{ row.name }} · 데이터 열람{% endblock %}
+{% block body %}
+<p class="small"><a href="{{ root }}/tables">← 데이터 열람</a></p>
+<h1>{{ (v.reg or {}).get('name') or row.name }}{% if v.reg and v.reg.name != row.name %} <span class="muted small">{{ row.name }}</span>{% endif %}</h1>
+<nav class="dv-toc small"><a href="#meta">메타데이터</a> · <a href="#header">헤더</a> · <a href="#added">추가된 정보</a> · <a href="#cases">케이스</a></nav>
+
+<section id="meta">
+<h2>메타데이터</h2>
+<div class="table-wrap"><table class="std std-kv dv-sheet">
+{% for label, value, href in v.meta %}<tr><th>{{ label }}</th><td>{% if value is none %}<span class="muted">—</span>{% elif href %}<a href="{{ href }}" rel="noopener">{{ value }}</a>{% else %}{{ value }}{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% set rois = v.db.rois if v.db else v.roi_plan %}
+{% if rois %}
+<h3>ROI <span class="muted small">{{ rois|length }}개 · 이름 옆 숫자 = 케이스 수{% if not v.db %} (원본 폴더 목록){% endif %}</span></h3>
+<p class="dv-rois">{% for name, n in rois[:80] %}<span class="badge">{{ name }} <b>{{ '{:,}'.format(n) }}</b></span> {% endfor %}{% if rois|length > 80 %}<span class="muted small">외 {{ rois|length - 80 }}개</span>{% endif %}</p>
+{% endif %}
+{% if v.entry_fields %}
+<details class="dv-entry" open><summary><b>감수 목록 항목</b> <span class="muted small">{{ v.entry_fields|length }}개 필드</span></summary>
+<div class="table-wrap"><table class="std std-kv dv-sheet">
+{% for k, val in v.entry_fields %}<tr><th>{{ k }}</th><td>{% if val is none %}<span class="muted">—</span>{% elif val.startswith('http') %}<a href="{{ val }}" rel="noopener">{{ val }}</a>{% else %}{{ val }}{% endif %}</td></tr>{% endfor %}
+</table></div></details>
+{% endif %}
+</section>
+
+<section id="header">
+<h2>헤더</h2>
+{% set h = v.header %}
+{% if h.choices %}
+<form method="get" action="{{ root }}/tables/ds/{{ key }}#header" class="inline">
+<label class="small">시리즈 <select name="series" class="autosubmit">
+{% for c in h.choices %}<option value="{{ c.uid }}"{{ ' selected' if h.picked and c.uid == h.picked.uid }}>{{ c.case or '' }} · {{ c.modality }} · {{ (c.desc or '')[:50] }}{{ ' (파일럿)' if c.pilot }}</option>{% endfor %}
+</select></label> <noscript><button>보기</button></noscript>
+{% if h.n_choices > h.choices|length %}<span class="muted small">처음 {{ h.choices|length }}개 — 다른 시리즈는 케이스에서 여세요</span>{% endif %}
+</form>
+{% endif %}
+{% if not h.picked and not h.error %}<p class="muted">이 데이터셋의 헤더를 가진 시리즈가 없습니다 (이 시스템이 받거나 보낸 파일 없음).</p>{% endif %}
+<div id="hdr-main">{{ hdr_table(h, 'hdr-main') }}</div>
+{% for sm in h.summary %}
+<h3>시리즈마다 같은 값 · 다른 값 <span class="muted small">{{ sm.source }}</span></h3>
+<div class="table-wrap"><table class="std dv-sum"><thead><tr><th>항목</th><th>값 (시리즈 수)</th></tr></thead><tbody>
+{% for it in sm['items'] %}<tr><th class="mono small">{{ it.key }}</th><td>{% if it.constant %}<span class="badge b-ok">모두 같음</span> {{ it.top[0][0] }}{% else %}{% for val, n in it.top %}<span class="badge">{{ val }} <b>{{ '{:,}'.format(n) }}</b></span> {% endfor %}{% if it.more %}<span class="muted small">외 {{ it.more }}개 값</span>{% endif %}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endfor %}
+</section>
+
+<section id="added">
+<h2>추가된 정보 <span class="muted small">원본 대비 이 시스템이 쓰거나 바꾼 것</span></h2>
+{% set a = v.added %}
+{% if a.copied_only %}<p>이 시스템의 입수 실행이 없습니다. 관리 DB에는 {{ a.origins|join(', ') }}에서 값만 복사했고 파일은 바꾸지 않았습니다.</p>{% endif %}
+{% if not a.runs and not a.copied_only %}<p class="muted">아직 이 시스템이 받거나 보낸 것이 없습니다.</p>{% endif %}
+{% for r in a.runs %}
+<h3>실행 <a class="mono" href="{{ root }}/runs/{{ r.run }}">{{ r.run }}</a> <span class="badge">{{ r.status }}</span></h3>
+<div class="table-wrap"><table class="std std-kv dv-sheet">
+<tr><th>이름 규칙</th><td>{{ r.naming }}</td></tr>
+<tr><th>PatientID · PatientName</th><td>원래 케이스 ID → 새 ID ({{ '{:,}'.format(r.n_ids) }}건){% if r.deid %} — 가명화한 실행이라 대응은 보이지 않습니다 (가명 대응 DB에만 있음){% endif %}{% if r.ids %}
+<input type="search" class="dv-filter" data-target="ids-{{ loop.index }}" placeholder="케이스 거르기" aria-label="케이스 거르기">
+<div class="dv-scroll"><table class="std" id="ids-{{ loop.index }}"><thead><tr><th>원래</th><th>새 ID</th></tr></thead><tbody>{% for o, n in r.ids %}<tr><td class="mono small">{{ o }}</td><td class="mono small">{{ n }}</td></tr>{% endfor %}</tbody></table></div>{% if r.n_ids > r.ids|length %}<span class="muted small">처음 {{ r.ids|length }}건</span>{% endif %}{% endif %}</td></tr>
+<tr><th>바뀐 케이스 ID 문자</th><td>{% if r.case_map %}{% for o, n in r.case_map.items() %}<span class="mono small">{{ o }} → {{ n }}</span>{{ ', ' if not loop.last }}{% endfor %}{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+<tr><th>Clinical Trial 태그</th><td>{% if r.tags %}<table class="std"><tbody>{% for k, val in r.tags.items() %}<tr><td class="mono small">{{ k }}</td><td>{{ val }}</td></tr>{% endfor %}</tbody></table>{% else %}<span class="muted">— (정책 v1.0 이전 실행: 쓰지 않음)</span>{% endif %}</td></tr>
+<tr><th>비식별 (가명화)</th><td>{% if r.deid %}켜짐 — {{ r.deid_profile or '' }} (원본 ↔ 가명 대응은 가명 대응 DB에만, 여기서는 보이지 않음){% else %}꺼짐 — 원본 값 그대로{% endif %}</td></tr>
+<tr><th>변환</th><td>{{ r.convs|join('; ') or '—' }}</td></tr>
+<tr><th>라벨 값 → ROI 이름</th><td>{% if r.labels %}{% for val, name in r.labels %}<span class="badge">{{ val }} → {{ name }}</span> {% endfor %}{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+<tr><th>덮어쓴 원래 태그 값</th><td>{% if r.replaced %}{% for rel, k, old in r.replaced %}<div class="small"><span class="mono">{{ k }}</span>: {{ old }} → 새 값 <span class="muted">({{ rel }})</span></div>{% endfor %}{% else %}<span class="muted">— (원본에 없던 태그만 씀)</span>{% endif %}</td></tr>
+<tr><th>수정 기록</th><td>{% if r.events %}<details><summary class="small">{{ r.events|length }}건</summary>{% for e in r.events|reverse %}<div class="small"><span class="mono">{{ (e.at or '')[:16]|replace('T', ' ') }}</span> {{ e.status or '' }} — {{ e.event }}</div>{% endfor %}</details>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+</table></div>
+{% endfor %}
+<h3>손으로 고친 기록 <span class="muted small">감수 목록 항목</span></h3>
+{% if a.edits %}<div class="table-wrap"><table class="std"><thead><tr><th>언제</th><th>누가</th><th>필드</th><th>이전 → 새 값</th><th>메모</th></tr></thead><tbody>
+{% for e in a.edits %}<tr><td class="small">{{ e.edited_at }}</td><td class="small">{{ e.edited_by }}</td><td class="mono small">{{ e.field }}</td><td class="small">{{ e.old_value or '—' }} → {{ e.new_value or '—' }}</td><td class="small">{{ e.note or '' }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="muted small">—</p>{% endif %}
+</section>
+
+<section id="cases">
+<h2>케이스 <span class="muted small">{{ '{:,}'.format(v.cases.rows|length) }}명{% if v.cases.source %} · {{ v.cases.source }}{% endif %}</span></h2>
+{% if v.cases.rows %}
+<input type="search" class="dv-filter" data-target="case-list" data-items=".dv-case" placeholder="PatientID · 원래 ID · ROI로 거르기" aria-label="케이스 거르기">
+<div id="case-list">
+<div class="dv-case-h small muted"><span class="dv-k1">PatientID</span><span class="dv-k2">원래 ID</span><span class="dv-k3">구분</span><span class="dv-k4">Modality</span><span class="dv-k5">시리즈</span><span class="dv-k6">ROI</span></div>
+{% for c in v.cases.rows[:case_limit] %}{% set box = 'case-' ~ loop.index %}
+<details class="dv-case" data-src="{{ root }}/tables/ds/{{ key }}/case?c={{ c.case|urlencode }}&amp;box={{ box }}" data-body="{{ box }}">
+<summary><span class="dv-k1 mono">{{ c.case }}</span><span class="dv-k2 mono">{{ c.original or '—' }}</span><span class="dv-k3">{{ c.splits or '—' }}</span><span class="dv-k4">{{ c.modalities or '—' }}</span><span class="dv-k5">{{ c.series }}</span><span class="dv-k6" title="{{ c.rois|join(', ') }}">{{ c.rois|length }}{% if c.rois %} — {{ c.rois[:6]|join(', ') }}{{ ' …' if c.rois|length > 6 }}{% endif %}</span></summary>
+<div id="{{ box }}"><p class="small"><a href="{{ root }}/tables/ds/{{ key }}/case?c={{ c.case|urlencode }}&amp;box={{ box }}">시리즈 보기</a></p></div>
+</details>
+{% endfor %}
+</div>
+{% if v.cases.rows|length > case_limit %}<p class="muted small">처음 {{ case_limit }}명만 보입니다.</p>{% endif %}
+{% else %}<p class="muted">—</p>{% endif %}
+</section>
+
+<p class="small dv-foot"><a href="{{ root }}/tables/raw">원본 테이블 (고급)</a>{% if row.entries %} · <a href="{{ root }}/catalog/{{ row.entry_id }}">감수 목록 항목 페이지</a>{% endif %}{% for d in row.datasets %} · <a href="{{ root }}/datasets/{{ d.dataset_uuid }}">등록 데이터셋 시리즈</a>{% endfor %}</p>
+<script src="{{ root }}/static/lazy.js?v={{ static_v }}"></script>
+<script src="{{ root }}/static/dataset_view.js?v={{ static_v }}"></script>
+{% endblock %}

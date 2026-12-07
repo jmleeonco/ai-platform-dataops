@@ -1,0 +1,9 @@
+{# The DICOM header of one series as a searchable tag / name / VR / value table (데이터 열람). #}
+{% macro hdr_table(h, box) -%}
+{% if h.error %}<p class="err">{{ h.error }}</p>{% endif %}
+{% if h.picked %}<p class="small muted">{{ h.picked.case or '' }} · {{ h.picked.modality or '' }} · {{ h.picked.desc or '' }} — {{ h.picked.source }} · <a href="{{ root }}/series/{{ h.picked.uid }}">시리즈 페이지</a></p>{% endif %}
+{% if h.rows %}<input type="search" class="dv-filter" data-target="{{ box }}-t" placeholder="태그 · 이름 · 값으로 거르기 (예: Thickness, 0018, Siemens)" aria-label="헤더 거르기">
+<div class="table-wrap"><table class="std dv-hdr" id="{{ box }}-t"><thead><tr><th>태그</th><th>이름</th><th>VR</th><th>값</th></tr></thead><tbody>
+{% for r in h.rows %}<tr><td class="mono small">{{ r.tag }}</td><td class="mono small" style="padding-left: {{ 6 + r.depth * 16 }}px">{{ r.name }}</td><td class="mono small">{{ r.vr }}</td><td class="mono small dv-val">{{ r.value }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{%- endmacro %}

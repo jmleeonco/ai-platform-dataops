@@ -1,74 +1,26 @@
 {% extends "base.html" %}
-{% from "_dblive.html" import live_bar, live_open %}
-{# A-DO-TABS (U319): the DB 테이블 page — one read-only page for the management DB. Compact line (schema, migrations,
-   live) on top; the picker (the two joined views first, then every table of public_dataops with its row count, then
-   the pseudonymisation map DB's tables, counts only, hidden); the picked table / view; 기존 DB collapsed at the
-   bottom. Former URLs /db, /db/<table>, /browse, /legacy redirect here. #}
-{% block title %}DB 테이블{% if kind == 'table' %} · {{ table }}{% elif kind == 'view' %} · {{ view.label }}{% endif %}{% endblock %}
+{# 데이터 열람 (A-DO-FIND CHANGE): one search box for the dataset name (suggestions as you type) and the plain list of
+   the datasets we hold data of. A dataset opens its page /tables/ds/<key>. #}
+{% block title %}데이터 열람{% endblock %}
 {% block body %}
-{{ live_bar(live) }}
-<h1>DB 테이블 <span class="muted small">관리 DB의 내용을 표 그대로 · 읽기 전용</span></h1>
-{% if db_error %}<p class="err">{{ db_error }}</p>{% endif %}
-{% if migrations %}
-<p class="small muted dbline" id="dbline">schema <b class="mono">{{ settings.db.name }}</b> @ {{ settings.db.host }}:{{ settings.db.port }}
- · migration {{ migrations.applied|length }}개 적용 (최신 <span class="mono">{{ migrations.current }}</span>){% if migrations.pending %} <span class="badge b-warn">pending {{ migrations.pending|join(', ') }}</span>{% endif %}{% if migrations.changed %} <span class="badge b-bad">changed {{ migrations.changed|join(', ') }}</span>{% endif %}
- · 테이블 {{ tables|length }}개 · 행 합계 {{ '{:,}'.format(counts.values()|reject('none')|sum) }}
- · 가명 대응 DB 테이블 {{ deid.tables|length }}개 (내용 숨김)
- · 운영 scpdb/oncolabdb와 별개입니다.</p>
-{% endif %}
-<form class="inline small" method="get" action="{{ root }}/search" role="search">
-  <input type="search" name="q" placeholder="관리 DB 검색: 데이터셋 · PatientID · 환자 이름 · UID 앞부분 · ROI 이름" size="56">
-  <button>검색</button>
+<form class="xf-search" method="get" action="{{ root }}/tables" role="search" autocomplete="off">
+  <input id="dv-q" type="search" name="q" value="{{ q }}" aria-label="데이터셋 찾기"
+         placeholder="데이터셋 이름 · 별칭 · 이전 접두어 · TCIA 컬렉션 — 예: NSCLC, AMOS, LNCTVSeg"
+         data-endpoint="{{ root }}/tables/find.json">
+  <button>찾기</button>
 </form>
-{{ live_open(live) }}
-<nav class="tpick" aria-label="테이블 고르기">
-  <span class="tpick-g">연결 보기</span>
-  {% for k, v in views.items() %}<a class="{{ 'on' if t == view_prefix ~ k }}" href="{{ root }}/tables?t={{ view_prefix }}{{ k }}">{{ v.label }} <span class="n">연결</span></a>{% endfor %}
-  <span class="tpick-g">관리 DB 테이블</span>
-  {% for name in tables %}<a class="mono{{ ' on' if t == name }}" href="{{ root }}/tables?t={{ name }}" title="{{ table_desc.get(name, '') }}">{{ name }} <span class="n">{{ '{:,}'.format(counts.get(name) or 0) }}</span></a>{% endfor %}
-  {% if deid.tables %}<span class="tpick-g">가명 대응 DB</span>
-  {% for name in deid.tables %}<a class="mono hid{{ ' on' if t == name }}" href="{{ root }}/tables?t={{ name }}" title="{{ table_desc.get(name, '') }}">{{ name }} <span class="n">{{ '{:,}'.format(deid.counts.get(name) or 0) if deid.counts.get(name) is not none else '-' }}</span> <span class="badge">숨김</span></a>{% endfor %}{% endif %}
-</nav>
-{% if deid.error and deid.tables %}<p class="muted small">가명 대응 DB: {{ deid.error }}</p>{% endif %}
-
-{% if kind == 'table' %}
-{% include "_dbtable.html" %}
-{% elif kind == 'view' %}
-{% include "_browse.html" %}
-{% elif kind == 'hidden' %}
-<section><h2 class="mono">{{ t }} <span class="badge">숨김</span></h2>
-<p>{{ table_desc.get(t, '') }}</p>
-<p class="notice">{{ hidden_note }}</p></section>
-{% elif sch %}
-<section>
-<h2>테이블 <span class="muted small">위에서 하나를 고르면 그 행이 표로 나옵니다. 행의 '보기'는 그 행과 연결된 상위·하위 행으로 이동합니다.</span></h2>
-<div class="table-wrap"><table class="std">
-<tr><th>테이블</th><th>설명</th><th class="num">행 수</th><th>기본 키</th><th>참조 (→ 상위)</th><th>참조됨 (← 하위)</th></tr>
-{% for name, m in sch.items() %}
-<tr><td><a class="mono" href="{{ root }}/tables?t={{ name }}">{{ name }}</a></td><td>{{ table_desc.get(name, '') }}</td><td class="num">{{ '{:,}'.format(counts.get(name) or 0) }}</td>
-<td class="mono small">{{ m.pk|join(', ') }}</td>
-<td class="mono small">{% for c, fk in m.fks.items() %}<div>{{ c }} → <a href="{{ root }}/tables?t={{ fk[0] }}">{{ fk[0] }}</a></div>{% endfor %}</td>
-<td class="mono small">{% for ct, cc, pc in m.children %}<div><a href="{{ root }}/tables?t={{ ct }}">{{ ct }}</a>.{{ cc }}</div>{% endfor %}</td></tr>
-{% endfor %}
-</table></div>
-{% for name, m in sch.items() %}
-<details class="cols"><summary>{{ name }} 컬럼 {{ m.columns|length }}개</summary>
-<div class="table-wrap"><table class="std"><tr><th>컬럼</th><th>타입</th><th>NULL</th><th>키</th><th>참조</th></tr>
-{% for c in m.column_info %}<tr><td class="mono">{{ c.c }}</td><td class="mono small">{{ c.ct }}</td><td>{{ c.n }}</td><td>{{ c.k }}</td>
-<td class="mono small">{% if m.fks.get(c.c) %}{{ m.fks[c.c][0] }}.{{ m.fks[c.c][1] }}{% endif %}</td></tr>{% endfor %}
-</table></div></details>
-{% endfor %}
-</section>
-{% endif %}
-</div>
-
-<details class="legacy-sec" id="legacy"{{ ' open' if legacy_open }}>
-<summary><b>기존 DB</b> <span class="muted small">운영 MariaDB {{ cfg.schemas|join(', ') if cfg else 'scpdb, oncolabdb' }} — 구조만 읽음 (읽기 전용)</span></summary>
-<div id="legacy-body" data-src="{{ root }}/tables?legacy=1">
-{% if legacy_open and v is not none %}{% include "_legacy.html" %}{% else %}<p class="muted small"><a href="{{ root }}/tables?legacy=1#legacy">펼쳐서 기존 DB 구조 읽기</a></p>{% endif %}
-</div>
-</details>
-<script src="{{ root }}/static/legacy.js?v={{ static_v }}"></script>
-{% if kind == 'view' %}<script src="{{ root }}/static/browse.js?v={{ static_v }}"></script>{% endif %}
-<script src="{{ root }}/static/dblive.js?v={{ static_v }}"></script>
+<ul id="dv-suggest-list" class="dv-suggest ds-hide" aria-live="polite"></ul>
+{% if db_error %}<p class="err">{{ db_error }}</p>{% endif %}
+<p class="small muted">{% if q %}'{{ q }}' {{ '{:,}'.format(n) }}개{% if n > items|length %} — 처음 {{ items|length }}개{% endif %} · <a href="{{ root }}/tables">전체 목록</a>{% else %}데이터가 있는 데이터셋 {{ '{:,}'.format(n) }}개{% endif %}</p>
+<div class="table-wrap"><table class="std dv-list">
+<thead><tr><th>데이터셋</th><th>Modality</th><th>부위</th><th class="num">케이스</th><th class="num">시리즈</th><th>라이선스</th></tr></thead>
+<tbody>
+{% for i in items %}<tr><td><a href="{{ i.href }}"><b>{{ i.name }}</b></a>{% if i.reg and i.reg != i.name %} <span class="small muted">{{ i.reg }}</span>{% endif %} <span class="badge small">{{ i.stage }}</span></td>
+<td>{{ i.modality or '—' }}</td><td>{{ i.body or '—' }}</td>
+<td class="num">{{ '{:,}'.format(i.cases) if i.cases else '—' }}</td><td class="num">{{ '{:,}'.format(i.series) if i.series else '—' }}</td>
+<td class="small">{{ i.licence or '—' }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">맞는 데이터셋이 없습니다.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="small dv-foot"><a href="{{ root }}/tables/raw">원본 테이블 (고급)</a></p>
+<script src="{{ root }}/static/dataset_view.js?v={{ static_v }}"></script>
 {% endblock %}

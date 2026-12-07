@@ -49,6 +49,7 @@ from .catalogue_view import LABELS as CATALOGUE_LABELS, register_catalogue_views
 from .dataset_actions import register_dataset_actions
 from . import hubauth, mdlite, prefix
 from .dbview import register_db_views
+from .dataset_view import register_dataset_view
 
 HERE = Path(__file__).resolve().parent
 POLICY_FILE = HERE.parent.parent / "docs" / "POLICY.md"     # the policy copy /policy renders (A-DO-POLICY)
@@ -607,6 +608,7 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
     register_dataset_actions(app, settings, page, db_conn, lists, CATALOGUE_LABELS)
     register_catalog_views(app, page, db_conn, settings.runs_dir, lists, settings=settings)
     browse_ctx = register_browse_views(app, page, db_conn, _csv)
+    register_dataset_view(app, settings, page, db_conn, lists)   # 데이터 열람: /tables, /tables/ds/<key> (A-DO-FIND)
     register_db_views(app, settings, page, db_conn, _csv, map_conn, browse_ctx)   # the DB 테이블 page (A-DO-TABS)
     register_catalogue_views(app, settings, page, db_conn, _csv, lists)
 
