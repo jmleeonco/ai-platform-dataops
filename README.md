@@ -39,7 +39,7 @@ deploy/web.sh start                                        # 웹 + worker, http:
 $PY -m dataops analyze DIR | pilot RUN | approve RUN --by 이름 --confirm 데이터셋이름 | publish RUN
 ```
 
-`ds.json` 예시는 `examples/dataset.json`입니다. NIfTI 대상자가 있으면 `patient_id_prefix`가 필요합니다.
+`ds.json` 예시는 `examples/dataset.json`입니다. 환자 ID는 `<데이터셋명>_<원래 케이스 ID>`이므로 `dataset_name`·`title`·`source`가 필요합니다 (정책 v1.0, [docs/POLICY.md](docs/POLICY.md)).
 설치·DB·백업·복원은 [docs/OPERATIONS.md](docs/OPERATIONS.md)를 보세요.
 
 기존 단독 sender(`/send-local-scp`)와 오프라인 미리보기(`tools/review.py`)도 그대로 동작합니다.

@@ -4,5 +4,8 @@
   "source_url": null,
   "license": "Synthetic example; not a real dataset license",
   "commercial_use": "U",
-  "description": "Replace this metadata for your own dataset."
+  "description": "Replace this metadata for your own dataset.",
+  "dataset_name": "Synthetic-Review",
+  "title": "Synthetic review example",
+  "source": "TEST"
 }

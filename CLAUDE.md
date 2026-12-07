@@ -42,10 +42,10 @@ publication adapter consuming reviewed immutable artifacts.
 |---|---|---|
 | `dataops/` | the system: scan / agent / plan / prepare / send / publish / records / db / imports; code map in `docs/HANDOVER.md` §4 | ours |
 | `dataops/web/` | web app (`app.py`, `actions.py`, `dbview.py`, `catalog.py`, `catalogue_view.py`, `dataset_actions.py`, `browse.py`), templates, static | ours; CSP blocks inline scripts/styles |
-| `sql/migrations/`, `sql/deid_map_migrations/` | additive migrations of the two schemas (latest `0011`) | ours; never edit an applied migration |
+| `sql/migrations/`, `sql/deid_map_migrations/` | additive migrations of the two schemas (latest `0012`) | ours; never edit an applied migration |
 | `deploy/`, `ops/` | `web.sh`, `db.sh`; nightly backup + restore check, `catalogue_nightly.sh` (02:30 catalogue refresh) | ours |
 | `tests/` | pytest; DB tests use `dataops_test_*` schemas | ours |
-| `docs/`, `AGENTS.md`, `README.md` | the owner's documents (`docs/HANDOVER.md` = current state) | keep them true; the owner's rules are not relaxed |
+| `docs/`, `AGENTS.md`, `README.md` | the owner's documents (`docs/HANDOVER.md` = current state; `docs/POLICY.md` = the naming policy v1.0, a verbatim copy of Notion "04-1", rendered at `/policy`) | keep them true; the owner's rules are not relaxed |
 | `.claude/skills/` | `public-dataops`, `dataset-intake`, `send-local-scp` | ours; keep the local-host guard |
 | `runtime/` | runs, jobs, deploy scans (git-ignored) | written by the system |
 | `handoff/` | `STATUS.md` (append-only, tracked), `docs/` (snapshot of `onco-mlops/docs`, tracked), snapshots CONTRACT/DECISIONS/WORKSPACES/COLLABORATION/ARCHITECTURE (git-ignored) | STATUS: append only; docs: edit the master, never the snapshot |
@@ -62,7 +62,7 @@ deploy/web.sh start|stop|restart|restart-web|status|logs          # web + one jo
 ```
 
 - **Tests**: check `MemAvailable` ≥ 12 GB first (D51), then
-  `PYTHONPATH=. ~/.venvs/ai-platform-dataops/bin/python -m pytest -q -p no:warnings` → **218 passed** (2026-12-07,
+  `PYTHONPATH=. ~/.venvs/ai-platform-dataops/bin/python -m pytest -q -p no:warnings` → **249 passed** (2026-12-07,
   ~130 s; needs the DB container; DB tests create and drop `dataops_test_*` schemas) and
   `bash /drive/project/onco-mlops/scripts/docs-gate.sh HEAD~1..HEAD` (silent = OK; also the pre-commit hook).
 - **Deploy**: the workspace is the production tree. Once a change is proven, `deploy/web.sh restart-web` (a running
@@ -106,6 +106,7 @@ deploy/web.sh start|stop|restart|restart-web|status|logs          # web + one jo
 | §78 data management DB + intake flow (boundary, Central, identifiers) | `dataops/*`, `dataops/web/*`, `sql/**` | `tests/` (192); `tests/test_retention.py` for §78.6 | — (no consumer yet) |
 | §102 one row per dataset (same-name list rows grouped) + row buttons 파일럿 / 로컬 SCP / 샘플 (confirmation, admin-only writes, never Central; previews ≤ 3 subjects in a bounded cache `~/.cache/ai-platform-dataops/previews`, `python -m dataops previews --purge`) | `dataset_list.same_name_groups`, `row_actions.py`, `preview.py`, `web/dataset_actions.py`, job kind `local` in `jobs.py` | `tests/test_dataset_actions.py` (stub SCP) | — |
 | D-FIND (U291, D430) 데이터셋 search as you type (name, alias, prefix, TCIA collection, modality, region, ROI), one status per dataset + next step, NAS folders never taken in as rows (TCIA collections a root of their own; read-only probe: format, cases, subject prefix, LICENSE line), detail (paths, licence + citation, counts per modality, bundles that use it, intake history) | `dataset_status.py`, `dataset_list.build/detail`, `catalogue.probe_folder`, `web/catalogue_view.py` (`/datasets/folder/<id>`), `static/datasets.js`, `sql/migrations/0011` | `tests/test_dataset_find.py` | — |
+| §136 naming policy v1.0 (A-DO-POLICY, U317, D443): PatientID = `<DatasetName>_<original case ID>`; dataset-name rules + registry with aliases (search reads them); the four Clinical Trial header tags at freeze (originals in `header_originals.json`); legacy prefix plans and Central data untouched; 정책 page `/policy` renders `docs/POLICY.md` | `naming.py`, `plan.validate_plan`, `prepare.set_naming_tags`, `sql/migrations/0012`, `web/mdlite.py`, `web/app.py` (`/policy`), `cli.py` (`name-check`, `name-register`, `names`), `.claude/skills/dataset-intake/naming.md` | `tests/test_policy.py` | — |
 | A-DO-SEARCH (U313) dashboard search: one box on `/` (`/` focuses), as you type via `/find.json?q=`, by name / alias / collection id / source / modality / body part / disease / provider, case- hyphen- underscore- space-insensitive, partial words; short list with source, modality, counts, stage, link; empty result → 새 분석 / `catalog-import`; `/search` too; the worker restarts itself when the code on disk changed | `dataset_list.find`, `dataset_status.matches/rank/source_of/stage`, `web/app.py` (`/`, `/find.json`), `static/dashboard.js`, `jobs.code_stamp` | `tests/test_dashboard_search.py` | — |
 | §78.8 one dataset list: `/datasets` = registered datasets + catalogue entries, one row per dataset (links by intake run / prefix / person only), stand, filters, export; `/catalog` redirects | `dataset_list.py`, `web/catalogue_view.py`, `sql/migrations/0009` | `tests/test_catalogue.py::test_one_dataset_list_merges_only_on_links` | — |
 | §78.7 dataset catalogue: audited list import, availability from a read-only NAS scan, origin / licence / commercial use, filters + CSV/xlsx (on `/datasets` since §78.8), hand edits | `catalogue.py`, `web/catalogue_view.py`, `sql/migrations/0008`, `ops/catalogue_nightly.sh` (02:30) | `tests/test_catalogue.py` | — |

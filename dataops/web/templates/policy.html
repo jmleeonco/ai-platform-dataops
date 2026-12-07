@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}정책{% endblock %}
+{% block body %}
+{# A-DO-POLICY (U317, CONTRACT §136): the DataOps naming policy, rendered from docs/POLICY.md (the copy of the Notion
+   page "04-1. Data prefix 규칙"; Notion is the source). #}
+<p class="small muted">정책 {{ policy_version }} · {{ policy_date }} 발효 · 정본: <a href="{{ notion }}" target="_blank" rel="noopener">Notion "04-1. Data prefix 규칙"</a> · 이 페이지는 저장소의 <code>docs/POLICY.md</code> 사본입니다 (sha256 {{ sha }})</p>
+{% if toc %}<nav class="policy-toc small">{% for a, t in toc %}<a href="#{{ a }}">{{ t }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</nav>{% endif %}
+<article class="policy">
+{{ body|safe }}
+</article>
+
+<section id="registered">
+<h2>등록된 데이터셋명</h2>
+{% if names %}
+<div class="table-wrap"><table>
+<tr><th>데이터셋명</th><th>환자 ID 형식</th><th>전체 제목</th><th>출처</th><th>별칭 (검색용)</th><th>등록</th></tr>
+{% for n in names %}<tr><td><code>{{ n.name }}</code></td><td><code>{{ n.patient_id_form }}</code></td><td>{{ n.title }}</td><td>{{ n.source }}</td><td class="small">{{ n.aliases|join(' · ') }}</td><td class="small">{{ n.registered_by or '' }} {{ (n.registered_at|string)[:10] }}</td></tr>{% endfor %}
+</table></div>
+{% elif names_error %}<p class="muted">등록 목록을 읽지 못했습니다: {{ names_error }}</p>
+{% else %}<p class="muted">아직 등록된 데이터셋명이 없습니다.</p>{% endif %}
+<p class="small muted">등록: <code>python -m dataops name-register &lt;데이터셋명&gt; --title … --source … [--alias …] [--entry &lt;카탈로그 ID&gt;] [--run &lt;run&gt;]</code> (Curator 확인 뒤). 이름 검사: <code>python -m dataops name-check &lt;데이터셋명&gt;</code>.</p>
+</section>
+{% endblock %}

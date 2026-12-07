@@ -1,8 +1,10 @@
-# Vocabulary: license tier, ROI category, region
+# Vocabulary: commercial use and disclosure, ROI category, region
 
 The master copy is in Notion: "📖 칸 어휘 — 무슨 값을 언제 쓰나" (under 04-2 Public Data List) and Track P §1(b).
 
-## Commercial use and tier
+## Commercial use and disclosure (database fields)
+
+Since policy v1.0 (2026-12-07) these are recorded in the database (`dataset_names`, `datasets`), not in the ID.
 
 Read the dataset's own license text. If the sources disagree, check them in this order:
 1. The record of the place the files come from (Zenodo, TCIA, grand-challenge page).
@@ -13,11 +15,11 @@ Read the dataset's own license text. If the sources disagree, check them in this
 
 If they conflict, take the lower one and say so in findings.
 
-| License | commercial_use | Tier |
+| License | commercial_use | Disclosure (DB) |
 |---|---|---|
-| CC0, CC BY, CC BY-SA | Y | PUB |
-| CC BY-NC, CC BY-NC-SA, CC BY-NC-ND, "academic use only", "not for commercial use" | N | NC |
-| Restrictive DUA, no redistribution, internal or hospital data | N | IO |
+| CC0, CC BY, CC BY-SA | Y | — |
+| CC BY-NC, CC BY-NC-SA, CC BY-NC-ND, "academic use only", "not for commercial use" | N | — (non-commercial) |
+| Restrictive DUA, no redistribution, internal or hospital data | N | Internal Only |
 | None found, unclear, gated page not readable | U | — (ask) |
 
 - U does not block download or the local pilot. It does block registration: the pipeline refuses
@@ -38,8 +40,8 @@ If they conflict, take the lower one and say so in findings.
 
 - If you could not check, leave the category empty. "None" and "not checked" are different answers.
 
-## Region (for the prefix)
+## Region (a database field)
 
-- HNN, THX, ABD, PEL, or FULL.
+- HNN, THX, ABD, PEL, or FULL. Since policy v1.0 (2026-12-07) the region is recorded in the database, not in the ID.
 - Write what the data covers. If the original scan was larger than what the dataset holds, use the
   region of what it holds.

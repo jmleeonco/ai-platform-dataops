@@ -165,14 +165,14 @@ PYTHONPATH=. $PY -m dataops catalog-report          # counts, list-vs-scan diffe
    ~45 min and the freeze ~20 min.
 2. **Analysis agent**: `claude -p` with tools `Read,Glob,Grep,Skill` only, `--permission-mode dontAsk`, no MCP,
    `--setting-sources project` (the work folder's own `.claude/`, which holds only a fresh copy of the
-   **dataset-intake skill**: naming rule, vocabulary, folder layout recipes, `codes.json`; the code's prefix
-   check reads the same `codes.json`), `--add-dir <dataset>`, work folder `~/.cache/ai-platform-dataops/agent/<run>/`,
+   **dataset-intake skill**: naming policy v1.0, vocabulary, folder layout recipes, `codes.json`; the code's
+   name check reads the same `codes.json`), `--add-dir <dataset>`, work folder `~/.cache/ai-platform-dataops/agent/<run>/`,
    `--json-schema` (proposal in `dataops/agent.py`), cap `DATAOPS_AGENT_BUDGET_USD` (5) and
    `DATAOPS_AGENT_TIMEOUT_S` (1800), model `DATAOPS_AGENT_MODEL` (claude-opus-5-5). Dataset text is
    data. Raw output: `runs/<run>/agent_proposal.json`. The proposal echoes `rules_version` from
    `codes.json`; without it, table 4 says the rules were not read. Rules change in the skill (Notion is the
-   master copy), not in `agent.py`. `python -m dataops prefix-check PREFIX --commercial Y|N|U` checks a
-   prefix by hand.
+   master copy), not in `agent.py`. `python -m dataops name-check NAME` checks a dataset name by hand and
+   `name-register` registers it (`prefix-check` only reads prefixes given before 2026-12-07).
 3. **Report**: every dataset gets the same standard report (`dataops/report.py`, schema_version 2) —
    the same numbered tables with the same columns, whatever the dataset; agent text only appears as
    cell values. Tables 6 and 7 are what leaves this machine: the DICOM values the local SCP receives, and
@@ -188,15 +188,18 @@ PYTHONPATH=. $PY -m dataops catalog-report          # counts, list-vs-scan diffe
    NIfTI header field it is computed from) on the left; a pseudonymised run also shows its `deid_*` map rows next
    to the row they map, whose `original_*` columns keep the source value on purpose (this server's DB only).
    Identifying DICOM attributes or DB columns that leave unchanged are flagged "식별 정보 그대로".
-   **Naming** follows the company rule (Notion "04-1. Data prefix 규칙", "Track P"): the prefix is
-   `<source>_<region>[_<modality>][_<sub>]_<PUB|NC|IO>` (A-Z/0-9/_, 3–20 characters; the tier agrees with
-   commercial use: PUB = Y, NC = N, IO = internal only), and PatientID = PatientName = `<prefix>_<source ID>`
-   for NIfTI and original DICOM alike (only those two tags change in a DICOM copy). A prefix that breaks the
-   rule is a plan error, and a run whose commercial use is still U cannot be approved.
+   **Naming** follows the policy v1.0 (2026-12-07, CONTRACT §136; Notion "04-1. Data prefix 규칙" is the source,
+   `docs/POLICY.md` the copy shown at `/policy`): PatientID = PatientName = `<DatasetName>_<original case ID>` for
+   NIfTI and original DICOM alike. The dataset name is registered once (letters, digits, hyphen; 3–32; unique), and
+   the header also gets (0012,0020) name, (0012,0021) title, (0012,0010) source and (0012,0040) original case ID —
+   nothing else changes in a DICOM copy (originals of those four kept in `header_originals.json`). Source,
+   licence, region, modality … are DB fields. A name that breaks the rule is a plan error, and a run whose
+   commercial use is still U cannot be approved. Runs made before 2026-12-07 keep their v0.x prefix
+   (`<source>_<region>…_<PUB|NC|IO>`) and its check; nothing in Central is renamed.
    **Pseudonymisation** (`dataops/deid.py`) applies to internal data only — public data are de-identified
    already and cannot be switched on — and is switched per internal run by the button under the title (a plan
    field, so part of what is approved). On, the
-   subject key becomes a pseudonym number (PatientID = `<prefix>_0001`, …; numbers are kept in the plan's
+   subject key becomes a pseudonym number (PatientID = `<DatasetName>_0001`, …; numbers are kept in the plan's
    `deid.subjects`, given in keyed-hash order and never reused) in PatientID / PatientName /
    SeriesDescription and in the DB, ImageComments leaves out the source path, and the DB stores a keyed
    hash instead of source paths. Original DICOM exports are rewritten instead of copied: PatientID /

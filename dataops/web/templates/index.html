@@ -22,7 +22,8 @@
     <li><a class="dash-name" href="{{ root }}{{ h.href }}">{{ h.name }}</a>
       <span class="badge">{{ h.source }}</span>{% if h.modality %} <span class="small">{{ h.modality }}</span>{% endif %}{% if h.body %} <span class="small muted">{{ h.body }}</span>{% endif %}
       <span class="badge st-badge {{ h.status_cls }}" title="{{ h.status }}">{{ h.stage_ko }}</span>{% if h.status_detail %} <span class="small muted">{{ h.status_detail }}</span>{% endif %}
-      {% if h.counts %}<div class="small muted">{{ h.counts }}</div>{% endif %}</li>
+      {% if h.counts %}<div class="small muted">{{ h.counts }}</div>{% endif %}
+      {% if h.pid_form %}<div class="small">{% if h.reg_name %}데이터셋명 <code>{{ h.reg_name }}</code> · {% endif %}환자 ID <code>{{ h.pid_form }}</code></div>{% endif %}</li>
   {% endfor %}
   </ul>
   <div id="dash-empty" class="{% if not found.q or found.hits %}ds-hide{% endif %}">

@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 from uuid import UUID
 
-from . import deid, dicom_tags
+from . import deid, dicom_tags, naming
 from .legacy import n2d
 from .rtstruct import rtstruct_ids
 from .rules import OUR_LABEL_REASON, PREFIX_RULE, REGIONS, TIERS, our_label
@@ -68,6 +68,13 @@ def validate_dataset(dataset: dict) -> dict:
         raise ValueError("dataset.patient_id_prefix must be 1..32 of [A-Za-z0-9_-]")
     out = {k: dataset.get(k) for k in ("name", "source_url", "license", "description")}
     out.update(dataset_uuid=uuid, commercial_use=dataset.get("commercial_use", "U"), patient_id_prefix=prefix)
+    # policy v1.0 (§136): a registered dataset name replaces the prefix; title and source go to the header
+    for k, limit in (("dataset_name", 64), ("title", 256), ("source", 256)):
+        v = dataset.get(k)
+        if v is not None and (not isinstance(v, str) or len(v) > limit):
+            raise ValueError(f"dataset.{k} must be at most {limit} characters")
+        if v:
+            out[k] = v.strip()
     return out
 
 
@@ -219,8 +226,27 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
     except ValueError as e:
         errors.append(str(e))
         return plan, errors
-    prefix = plan["dataset"]["patient_id_prefix"]
-    errors += prefix_problems(prefix, plan["dataset"]["commercial_use"])
+    v1 = naming.is_v1(plan)
+    if v1:          # policy v1.0 (§136): <DatasetName>_<original case ID>; the old prefix rule no longer applies
+        prefix = plan["dataset"]["dataset_name"]
+        errors += naming.name_problems(prefix)
+        if not plan["dataset"].get("source"):
+            errors.append("dataset.source 없음 — 헤더 (0012,0010) Sponsor Name에 쓸 출처 (예: TCIA)")
+        plan["case_ids"] = {}
+    else:           # a plan made before 2026-12-07 keeps its prefix and the rule it was made under
+        prefix = plan["dataset"]["patient_id_prefix"]
+        errors += prefix_problems(prefix, plan["dataset"]["commercial_use"])
+
+    def case_of(raw: str) -> str:
+        """The case ID the PatientID carries: the provider's own (v1.0: characters outside A-Z a-z 0-9 - _ . become
+        '-', the change kept in plan.case_ids); pseudonymised: the 0001… number."""
+        sub = deid.subject(plan, raw)
+        if not v1:
+            return sub
+        case = naming.case_id(sub)
+        if case != sub:
+            plan["case_ids"][sub] = case
+        return case
     deid.number(plan)
     if deid.enabled(plan):
         plan["deid"]["profile"] = deid.PROFILE      # a new profile changes the plan, so older artifacts are not reused
@@ -251,6 +277,8 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
             s.update(subject_key=ref["subject_key"], patient_id=ref["patient_id"], study_uid=ref["study_uid"],
                      series_uid=uid, series_number=1000 + int(ref["series_number"]),
                      description=s.get("description") or n2d._clip(f"{ref['description']} labels"))
+            if ref.get("case_original") is not None:
+                s["case_original"] = ref["case_original"]
             if s.get("excluded"):
                 continue
             for r in s["sources"]:
@@ -270,13 +298,15 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
                 if not s.get("excluded"):
                     errors.append(f"{key}: dataset.patient_id_prefix 없음 — PatientID를 정할 수 없습니다")
                 continue
-            ids = nifti_ids(prefix, deid.subject(plan, conv["group_label"]), rel,
+            ids = nifti_ids(prefix, case_of(conv["group_label"]), rel,
                             conv.get("source_sha256") or conv["identity"], s["modality"], conv["layout"],
                             int(s["series_number"]))
             derived = (f"{deid.subject(plan, conv['group_label'])} s{int(s['series_number'])}"   # no file name
                        if deid.enabled(plan) else ids.series_description)
             s.update(subject_key=conv["group_label"], patient_id=ids.patient_id, study_uid=ids.study_uid,
                      series_uid=ids.series_uid, description=s.get("description") or derived)
+            if v1:
+                s["case_original"] = deid.subject(plan, conv["group_label"])
             conv["patient_name"] = ids.patient_id          # PatientName = PatientID (naming rule)
             conv["study_description"] = n2d._clip(plan["dataset"]["name"]) if agent_spec else ids.study_description
             conv["frame_of_reference_uid"] = ids.frame_of_reference_uid
@@ -291,8 +321,10 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
                 if not s.get("excluded"):
                     errors.append(f"{key}: dataset.patient_id_prefix 없음 — PatientID를 정할 수 없습니다")
                 continue
-            s.update(patient_id=f"{prefix}_{deid.subject(plan, src['patient_id'])}",
+            s.update(patient_id=f"{prefix}_{case_of(src['patient_id'])}",
                      study_uid=deid.uid(plan, src["study_uid"]), series_uid=deid.uid(plan, src["series_uid"]))
+            if v1:
+                s["case_original"] = deid.subject(plan, src["patient_id"])
             if s.get("excluded"):
                 continue
             for rel in s["sources"]:
@@ -314,6 +346,9 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
         pid = s.get("patient_id")
         if not isinstance(pid, str) or not pid.strip() or len(pid) > 64:
             errors.append(f"{key}: PatientID는 1..64자여야 합니다 (LAB 호환)")
+        if v1 and isinstance(pid, str) and pid not in subjects.values():
+            errors += [f"{key}: {e}" for e in naming.id_problems(*naming.split_patient_id(pid))
+                       if "64자" not in e]                          # the length is said once, above
         if not isinstance(s.get("modality"), str) or not 1 <= len(s["modality"]) <= 16:
             errors.append(f"{key}: modality 필요")
         if subjects.setdefault(s["subject_key"], pid) != pid:

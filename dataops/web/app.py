@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 
 from .. import __version__
 from .. import db as dbmod
-from .. import dataset_list, retention
+from .. import dataset_list, naming, retention
 from ..compare import sample_view
 from ..config import Settings
 from ..jobs import active_job, deid_allowed, job_log, list_jobs
@@ -47,10 +47,11 @@ from .browse import register_browse_views
 from .catalog import register_catalog_views
 from .catalogue_view import LABELS as CATALOGUE_LABELS, register_catalogue_views
 from .dataset_actions import register_dataset_actions
-from . import hubauth, prefix
+from . import hubauth, mdlite, prefix
 from .dbview import register_db_views
 
 HERE = Path(__file__).resolve().parent
+POLICY_FILE = HERE.parent.parent / "docs" / "POLICY.md"     # the policy copy /policy renders (A-DO-POLICY)
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 PAGE = 100
@@ -269,6 +270,25 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         images = {"bytes": sum(m["images"]["bytes"] for m in holders), "holders": holders}
         return page(request, "index.html", runs=runs, db_info=db_info, db_error=db_error, images=images, mb=retention.mb,
                     backups=_backups(settings)[:5], central=central_ready(settings.central), found=found)
+
+    @app.get("/policy", response_class=HTMLResponse)
+    def policy(request: Request):
+        """정책 / Policy (A-DO-POLICY, U317, §136): docs/POLICY.md (the copy of Notion "04-1") in full, with the
+        version and date, and the dataset names registered so far."""
+        text = POLICY_FILE.read_text(encoding="utf-8")
+        body, toc = mdlite.render(text)
+        names, names_error = [], None
+        conn, db_error = db_conn()
+        if conn:
+            try:
+                names = naming.all_names(conn)
+            except Exception as e:  # noqa: BLE001 - the page still shows the policy
+                names_error = str(e)[:200]
+            finally:
+                conn.close()
+        return page(request, "policy.html", body=body, toc=toc, names=names, names_error=names_error or db_error,
+                    policy_version=naming.POLICY_VERSION, policy_date=naming.POLICY_DATE, notion=naming.POLICY_NOTION,
+                    sha=hashlib.sha256(text.encode()).hexdigest()[:12])
 
     @app.get("/find.json")
     def find_json(request: Request):

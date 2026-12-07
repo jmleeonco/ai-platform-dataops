@@ -39,7 +39,7 @@ PROPOSAL_SCHEMA = {
         "dataset": {
             "type": "object", "additionalProperties": False,
             "required": ["name", "description", "source_url", "license", "commercial_use", "citation",
-                         "patient_id_prefix"],
+                         "dataset_name", "title", "source"],
             "properties": {
                 "name": {"type": "string", "maxLength": 256},
                 "description": {"type": "string", "maxLength": 2000},
@@ -47,7 +47,9 @@ PROPOSAL_SCHEMA = {
                 "license": {"type": "string", "maxLength": 128},
                 "commercial_use": {"type": "string", "enum": ["Y", "N", "U"]},
                 "citation": {"type": "string", "maxLength": 2000},
-                "patient_id_prefix": {"type": "string", "maxLength": 20},
+                "dataset_name": {"type": "string", "maxLength": 32},     # policy v1.0 (ยง136), naming.md
+                "title": {"type": "string", "maxLength": 256},
+                "source": {"type": "string", "maxLength": 256},
             }},
         "sources": {"type": "array", "maxItems": 64, "items": {
             "type": "object", "additionalProperties": False, "required": ["path", "role", "split", "pattern", "note"],
@@ -90,7 +92,7 @@ folders as sources and describe the naming scheme generically instead, e.g. "<์
 
 The rules are in the dataset-intake skill: invoke it first (Skill tool), then read the files it points to
 (naming.md, layouts.md, vocabulary.md, codes.json in .claude/skills/dataset-intake/ of your working directory).
-They define the prefix and PatientID format, the license tier, how each folder layout maps to the proposal fields
+They define the dataset name and PatientID format (policy v1.0: <DatasetName>_<original case ID>), the license, how each folder layout maps to the proposal fields
 and which layouts cannot be converted yet. Set rules_version to the value in codes.json.
 
 Output language: summary_ko (3-8 sentences), description, findings and questions in Korean; findings are short

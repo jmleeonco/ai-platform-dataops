@@ -40,8 +40,40 @@ from .prepare import prepare, verify_artifacts
 from .runs import Run, RunError, list_runs, new_run_id
 
 
+def _names_cmd(args, settings) -> int:
+    """name-register / names (policy v1.0, §136). A name a dataset already carries in Central is never replaced."""
+    from . import db as dbmod
+    from . import naming
+    with dbmod.connection(settings.db) as conn:
+        if args.cmd == "names":
+            _print(naming.all_names(conn))
+            return 0
+        meta = {f: getattr(args, f) for f in naming.META_FIELDS if f != "source" and getattr(args, f, None)}
+        dataset_uuid = input_root = None
+        case_ids = {}
+        if args.run:
+            run = Run(settings.runs_dir, args.run)
+            plan = run.load("plan.json") or {}
+            dataset_uuid, input_root = run.meta["dataset_uuid"], run.meta["input_root"]
+            if (plan.get("dataset") or {}).get("dataset_name") not in (None, args.name):
+                raise RunError(f"run {run.id}의 plan 데이터셋명이 {plan['dataset']['dataset_name']!r} 입니다")
+            case_ids = plan.get("case_ids") or {}
+        held = [n for n in naming.all_names(conn) if naming.key(n["name"]) != naming.key(args.name)
+                and ((args.entry and n.get("catalog_entry_id") == args.entry)
+                     or (dataset_uuid and n.get("dataset_uuid") == dataset_uuid))]
+        if held:
+            raise RunError(f"이 데이터셋은 이미 {held[0]['name']!r} 로 등록되어 있습니다 (이름은 하나; Central 전송 뒤에는 못 바꿈)")
+        row = naming.register(conn, args.name, title=args.title, source=args.source, aliases=args.alias,
+                              catalog_entry_id=args.entry, dataset_uuid=dataset_uuid, input_root=input_root,
+                              by=args.by, note=args.note, **meta)
+        if case_ids:
+            naming.record_case_ids(conn, args.name, case_ids, args.run)
+        _print({**row, "case_ids_recorded": len(case_ids)})
+    return 0
+
+
 def _print(obj):
-    print(json.dumps(obj, ensure_ascii=False, indent=2))
+    print(json.dumps(obj, ensure_ascii=False, indent=2, default=str))
 
 
 def cmd_plan(args, settings) -> Run:
@@ -160,7 +192,27 @@ def main(argv=None) -> int:
     cs.add_argument("--max-rate", type=float, default=1000.0, help="directory entries per second (default 1000)")
     cs.add_argument("--by", default="cli")
     sub.add_parser("catalog-report", help="catalogue counts and list-vs-scan differences")
+    nc = sub.add_parser("name-check", help="check a dataset name against the naming policy v1.0 (§136)")
+    nc.add_argument("name")
+    nr = sub.add_parser("name-register", help="register a dataset name (policy v1.0) with its facts and aliases")
+    nr.add_argument("name")
+    nr.add_argument("--title", required=True, help="the dataset's full title (header (0012,0021))")
+    nr.add_argument("--source", required=True, help="provider or repository, e.g. TCIA (header (0012,0010))")
+    nr.add_argument("--alias", action="append", default=[], help="another name for the search (repeatable)")
+    nr.add_argument("--entry", type=int, help="the catalogue entry id it names")
+    nr.add_argument("--run", help="an intake run of this dataset: links its dataset and keeps its case-ID map")
+    for f in ("institution", "country", "licence", "commercial-use", "disclosure", "real-synthetic", "role", "region",
+              "modality"):
+        nr.add_argument(f"--{f}")
+    nr.add_argument("--note", default="")
+    nr.add_argument("--by", default="cli")
+    sub.add_parser("names", help="list the registered dataset names")
     args = p.parse_args(argv)
+    if args.cmd == "name-check":              # format only; uniqueness is checked against the DB at registration
+        from .naming import name_problems, patient_id
+        problems = name_problems(args.name)
+        print("\n".join(problems) if problems else f"ok: PatientID = PatientName = {patient_id(args.name, '<original case ID>')}")
+        return 1 if problems else 0
     if args.cmd == "prefix-check":            # needs no settings or DB
         from .plan import prefix_problems
         problems = prefix_problems(args.prefix, args.commercial)
@@ -168,6 +220,8 @@ def main(argv=None) -> int:
         return 1 if problems else 0
     settings = load_settings()
     try:
+        if args.cmd in ("name-register", "names"):
+            return _names_cmd(args, settings)
         if args.cmd in ("plan", "ingest"):
             run = cmd_plan(args, settings)
             if args.cmd == "ingest":

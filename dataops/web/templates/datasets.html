@@ -73,6 +73,7 @@
       {% if r.tags.new_rois == 'yes' %}<span class="badge" title="신규 ROI 있음">신규 ROI</span>{% endif %}
       {% if 'proposal' in r.link_state %}<span class="badge b-warn" title="이름이 비슷한 목록 항목/등록 데이터셋이 있습니다 — 항목 페이지에서 사람이 확인">연결 후보</span>{% endif %}
       {% if r.n_proposed %}<span class="badge b-warn" title="이름으로 찾은 폴더 후보 — 항목 페이지에서 확인">폴더 후보 {{ r.n_proposed }}</span>{% endif %}
+      {% if r.reg %}<div class="small">데이터셋명 <code>{{ r.reg.name }}</code> · 환자 ID <code>{{ r.reg.name }}_&lt;케이스 ID&gt;</code></div>{% endif %}
       {% if other_names and r.kind != 'nas' %}<div class="alias" title="NAS 폴더 이름 — 검색에도 쓰입니다">별칭: {{ other_names|join(' · ') }}</div>{% endif %}
       <div class="sub">
         {%- if r.list_row %}<span title="감수 목록의 행 번호">#{{ r.list_row }}</span> · {% endif -%}

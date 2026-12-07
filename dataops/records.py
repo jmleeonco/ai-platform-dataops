@@ -60,8 +60,9 @@ def build_records(run: Run, preview: bool = False) -> dict:
     for s in active:
         first_head.setdefault(s["subject_key"], heads.get(s["series_uid"]) or {})
     rows = {t: [] for t in TABLES}
-    rows["datasets"].append({k: ds.get(k) for k in ("dataset_uuid", "name", "source_url", "license",
-                                                    "commercial_use", "description", "patient_id_prefix")})
+    rows["datasets"].append({**{k: ds.get(k) for k in ("dataset_uuid", "name", "source_url", "license",
+                                                       "commercial_use", "description")},
+                             "patient_id_prefix": ds.get("dataset_name") or ds.get("patient_id_prefix")})  # v1.0: the name
     for key, pid in sorted(subj.items()):
         out_key = deid.subject(plan, key)
         h = first_head.get(key) or {}
@@ -113,7 +114,7 @@ def deid_rows(run: Run, plan: dict, manifest: dict, active: list[dict], heads: d
     out = {t: [] for t in DEID_TABLES}
     out["deid_runs"].append({
         "run_uuid": run_uuid, "dataset_uuid": duuid, "profile": d.get("profile") or deid.PROFILE,
-        "patient_id_prefix": ds.get("patient_id_prefix"), "key_label": "hmac-sha256(deid.key, dataset_uuid)",
+        "patient_id_prefix": ds.get("dataset_name") or ds.get("patient_id_prefix"), "key_label": "hmac-sha256(deid.key, dataset_uuid)",
         "pipeline_version": f"{plan.get('adapter')} {plan.get('adapter_version')}",
         "summary_json": {"subjects": len({s["subject_key"] for s in active}), "series": len(active),
                          "instances": len(manifest["instances"]), "dates": "retained"}})

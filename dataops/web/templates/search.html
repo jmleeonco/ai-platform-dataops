@@ -15,7 +15,7 @@
 {% set any = res.datasets or res.subjects or res.series or res.rois or res.listed %}
 {% if not any %}<p class="muted">찾은 것이 없습니다.</p>{% endif %}
 {% if res.listed %}<section><h2>데이터셋 (목록 · NAS · 등록) {{ res.n_listed }}</h2>
-<ul class="dash-list">{% for h in res.listed %}<li><a class="dash-name" href="{{ root }}{{ h.href }}">{{ h.name }}</a> <span class="badge">{{ h.source }}</span>{% if h.modality %} <span class="small">{{ h.modality }}</span>{% endif %} <span class="badge st-badge {{ h.status_cls }}" title="{{ h.status }}">{{ h.stage_ko }}</span>{% if h.counts %} <span class="small muted">{{ h.counts }}</span>{% endif %}</li>{% endfor %}</ul>
+<ul class="dash-list">{% for h in res.listed %}<li><a class="dash-name" href="{{ root }}{{ h.href }}">{{ h.name }}</a> <span class="badge">{{ h.source }}</span>{% if h.modality %} <span class="small">{{ h.modality }}</span>{% endif %} <span class="badge st-badge {{ h.status_cls }}" title="{{ h.status }}">{{ h.stage_ko }}</span>{% if h.counts %} <span class="small muted">{{ h.counts }}</span>{% endif %}{% if h.pid_form %} <span class="small">환자 ID <code>{{ h.pid_form }}</code></span>{% endif %}</li>{% endfor %}</ul>
 {% if res.n_listed > res.listed|length %}<p class="small"><a href="{{ root }}/datasets?q={{ q|urlencode }}">모두 {{ res.n_listed }}개 보기 →</a></p>{% endif %}</section>{% endif %}
 {% if res.datasets %}<section><h2>데이터셋 {{ res.datasets|length }}</h2>
 <p>{% for d in res.datasets %}<a class="badge" href="{{ root }}/datasets/{{ d.dataset_uuid }}">{{ d.name }}</a> {% endfor %}</p></section>{% endif %}

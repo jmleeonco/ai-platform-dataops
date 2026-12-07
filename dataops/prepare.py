@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pydicom
 
-from . import deid, dicom_tags, nfs
+from . import deid, dicom_tags, naming, nfs
 from .inventory import read_dicom_header
 from .legacy import n2d
 from .plan import validate_plan
@@ -32,6 +32,9 @@ BODY_KEYS = ("run_id", "run_uuid", "plan_sha256", "plan_revision", "scope", "ins
 # DICOM series are frozen in this many worker processes (each with a few reader threads): the per-file work
 # (parse, pseudonymise, two hashes) holds the GIL, so threads alone stop near 85 files/s.
 FREEZE_PROCS = int(os.environ.get("DATAOPS_FREEZE_PROCS") or min(10, os.cpu_count() or 1))
+
+
+HEADER_ORIGINALS = "header_originals.json"     # policy v1.0: original values of the four Clinical Trial tags
 
 
 def manifest_name(scope: str) -> str:
@@ -107,6 +110,13 @@ def prepare(run: Run, scope: str = "full", log=lambda msg: None) -> dict:
         manifest = {"schema_version": 1, "created_at": now_iso(), "manifest_sha256": sha256_json(body),
                     "series": series_out, **body}
         run.save(name, manifest)
+        originals = {i["source"]["rel"]: i["source"]["header_originals"] for i in instances
+                     if i["source"].get("header_originals")}
+        if originals or naming.is_v1(plan):      # §136: what the four tags held before (empty: they were not set)
+            kept = run.load(HEADER_ORIGINALS) or {"files": {}}
+            kept["files"].update(originals)
+            kept.update(updated_at=now_iso(), tags=list(naming.TAG_KEYWORDS))
+            run.save(HEADER_ORIGINALS, kept)
         if scope == "pilot":
             run.set_status("PILOT_READY", f"pilot: {len(instances)} instances frozen "
                                           f"({', '.join(sorted({deid.subject(plan, s['subject_key']) for s in chosen}))})",
@@ -196,14 +206,21 @@ def _freeze_dicom(root: Path, s: dict, sdir: Path, run_dir: Path, plan: dict, wo
             ds = deid.dicom(plan, nfs.call(pydicom.dcmread, src, force=True), s["patient_id"])
             if str(ds.SeriesInstanceUID) != s["series_uid"] or str(ds.StudyInstanceUID) != s["study_uid"]:
                 raise RunError(f"비식별 UID가 계획과 다릅니다: {rel}")
+            if naming.is_v1(plan):
+                set_naming_tags(ds, plan, s)          # pseudonymised: the subject ID is the pseudonymous case
             dst = sdir / f"{safe_name(str(ds.SOPInstanceUID), 64)}.dcm"
             dst.parent.mkdir(parents=True, exist_ok=True)
             ds.save_as(dst, enforce_file_format=True)
             sha = sha256_file(dst)
             ds = pydicom.dcmread(dst, stop_before_pixels=True)
-        elif str(ds.get("PatientID", "")) != s["patient_id"]:      # public: only the PatientID gets the prefix
+        elif str(ds.get("PatientID", "")) != s["patient_id"] or naming.is_v1(plan):
+            # public: PatientID / PatientName (and, policy v1.0, the four Clinical Trial tags) change, nothing else
             ds = nfs.call(pydicom.dcmread, src, force=True)
             ds.PatientID = ds.PatientName = s["patient_id"]
+            if naming.is_v1(plan):
+                originals = set_naming_tags(ds, plan, s)
+                if originals:
+                    source["header_originals"] = originals        # §136: the original values stay in the run record
             dst = sdir / f"{safe_name(str(ds.SOPInstanceUID), 64)}.dcm"
             dst.parent.mkdir(parents=True, exist_ok=True)
             ds.save_as(dst, enforce_file_format=True)
@@ -217,6 +234,19 @@ def _freeze_dicom(root: Path, s: dict, sdir: Path, run_dir: Path, plan: dict, wo
         return _instance_row_raw(dst, run_dir, sha, ds, source)
 
     return pmap(one, s["sources"], workers)  # files of a series are independent; NFS reads are latency-bound
+
+
+def set_naming_tags(ds, plan: dict, s: dict) -> dict:
+    """Policy v1.0 (§136): (0012,0020) dataset name, (0012,0021) full title, (0012,0010) source, (0012,0040) the
+    original case ID. Returns the original values these tags had (to be kept in the run record)."""
+    tags = naming.header_tags(plan["dataset"], s.get("case_original") or naming.split_patient_id(s["patient_id"])[1])
+    originals = {}
+    for kw, value in tags.items():
+        old = ds.get(kw)
+        if old not in (None, "") and str(old) != value:
+            originals[kw] = str(old)
+        setattr(ds, kw, value)
+    return originals
 
 
 def _instance_row_raw(path: Path, run_dir: Path, sha: str, ds, source: dict) -> dict:
@@ -272,7 +302,7 @@ def _convert_nifti(root: Path, s: dict, sdir: Path, run_dir: Path, plan: dict, p
                                 f"주의: {s['modality']} 로 지정했지만 값 분포는 "
                                 f"{'CT(HU, 공기 ≤ -900)' if hu else 'CT(HU)가 아님'}")
     files = report.pop("files")
-    tags = dicom_tags.effective(plan, s)
+    tags = {**dicom_tags.effective(plan, s), **_v1_tags(plan, s)}
     for f in files:
         dicom_tags.apply(f, tags)
     if tags:
@@ -281,6 +311,13 @@ def _convert_nifti(root: Path, s: dict, sdir: Path, run_dir: Path, plan: dict, p
                                                         "slice_index": i})
             for i, f in enumerate(files)]
     return rows, report
+
+
+def _v1_tags(plan: dict, s: dict) -> dict:
+    """A converted series (no original header) gets the four policy tags (they win over plan.dicom_tags)."""
+    if not naming.is_v1(plan):
+        return {}
+    return naming.header_tags(plan["dataset"], s.get("case_original") or naming.split_patient_id(s["patient_id"])[1])
 
 
 def _convert_rtstruct(root: Path, s: dict, sdir: Path, run_dir: Path, image: dict, pins: dict,
@@ -308,7 +345,7 @@ def _convert_rtstruct(root: Path, s: dict, sdir: Path, run_dir: Path, image: dic
                                 series_uid, sop_uid, int(s["series_number"]), s["description"], out)
     except RtstructError as e:
         raise RunError(f"RTSTRUCT 변환 실패 {rel}: {e}") from None
-    tags = dicom_tags.effective(plan or {}, s)
+    tags = {**dicom_tags.effective(plan or {}, s), **_v1_tags(plan or {}, s)}
     dicom_tags.apply(out, tags)
     if tags:
         report["dicom_tags"] = tags

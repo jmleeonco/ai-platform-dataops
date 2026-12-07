@@ -120,7 +120,8 @@ def register_actions(app: FastAPI, settings: Settings, page, get_run) -> None:
             editable(run)
             plan = run.load("plan.json")
             ds = plan["dataset"]
-            prefix = form.get("patient_id_prefix", "").upper()
+            dname = form.get("dataset_name", "").strip()          # policy v1.0 (§136); the validator checks it
+            prefix = "" if dname else form.get("patient_id_prefix", ds.get("patient_id_prefix") or "").upper()
             if prefix and not PREFIX_RE.fullmatch(prefix):
                 raise RunError("PatientID 접두어는 [A-Za-z0-9_-] 1..32자")
             if form.get("commercial_use") not in ("Y", "N", "U"):
@@ -131,6 +132,12 @@ def register_actions(app: FastAPI, settings: Settings, page, get_run) -> None:
             ds.update(name=name, license=form.get("license") or None, source_url=form.get("source_url") or None,
                       description=form.get("description") or None, commercial_use=form["commercial_use"],
                       patient_id_prefix=prefix or None)
+            if dname:
+                ds.update(dataset_name=dname, title=form.get("title", "").strip() or name,
+                          source=form.get("source", "").strip() or ds.get("source"))
+            else:
+                for k in ("dataset_name", "title", "source"):
+                    ds.pop(k, None)
             errors = save_plan(run, plan, "데이터셋 정보 수정 (웹)")
         except RunError as e:
             return back(run.id, err=str(e), anchor="dataset")

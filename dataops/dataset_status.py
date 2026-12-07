@@ -125,6 +125,9 @@ def aliases(row: dict) -> list[str]:
     """Other names a person may type: the folder names, the collection name in the link, subject-ID prefixes, the
     acronym of the name."""
     names = {row["name"]}
+    if row.get("reg"):                      # policy v1.0: the registered dataset name and its aliases (dataset_names)
+        names.add(row["reg"]["name"])
+        names.update(row["reg"].get("aliases") or [])
     for m in row["folders"]:
         if m.get("state") != "rejected" and m.get("folder"):
             names.add(m["folder"].get("name") or str(m["folder"].get("path") or "").rstrip("/").rsplit("/", 1)[-1])
@@ -198,10 +201,11 @@ def rank(row: dict, q: str) -> tuple:
     """Name hits first (equal, starts with, contains), then alias hits, then the rest; then the dataset that has
     come further; then the shorter name."""
     cq, name = collapse(q), collapse(row["name"])
+    reg = collapse((row.get("reg") or {}).get("name") or "")
     al = [collapse(a) for a in aliases(row)]
     if not cq:
         pos = 5
-    elif name == cq:
+    elif name == cq or reg == cq:
         pos = 0
     elif name.startswith(cq):
         pos = 1

@@ -135,6 +135,9 @@ def list_runs(runs_dir: Path) -> list[dict]:
             meta = read_json(d / "run.json")
             plan = read_json(d / "plan.json", {}) or {}
             meta["dataset_name"] = (plan.get("dataset") or {}).get("name")
-            meta["patient_id_prefix"] = (plan.get("dataset") or {}).get("patient_id_prefix")
+            ds = plan.get("dataset") or {}
+            # policy v1.0 (§136): the registered dataset name heads the PatientID where a plan has one
+            meta["patient_id_prefix"] = ds.get("dataset_name") or ds.get("patient_id_prefix")
+            meta["naming"] = "v1.0" if ds.get("dataset_name") else ("prefix" if ds.get("patient_id_prefix") else None)
             out.append(meta)
     return out

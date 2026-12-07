@@ -24,7 +24,7 @@ from collections import Counter
 
 from . import catalogue as cat
 from . import dataset_status as dst
-from . import nfs
+from . import naming, nfs
 
 STANDS = ("central", "registered", "downloaded", "downloading", "not_downloaded", "blocked", "failed", "unknown")
 STAND_KO = {"central": "등록 · Central 전송", "registered": "등록됨", "downloaded": "받음 (미등록)",
@@ -341,7 +341,7 @@ def make_nas_row(f: dict) -> dict:
 
 def build(entries: list[dict], datasets: list[dict], decided: list[dict], planned: dict | None = None,
           folders: list[dict] | None = None, runs: list[dict] | None = None, active: set | None = None,
-          input_roots=()) -> list[dict]:
+          input_roots=(), names: list[dict] | None = None) -> list[dict]:
     """The rows of the one list: groups of entries and registered datasets joined by confirmed links and by a
     shared PatientID prefix (union-find); catalogue order first, then the registered datasets outside it, then the
     NAS folders nothing holds (D-FIND). Each row gets its status (dataset_status) and its search text."""
@@ -362,6 +362,7 @@ def build(entries: list[dict], datasets: list[dict], decided: list[dict], planne
     runs = runs or []
     for r in rows:
         r["runs"] = dst.runs_of(r, runs)
+        r["reg"] = registered_name(r, names or [])     # policy v1.0 (§136): the registered dataset name, if any
         r["status"] = dst.status(r, r["runs"], active, input_roots)
         r["_text"] = dst.search_text(r) + " " + r.get("_text", "")
     return rows
@@ -435,6 +436,27 @@ def apply_filters(rows, params, q=""):
     return cat.apply_filters(found, params, "", facets=FACETS)
 
 
+def registered_name(row: dict, names: list[dict]) -> dict | None:
+    """The dataset_names row that names this list row: by catalogue entry, registered dataset, or intake run."""
+    entry_ids = {e["entry_id"] for e in row["entries"]}
+    uuids = {d["dataset_uuid"] for d in row["datasets"]} | {r.get("dataset_uuid") for r in row.get("runs") or []}
+    for n in names:
+        if (n.get("catalog_entry_id") and n["catalog_entry_id"] in entry_ids) or \
+                (n.get("dataset_uuid") and n["dataset_uuid"] in uuids):
+            return n
+    return None
+
+
+def patient_id_form(row: dict) -> str:
+    """What a PatientID of this dataset looks like: <registered name>_<case ID> (policy v1.0), else the earlier
+    prefix, else nothing yet."""
+    if row.get("reg"):
+        return f"{row['reg']['name']}_<원래 케이스 ID>"
+    if row["prefixes"]:
+        return f"{row['prefixes'][0]}_<케이스> (이전 접두어)"
+    return ""
+
+
 def href(row: dict) -> str:
     """The row's own page: the list entry, the NAS folder, or the registered dataset."""
     if row["entries"]:
@@ -463,7 +485,8 @@ def find(rows: list[dict], q: str, limit: int = 12) -> tuple[list[dict], int]:
             "modality": ", ".join(r["tags"].get("modality") or []) or "",
             "body": ", ".join(r["tags"].get("body") or []), "counts": counts_of(r), "stage": dst.stage(r),
             "stage_ko": dst.STAGE_KO[dst.stage(r)], "status": r["status"]["label"], "status_cls": r["status"]["cls"],
-            "status_detail": r["status"]["detail"], "next": r["status"]["next"], "next_url": r["status"]["next_url"]}
+            "status_detail": r["status"]["detail"], "next": r["status"]["next"], "next_url": r["status"]["next_url"],
+            "reg_name": (r.get("reg") or {}).get("name"), "pid_form": patient_id_form(r)}
            for r in hits[:limit]]
     return out, len(hits)
 
@@ -537,8 +560,12 @@ class ListCache:
         entries, extra = cat.load(conn)
         datasets = registered(conn)
         runs = run_states(self.runs_dir, self.jobs_dir)
+        try:
+            names = naming.all_names(conn)
+        except Exception:  # noqa: BLE001 - before migration 0012 there is no registry
+            names = []
         rows = build(entries, datasets, person_links(conn), planned_prefixes(self.runs_dir),
-                     extra.get("all_folders"), runs["runs"], runs["active"], self.input_roots)
+                     extra.get("all_folders"), runs["runs"], runs["active"], self.input_roots, names)
         val = (rows, entries, {**extra, "totals": totals(conn), "datasets": datasets}, datasets)
         with self._lock:
             self._val, self._at = val, time.monotonic()

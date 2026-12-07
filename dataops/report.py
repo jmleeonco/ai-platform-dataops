@@ -16,7 +16,7 @@ from pathlib import Path
 from pydicom.datadict import tag_for_keyword
 
 from . import db as dbmod
-from . import metadata
+from . import metadata, naming
 from .local_send import journals
 from .plan import prefix_problems
 from .prepare import MANIFESTS
@@ -76,9 +76,12 @@ def _s1(run: Run, plan: dict, scan: dict, counts: dict) -> dict:
         ["상업적 이용", ds.get("commercial_use")],
         ["인용", a.get("citation")],
         ["설명", ds.get("description")],
-        ["PatientID 접두어", ds.get("patient_id_prefix")],
-        ["접두어 규칙 (04-1 · Track P)", _join(prefix_problems(ds.get("patient_id_prefix"), ds.get("commercial_use")))
-         or ("맞음" if ds.get("patient_id_prefix") else None)],
+        *([["데이터셋명 (정책 v1.0)", ds.get("dataset_name")], ["전체 제목 · 출처", f"{ds.get('title') or '-'} · {ds.get('source') or '-'}"],
+           ["데이터셋명 규칙 (정책 v1.0, §136)", _join(naming.name_problems(ds.get("dataset_name"))) or "맞음"]]
+          if ds.get("dataset_name") else
+          [["PatientID 접두어 (이전 규칙)", ds.get("patient_id_prefix")],
+           ["접두어 규칙 (v0.6, 2026-12-07 이전)", _join(prefix_problems(ds.get("patient_id_prefix"), ds.get("commercial_use")))
+            or ("맞음" if ds.get("patient_id_prefix") else None)]]),
         ["PatientID = PatientName (예)", next((s["patient_id"] for s in plan.get("series", [])
                                                if not s.get("excluded") and s.get("patient_id")), None)],
         ["대상자 수", counts["subjects"]],

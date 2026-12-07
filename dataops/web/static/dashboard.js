@@ -51,6 +51,13 @@
       li.appendChild(st);
       if (h.status_detail) { li.appendChild(document.createTextNode(" ")); li.appendChild(el("span", "small muted", h.status_detail)); }
       if (h.counts) li.appendChild(el("div", "small muted", h.counts));
+      if (h.pid_form) {                                 // policy v1.0: the registered name and the PatientID form
+        var p = el("div", "small");
+        if (h.reg_name) { p.appendChild(document.createTextNode("데이터셋명 ")); p.appendChild(el("code", "", h.reg_name)); p.appendChild(document.createTextNode(" · ")); }
+        p.appendChild(document.createTextNode("환자 ID "));
+        p.appendChild(el("code", "", h.pid_form));
+        li.appendChild(p);
+      }
       list.appendChild(li);
     });
     empty.classList.toggle("ds-hide", data.hits.length > 0);

@@ -1,8 +1,9 @@
 """The intake rules shared by the code and the analysis agent: the `dataset-intake` skill.
 
-The skill (.claude/skills/dataset-intake) holds the naming rule, vocabulary and layout recipes as text for the
-agent, and codes.json as data for the code (prefix check), so both read one copy. The master copy of the
-naming rule is in Notion (04-1 Data prefix 규칙, Track P); codes.json says which version it copies.
+The skill (.claude/skills/dataset-intake) holds the naming policy, vocabulary and layout recipes as text for the
+agent, and codes.json as data for the code, so both read one copy. The master copy of the naming policy (v1.0,
+2026-12-07: PatientID = <DatasetName>_<original case ID>, CONTRACT §136) is the Notion page "04-1. Data prefix 규칙";
+docs/POLICY.md is the platform's copy; codes.json says which version it copies.
 """
 from __future__ import annotations
 
@@ -14,9 +15,12 @@ SKILL_NAME = "dataset-intake"
 SKILL_DIR = Path(__file__).resolve().parents[1] / ".claude" / "skills" / SKILL_NAME
 CODES = json.loads((SKILL_DIR / "codes.json").read_text(encoding="utf-8"))
 RULES_VERSION = CODES["rules_version"]
-PREFIX_RULE = re.compile(CODES["prefix_pattern"])
-REGIONS = set(CODES["regions"])
-TIERS = {k: set(v["commercial_use"]) for k, v in CODES["tiers"].items()}
+INSTITUTIONS = dict(CODES["institutions"])            # policy v1.0 (§136): <institution code>-<content> names
+# the retired v0.x prefix rule: only to check plans made before 2026-12-07 (plan.prefix_problems)
+LEGACY = CODES["legacy_prefix_rule"]
+PREFIX_RULE = re.compile(LEGACY["prefix_pattern"])
+REGIONS = set(LEGACY["regions"])
+TIERS = {k: set(v["commercial_use"]) for k, v in LEGACY["tiers"].items()}
 
 # Label source = the dataset's provider only (user 2026-12-04, U293: "What we need to upload is the original labels,
 # not pseudolabels ... they should instead go through a separate pseudolabel pipeline"). Our own model output

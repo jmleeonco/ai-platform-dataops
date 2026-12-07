@@ -224,3 +224,11 @@ tr.ds-hide { display: none; }
 .dash-list li { padding: .4rem 0; border-bottom: 1px solid var(--line, #ddd); overflow-wrap: anywhere; }
 .dash-name { font-weight: 600; margin-right: .3rem; }
 kbd { border: 1px solid #bbb; border-radius: 3px; padding: 0 .3em; font-size: .85em; }
+
+/* A-DO-POLICY (U317): the 정책 page */
+.policy { max-width: 60rem; line-height: 1.6; }
+.policy h1 { margin-top: .4rem; }
+.policy h2 { margin-top: 1.6rem; border-bottom: 1px solid var(--line); padding-bottom: .2rem; }
+.policy pre { background: var(--bg); padding: .6rem .8rem; border-radius: 4px; overflow-x: auto; }
+.policy td code, .policy li code, .policy p code { overflow-wrap: anywhere; }
+.policy-toc { margin: .3rem 0 1rem; }

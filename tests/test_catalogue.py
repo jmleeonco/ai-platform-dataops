@@ -327,8 +327,14 @@ def test_migration_is_additive():
     body = re.sub(r"--[^\n]*", "", sql)
     assert not re.search(r"\b(DROP|DELETE|UPDATE|TRUNCATE|MODIFY|CHANGE)\b", body, re.I)   # D-FIND: columns only
     assert len(re.findall(r"ADD COLUMN \w+ [A-Z]+(?:\(\d+\))? NULL", body)) == 5
+    sql = (cat.Path(dbmod.MIGRATIONS_DIR) / "0012_dataset_names.sql").read_text(encoding="utf-8")
+    body = re.sub(r"--[^\n]*", "", sql)                                   # A-DO-POLICY: two new tables only
+    stmts = [x.strip() for x in body.split(";") if x.strip()]
+    assert [x.split("(", 1)[0].split() for x in stmts] == [["CREATE", "TABLE", "dataset_names"],
+                                                          ["CREATE", "TABLE", "case_id_map"]]
+    assert not re.search(r"\b(DROP|DELETE|TRUNCATE|MODIFY|CHANGE|ALTER)\b", body, re.I)
     assert os.path.basename(sorted(cat.Path(dbmod.MIGRATIONS_DIR).glob("0*.sql"))[-1]) == \
-        "0011_catalog_folder_probe.sql"
+        "0012_dataset_names.sql"
 
 
 # --------------------------------------------------------------------------- §78.8 one dataset list

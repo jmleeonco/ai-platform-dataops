@@ -35,7 +35,7 @@ copies of the existing LAB DB and of the model-training bundles in `/mnt/deploy/
 | Secrets | Only in `~/.config/ai-platform-dataops/env` (mode 600). Never in git, docs, chat, reports, backups. Do not look for credentials in other folders. |
 | Identifiers | Never quote patient names/IDs/dates from internal data (CIRT, YCC 4D Liver …) in chat, commits or reports. **Web pages** show real source values on the source side (owner 10-30/31); only the outgoing side is pseudonymised. |
 | Pseudonymisation | **Off by default** (user 2026-12-04, U292: "We need deidentification only when I turn it on"): ids, dates, descriptions and source tags are carried as they are. An explicit per-run switch (run page 비식별 켜기/끄기, `POST /runs/<id>/deid`), offered for internal roots (`DATAOPS_INTERNAL_ROOTS`) only; public data: never. When on: profile `pseudonym-v2` (names/institution/IDs/order numbers out, UIDs replaced, dates and birth date kept). Original↔pseudonym map lives in a separate schema/account (`dataops_deid_map`). |
-| Naming | PatientID prefix `<source>_<region>[_<modality>][_<sub>]_<PUB\|NC\|IO>` from Notion "04-1 Data prefix 규칙"; Notion is the source, the code (`plan.prefix_problems`, `.claude/skills/dataset-intake`) is a copy. |
+| Naming | **Policy v1.0 (2026-12-07, U317, CONTRACT §136, D443)**: PatientID = PatientName = `<DatasetName>_<original case ID>` (≤ 64; the first `_` splits). One registered dataset name per dataset (letters, digits, hyphen; 3–32; unique case-insensitively against names, aliases and earlier prefixes) with aliases for the search; source, institution, country, licence, commercial use, disclosure, real/synthetic, role, region and modality are DB fields, never in the ID. The header gets only PatientID/PatientName and (0012,0020) name, (0012,0021) title, (0012,0010) source, (0012,0040) original case ID (originals kept in the run's `header_originals.json`). Notion "04-1. Data prefix 규칙" is the source; `docs/POLICY.md` is the copy the 정책 page renders; the code is `dataops/naming.py`, `plan.validate_plan`, `.claude/skills/dataset-intake`. Prefixes given before 2026-12-07 (v0.x `<source>_<region>…_<PUB\|NC\|IO>`) and anything in Central (AMOS) are never renamed; their plans keep the old check (`plan.prefix_problems`). |
 | Reports | Same numbered tables for every dataset — no free-form per-dataset write-ups. |
 | Images are transient (2026-11-09, CONTRACT §78.6) | "the db agent should not store image permanently. The images should be in central scp … It may store one project's image (if necessary) at a time." At most one run holds image files; prepare/pilot/publish refuse while another does. Purge (`purge <run>` or the run page) keeps the record. A complete publish + registration, a failed analysis and a superseded pilot-stage run are purged automatically. Backups hold no images. |
 | No transfer without the user (U156) | No Central publish, local-SCP send, pilot or approve unless the user says so explicitly. |
@@ -58,7 +58,7 @@ Origin checks on POSTs). `restart-web` after template/code changes; a running jo
 
 CLI (`python -m dataops …`): `plan`, `ingest`, `validate`, `prepare`, `verify`, `register`, `show`,
 `send-local`, `echo`, `runs`, `db-migrate`, `db-status`, `deid-map-save`, `import-legacy`, `import-deploy`
-(`--dry-run`, `--rescan`), `worker`, `analyze`, `pilot`, `approve`, `publish`, `serve`, `prefix-check`,
+(`--dry-run`, `--rescan`), `worker`, `analyze`, `pilot`, `approve`, `publish`, `serve`, `name-check`, `name-register`, `names`, `prefix-check` (legacy prefixes only),
 `purge` (delete a run's image files on this host; `runs` shows each run's footprint), `catalog-import XLSX`,
 `catalog-scan [--sizes]`, `catalog-report` (the dataset catalogue, §78.7).
 
@@ -77,7 +77,7 @@ screenshots.
 | Area | Modules |
 |---|---|
 | Read the input | `inventory.py` (file kinds, DICOM headers), `scan.py` (fast overview for agent/report), `nfs.py` (flaky NFS) |
-| Decide | `agent.py` (headless Claude proposal), `spec.py` (check proposal → plan), `plan.py` (plan schema 1 + validator, prefix rule), `rules.py` + `.claude/skills/dataset-intake` (naming/layout rules shared with the agent) |
+| Decide | `agent.py` (headless Claude proposal), `spec.py` (check proposal → plan), `plan.py` (plan schema 1 + validator; policy v1.0 names via `naming.py`, the legacy prefix rule for older plans), `rules.py` + `.claude/skills/dataset-intake` (naming/layout rules shared with the agent) |
 | Make the bytes | `prepare.py` (freeze + sha256 manifest), `legacy.py` (inherited NIfTI→DICOM converter / sender), `rtstruct.py` (label map → RTSTRUCT, round-trip Dice), `deid.py` (pseudonym-v2) |
 | Send | `local_send.py` (local SCP, per-instance journal, guard), `publish.py` (approval + Central adapter), `progress.py` |
 | Record | `records.py` (the one run → DB-rows projection, used by preview and registration), `db.py` (migrations, idempotent registration, conflict rollback), `metadata.py` (per-series metadata schema), `report.py` (standard report) |
@@ -146,6 +146,8 @@ run), admin-only through the hub, never Central; a button that cannot run says w
 
 **Dashboard search and the worker reload (2026-12-07, A-DO-SEARCH, U313).** The dashboard (`/`) has one search box on top (`/` focuses it) that lists datasets as you type from the one dataset list (`/find.json?q=`, `dataset_list.find`; without the script the form submits `?q=`): name, aliases, TCIA collection id, source (TCIA, Grand Challenge, Kaggle, … from the list link, or a folder under `TCIA/`), modality, body part, disease / keyword (구축목적, 포함 영상 요약, RT 객체 범위) and provider (데이터 수집 나라 / institution); case, hyphen, underscore and space do not matter, parts of words do (`dataset_status.matches`). Each hit shows source, modality, subject / series counts, stage (catalogued · analysed · pilot done · in Central, or running / failed) and links to its page; an empty result says so and points to 새 분석 and `catalog-import`. `/search` lists the same hits. The same collection in two NAS roots is one row. **The job worker now restarts itself from the tree** when a `dataops/*.py` changed (checked before each job and every 30 s idle, `jobs.code_stamp`, same pid): a worker started 2026-11-23 had failed the user's NSCLC-Radiomics analysis with `ImportError: cannot import name 'OUR_LABEL_REASON' from 'dataops.rules'` (old rules.py, new spec.py) because deploys used `restart-web` only.
 
+**Naming policy v1.0 (2026-12-07, A-DO-POLICY, U317, §136).** PatientID = `<DatasetName>_<original case ID>`. `dataops/naming.py` holds the rules (name 3–32 of letters, digits, hyphen, letter first, no trailing hyphen, no task numbers; case ID chars A-Z a-z 0-9 - _ . else '-', mapping kept; ≤ 64), the registry (`dataset_names`, `case_id_map`, migration 0012; `name-register`, `names`, `name-check`) and the four header tags. A plan is v1.0 when `dataset.dataset_name` is set (with `title`, `source`); the agent proposes those three instead of a prefix. The freeze step writes PatientID/PatientName and (0012,0020/0021/0010/0040) and nothing else (pass-through, converted image and RTSTRUCT alike); original values of those four go to the run's `header_originals.json`. The registered name and its aliases feed the dashboard / 데이터셋 search; rows and details show the name and the PatientID form. `/policy` renders `docs/POLICY.md` (the Notion text, verbatim) with the registered names.
+
 ## 6. Runs on disk (`runtime/runs`)
 
 | Run | Data | Status |
@@ -173,7 +175,8 @@ transfers) · `/search` (datasets, ROI names, patients, series) · **`/browse`**
 series or per patient; search panel with dataset and ROI suggestions, ROI matching the RTSTRUCT and the image
 it points at, ticks for modality/split/origin, date range, a field per column, chips, column picker, CSV) ·
 `/db` raw tables (live) · `/legacy` existing DB's schema and compatibility · `/backups` · `/health` (no token).
-The dashboard and `/datasets` have a 접두어 (PatientID prefix) column.
+The dashboard and `/datasets` have a 접두어 (PatientID prefix) column; for a policy v1.0 run it shows the dataset name.
+`/policy` (nav 정책) shows the naming policy v1.0 from `docs/POLICY.md` with the registered names.
 
 **The hub door (2026-11-09, CONTRACT §79):** the hub's 데이터 운영 page frames this same web through its proxy at
 `/dataops-ui/`. Pages honour `X-Forwarded-Prefix` (`web/prefix.py`); CSP `frame-ancestors 'self'`; a request with a
@@ -191,8 +194,9 @@ research (hub lead) reads, general 403 — and writes are attributed to `hub:<us
   a SELECT-only account and a password rotation were recommended to the owner; not done.
 - **Not implemented**: verification of received objects on Central (scpdb read-back); metadata editing with
   revisions beyond the plan's reviewable fields. An export into oncolabdb is **not wanted** (owner 10-29).
-- **Naming rule questions** with the owner: Track P keeps NIfTI on 138 instead of converting; duplicate-prefix
-  check against the Notion Data List; TotalSegmentator source code TSG vs TSEG.
+- **Naming**: the duplicate check covers the registry and the prefixes in the management DB; older prefixes that
+  are only in the Notion Data List are not mirrored (look them up there). Track P keeps NIfTI on 138 instead of
+  converting.
 - **Performance**: dashboard ~1.3 s; `/browse` patient view ~1–2 s (aggregates over all memberships).
 - **Report**: plreport topic `ai-platform-dataops` — 실험 2 (system summary,
   https://plreport.oncosoft.io/topics/ai-platform-dataops/02/index.html) is as of 11-01 and lacks Central

@@ -8,6 +8,25 @@
 {%- endmacro %}
 {% macro detail_block(row, d) -%}
 <section>
+<h2>데이터셋명 · 환자 ID (<a href="{{ root }}/policy">정책 v1.0</a>)</h2>
+{% if row.reg %}
+<dl class="kv">
+  <dt>데이터셋명</dt><dd><code>{{ row.reg.name }}</code></dd>
+  <dt>환자 ID (PatientID = PatientName)</dt><dd><code>{{ row.reg.name }}_&lt;원래 케이스 ID&gt;</code></dd>
+  <dt>전체 제목 (0012,0021)</dt><dd>{{ row.reg.title }}</dd>
+  <dt>출처 (0012,0010)</dt><dd>{{ row.reg.source }}</dd>
+  {% if row.reg.aliases %}<dt>별칭 (검색용)</dt><dd>{{ row.reg.aliases|join(' · ') }}</dd>{% endif %}
+  {% for k, label in (('institution', '기관'), ('country', '국가'), ('licence', '라이선스'), ('commercial_use', '상업적 이용'), ('disclosure', '외부 반출'), ('real_synthetic', '실제 / 합성'), ('role', '역할'), ('region', '부위'), ('modality', '모달리티')) %}{% if row.reg[k] %}<dt>{{ label }}</dt><dd>{{ row.reg[k] }}</dd>{% endif %}{% endfor %}
+  <dt>등록</dt><dd class="small">{{ row.reg.registered_by or '' }} {{ (row.reg.registered_at|string)[:16] }}</dd>
+</dl>
+{% elif row.prefixes %}
+<p>이전 접두어 규칙의 환자 ID: <code>{{ row.prefixes[0] }}_&lt;케이스&gt;</code> — 2026-12-07 이전에 정해진 것은 바꾸지 않습니다.</p>
+{% else %}
+<p class="muted">아직 데이터셋명이 등록되지 않았습니다. 들일 때 <a href="{{ root }}/policy">정책</a>에 따라 이름을 정해 등록합니다 (<code>python -m dataops name-register</code>).</p>
+{% endif %}
+</section>
+
+<section>
 <h2>상태 (status)</h2>
 <p>{{ status_badge(row.status) }}</p>
 {{ status_next(row.status) }}

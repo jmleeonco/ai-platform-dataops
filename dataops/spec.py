@@ -70,12 +70,16 @@ def check_proposal(root: Path, p: dict) -> dict:
     if not isinstance(p, dict):
         raise SpecError("제안이 JSON 객체가 아닙니다")
     ds = dict(p.get("dataset") or {})
-    prefix = str(ds.get("patient_id_prefix") or "").strip().upper()
-    if not PREFIX_RE.fullmatch(prefix or "-"):
-        raise SpecError(f"patient_id_prefix {prefix!r} 형식 오류 ([A-Za-z0-9_-], 1..32자)")
+    if ds.get("dataset_name"):            # policy v1.0 (§136): the plan validator checks the name (naming.py)
+        ds["dataset_name"] = str(ds["dataset_name"]).strip()[:64]
+        ds["patient_id_prefix"] = None
+    else:                                 # a proposal from before 2026-12-07
+        prefix = str(ds.get("patient_id_prefix") or "").strip().upper()
+        if not PREFIX_RE.fullmatch(prefix or "-"):
+            raise SpecError(f"dataset_name 없음 (patient_id_prefix {prefix!r} 도 형식 오류)")
+        ds["patient_id_prefix"] = prefix
     if ds.get("commercial_use") not in ("Y", "N", "U"):
         ds["commercial_use"] = "U"
-    ds["patient_id_prefix"] = prefix
     sources, ours = [], []
     for s in p.get("sources") or []:
         if s.get("role") == "label" and our_label(f"{s.get('path')}/{s.get('pattern') or ''}"):
@@ -433,7 +437,8 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
     ds = spec["dataset"]
     dataset = {"dataset_uuid": dataset_uuid, "name": ds.get("name") or root.name, "source_url": ds.get("source_url"),
                "license": ds.get("license"), "description": ds.get("description"),
-               "commercial_use": ds.get("commercial_use", "U"), "patient_id_prefix": ds.get("patient_id_prefix")}
+               "commercial_use": ds.get("commercial_use", "U"), "patient_id_prefix": ds.get("patient_id_prefix"),
+               **{k: ds[k] for k in ("dataset_name", "title", "source") if ds.get(k)}}
     plan = {"schema_version": 1, "adapter": ADAPTER, "adapter_version": ADAPTER_VERSION, "run_id": run_id,
             "created_at": now_iso(), "dataset": dataset, "input_root": str(root),
             "options": {"nifti_group_by": "subject", "nifti_layout": layout, "modality_override": None,
