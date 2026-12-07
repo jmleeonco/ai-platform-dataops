@@ -62,12 +62,13 @@ deploy/web.sh start|stop|restart|restart-web|status|logs          # web + one jo
 ```
 
 - **Tests**: check `MemAvailable` ≥ 12 GB first (D51), then
-  `PYTHONPATH=. ~/.venvs/ai-platform-dataops/bin/python -m pytest -q -p no:warnings` → **192 passed** (2026-12-04,
+  `PYTHONPATH=. ~/.venvs/ai-platform-dataops/bin/python -m pytest -q -p no:warnings` → **218 passed** (2026-12-07,
   ~130 s; needs the DB container; DB tests create and drop `dataops_test_*` schemas) and
   `bash /drive/project/onco-mlops/scripts/docs-gate.sh HEAD~1..HEAD` (silent = OK; also the pre-commit hook).
 - **Deploy**: the workspace is the production tree. Once a change is proven, `deploy/web.sh restart-web` (a running
   job in the worker keeps going); `deploy/web.sh restart` also restarts the worker — check `/` for a running job
-  first. Not auto-started after a reboot: `deploy/db.sh up` then `deploy/web.sh start`. Roll back with
+  first. The worker restarts itself before its next job when `dataops/*.py` changed (A-DO-SEARCH), so `restart-web`
+  is enough. Not auto-started after a reboot: `deploy/db.sh up` then `deploy/web.sh start`. Roll back with
   `git revert` + `restart-web`.
 - **Health**: `curl -s http://10.101.1.183:8096/health` → 200 `{"ok":true,…}` (no token, no DB; the hub proxy probes
   it); `/` → 200 too. Bound to the LAN address only; `127.0.0.1` does not answer.
@@ -105,6 +106,7 @@ deploy/web.sh start|stop|restart|restart-web|status|logs          # web + one jo
 | §78 data management DB + intake flow (boundary, Central, identifiers) | `dataops/*`, `dataops/web/*`, `sql/**` | `tests/` (192); `tests/test_retention.py` for §78.6 | — (no consumer yet) |
 | §102 one row per dataset (same-name list rows grouped) + row buttons 파일럿 / 로컬 SCP / 샘플 (confirmation, admin-only writes, never Central; previews ≤ 3 subjects in a bounded cache `~/.cache/ai-platform-dataops/previews`, `python -m dataops previews --purge`) | `dataset_list.same_name_groups`, `row_actions.py`, `preview.py`, `web/dataset_actions.py`, job kind `local` in `jobs.py` | `tests/test_dataset_actions.py` (stub SCP) | — |
 | D-FIND (U291, D430) 데이터셋 search as you type (name, alias, prefix, TCIA collection, modality, region, ROI), one status per dataset + next step, NAS folders never taken in as rows (TCIA collections a root of their own; read-only probe: format, cases, subject prefix, LICENSE line), detail (paths, licence + citation, counts per modality, bundles that use it, intake history) | `dataset_status.py`, `dataset_list.build/detail`, `catalogue.probe_folder`, `web/catalogue_view.py` (`/datasets/folder/<id>`), `static/datasets.js`, `sql/migrations/0011` | `tests/test_dataset_find.py` | — |
+| A-DO-SEARCH (U313) dashboard search: one box on `/` (`/` focuses), as you type via `/find.json?q=`, by name / alias / collection id / source / modality / body part / disease / provider, case- hyphen- underscore- space-insensitive, partial words; short list with source, modality, counts, stage, link; empty result → 새 분석 / `catalog-import`; `/search` too; the worker restarts itself when the code on disk changed | `dataset_list.find`, `dataset_status.matches/rank/source_of/stage`, `web/app.py` (`/`, `/find.json`), `static/dashboard.js`, `jobs.code_stamp` | `tests/test_dashboard_search.py` | — |
 | §78.8 one dataset list: `/datasets` = registered datasets + catalogue entries, one row per dataset (links by intake run / prefix / person only), stand, filters, export; `/catalog` redirects | `dataset_list.py`, `web/catalogue_view.py`, `sql/migrations/0009` | `tests/test_catalogue.py::test_one_dataset_list_merges_only_on_links` | — |
 | §78.7 dataset catalogue: audited list import, availability from a read-only NAS scan, origin / licence / commercial use, filters + CSV/xlsx (on `/datasets` since §78.8), hand edits | `catalogue.py`, `web/catalogue_view.py`, `sql/migrations/0008`, `ops/catalogue_nightly.sh` (02:30) | `tests/test_catalogue.py` | — |
 | §78.2 local sender guard / Central only through `publish.py` | `local_send.py`, `publish.py` | `test_pipeline.py::test_non_local_target_refused`, `::test_central_ae_refused_even_on_loopback`, `test_agent_flow.py::test_central_publication_needs_config_and_approval` | — |

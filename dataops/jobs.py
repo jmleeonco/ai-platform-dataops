@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import os
 import secrets
+import sys
 import time
 import traceback
 import uuid
@@ -113,7 +114,31 @@ def job_log(settings: Settings, job_id: str, n: int = 200) -> list[str]:
 
 
 # --------------------------------------------------------------------------- worker
-def worker(settings: Settings, once: bool = False, poll_s: float = 2.0) -> None:
+PACKAGE = Path(__file__).resolve().parent
+
+
+def code_stamp(package: Path = PACKAGE) -> tuple:
+    """What the worker's code looks like on disk: every module's (path, mtime, size). A long-lived worker imports
+    most steps lazily, so after a deploy it would mix modules it loaded at start with new ones it loads later
+    (A-DO-SEARCH, 2026-12-07: a worker started 2026-11-23 failed an analysis with "cannot import name
+    'OUR_LABEL_REASON' from 'dataops.rules'", its old rules.py against the new spec.py)."""
+    out = []
+    for f in sorted(package.rglob("*.py")):
+        try:
+            st = f.stat()
+        except OSError:
+            continue
+        out.append((str(f.relative_to(package)), st.st_mtime_ns, st.st_size))
+    return tuple(out)
+
+
+def _reload(lock) -> None:
+    """Start the worker again from the code on disk (same pid, same arguments); only between jobs."""
+    lock.close()                       # the lock is released; the new image takes it again
+    os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+
+
+def worker(settings: Settings, once: bool = False, poll_s: float = 2.0, reload_s: float = 30.0) -> None:
     settings.jobs_dir.mkdir(parents=True, exist_ok=True)
     lock = open(settings.jobs_dir / ".worker.lock", "w")
     try:
@@ -138,9 +163,14 @@ def worker(settings: Settings, once: bool = False, poll_s: float = 2.0) -> None:
                 purge_failed(failed)
             except RunError:
                 pass
+    stamp, checked = code_stamp(), time.monotonic()
     while True:
         queued = sorted((j for j in list_jobs(settings, limit=10_000) if j["status"] == "queued"),
                         key=lambda j: j["created_at"])
+        if not once and (queued or time.monotonic() - checked >= reload_s):
+            checked = time.monotonic()
+            if code_stamp() != stamp:  # new code on disk: never run a job with the old one
+                _reload(lock)
         if queued:
             run_job(settings, queued[0])
         elif once:

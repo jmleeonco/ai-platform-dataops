@@ -13,7 +13,7 @@ from fastapi import HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
 from .. import db as dbmod
-from ..dataset_list import STAND_KO
+from ..dataset_list import STAND_KO, find as find_datasets
 
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 UID_RE = re.compile(r"[0-9.]{1,64}")
@@ -176,7 +176,9 @@ def register_catalog_views(app, page, db_conn, runs_dir=None, lists=None, settin
         q = q.strip()
 
         def run(conn):
-            res = {"datasets": [], "subjects": [], "series": [], "rois": [], "roi_names": []}
+            res = {"datasets": [], "subjects": [], "series": [], "rois": [], "roi_names": [], "listed": [], "n_listed": 0}
+            if len(q) >= 2 and lists is not None:     # A-DO-SEARCH: the one dataset list too (list, NAS, registered)
+                res["listed"], res["n_listed"] = find_datasets(lists.get(conn)[0], q)
             if len(q) >= 2:
                 like = f"%{q}%"
                 res["datasets"] = dbmod.query(conn, "SELECT dataset_uuid, name FROM datasets WHERE name LIKE %s"

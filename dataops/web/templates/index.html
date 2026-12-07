@@ -4,6 +4,38 @@
 {% block body %}
 <h1>대시보드</h1>
 
+{# A-DO-SEARCH (U313): find a dataset from the dashboard. The form works without the script (Enter -> ?q=); the
+   script asks /find.json as you type and keeps ?q= in the URL; '/' focuses the box. #}
+<section class="dash-find">
+<form method="get" action="{{ root }}/" role="search" id="dash-find-form">
+  <label class="dash-find-label" for="dash-q">데이터셋 찾기 <span class="muted small">(이름 · 별칭 · TCIA 컬렉션 · 출처 · 모달리티 · 부위 · 질환 · 기관 — <kbd>/</kbd> 키로 바로 입력)</span></label>
+  <div class="dash-find-row">
+    <input id="dash-q" type="search" name="q" value="{{ found.q }}" autocomplete="off" placeholder="예: nsclc radiomics, TCIA lung CT, LNCTVSeg"
+           data-endpoint="{{ root }}/find.json" data-root="{{ root }}">
+    <button>찾기</button>
+  </div>
+</form>
+<div id="dash-results" class="dash-results{% if not found.q %} ds-hide{% endif %}" aria-live="polite">
+  <p class="small muted" id="dash-count">{% if found.q %}{{ found.n }}개 찾음{% if found.n > found.hits|length %} — 처음 {{ found.hits|length }}개{% endif %} · <a href="{{ root }}/datasets?q={{ found.q|urlencode }}">데이터셋 목록에서 모두 보기 →</a>{% endif %}</p>
+  <ul id="dash-list" class="dash-list">
+  {% for h in found.hits %}
+    <li><a class="dash-name" href="{{ root }}{{ h.href }}">{{ h.name }}</a>
+      <span class="badge">{{ h.source }}</span>{% if h.modality %} <span class="small">{{ h.modality }}</span>{% endif %}{% if h.body %} <span class="small muted">{{ h.body }}</span>{% endif %}
+      <span class="badge st-badge {{ h.status_cls }}" title="{{ h.status }}">{{ h.stage_ko }}</span>{% if h.status_detail %} <span class="small muted">{{ h.status_detail }}</span>{% endif %}
+      {% if h.counts %}<div class="small muted">{{ h.counts }}</div>{% endif %}</li>
+  {% endfor %}
+  </ul>
+  <div id="dash-empty" class="{% if not found.q or found.hits %}ds-hide{% endif %}">
+    <p><b>찾은 데이터셋이 없습니다.</b> 감수 목록에도, NAS 폴더 이름에도, 등록된 데이터셋에도 없습니다.</p>
+    <ul class="small">
+      <li>NAS에 새로 받은 폴더라면 <a href="{{ root }}/new">새 분석</a>에서 폴더를 직접 고를 수 있습니다 (목록은 매일 02:30 NAS를 다시 읽습니다).</li>
+      <li>감수 목록에 넣을 데이터셋이라면 목록(xlsx)을 고친 뒤 관리자가 카탈로그 가져오기를 합니다: <code>python -m dataops catalog-import 목록.xlsx</code></li>
+      <li><a href="{{ root }}/search">환자 · 시리즈 · ROI 검색</a>은 관리 DB에 등록된 것만 찾습니다.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
 <div class="grid">
   <div class="stat"><span>관리 DB</span>
     {% if db_info %}<b class="b-ok">연결됨</b><span>{{ settings.db.host }}:{{ settings.db.port }}/{{ settings.db.name }} · schema {{ db_info.migrations.current }}</span>
@@ -41,4 +73,5 @@
 {% endfor %}
 </table></div>
 </section>
+<script src="{{ root }}/static/dashboard.js?v={{ static_v }}"></script>
 {% endblock %}

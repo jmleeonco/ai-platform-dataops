@@ -18,7 +18,7 @@ folders (or inside one). Read only: nothing here writes, downloads or sends.
 from __future__ import annotations
 
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 STATUSES = ("nas_only", "analysed", "pilot", "running", "central", "failed", "registered", "not_on_nas")
 STATUS_KO = {"nas_only": "NAS에만 있음 (not taken in)", "analysed": "분석됨 (analysed)",
@@ -146,11 +146,82 @@ def aliases(row: dict) -> list[str]:
     return sorted(out, key=str.lower)
 
 
+# where a dataset comes from, by the host of its list link or by its NAS folder
+SOURCE_HOSTS = (("cancerimagingarchive.net", "TCIA"), ("grand-challenge.org", "Grand Challenge"),
+                ("medicaldecathlon.com", "Medical Segmentation Decathlon"), ("kaggle.com", "Kaggle"),
+                ("zenodo.org", "Zenodo"), ("synapse.org", "Synapse"), ("figshare.com", "figshare"),
+                ("huggingface.co", "Hugging Face"), ("github.com", "GitHub"), ("github.io", "GitHub"),
+                ("nature.com", "Nature (paper)"), ("codabench.org", "Codabench"), ("physionet.org", "PhysioNet"),
+                ("osf.io", "OSF"), ("mendeley.com", "Mendeley Data"))
+# the catalogue columns a person may search by disease / keyword, provider (institution, country) and region
+KEYWORD_FIELDS = ("데이터셋_구축목적", "포함 영상 요약", "RT 객체 범위", "데이터 수집 나라", "조영/시퀀스 정보")
+
+
+def source_of(row: dict) -> str:
+    """'TCIA', 'Grand Challenge', … from the list links; 'TCIA' for a folder under a TCIA download root; the
+    registered origin otherwise ('internal', 'legacy DB', …)."""
+    for e in row["entries"]:
+        for u in re.findall(r"https?://[^\s\]\)]+", f"{e.get('link') or ''} {(e.get('fields') or {}).get('정보 근거 링크') or ''}"):
+            host = urlparse(u).netloc.lower()
+            for h, name in SOURCE_HOSTS:
+                if host == h or host.endswith("." + h):
+                    return name
+    for m in row["folders"]:
+        if m.get("state") != "rejected" and m.get("folder") and "/TCIA/" in str(m["folder"].get("path") or ""):
+            return "TCIA"
+    if row["datasets"]:
+        return ", ".join(sorted({d["origin"] for d in row["datasets"]}))
+    if row["eff"].get("origin") == "internal":
+        return "internal"
+    return "NAS" if row["kind"] == "nas" else "list"
+
+
+# how far a dataset has come, in the four words of A-DO-SEARCH (U313)
+# (an intake step still running or failed says so instead of claiming the step it has not finished)
+STAGE = {"central": "in Central", "pilot": "pilot done", "analysed": "analysed", "running": "running",
+         "failed": "failed", "registered": "registered", "nas_only": "catalogued", "not_on_nas": "catalogued"}
+STAGE_KO = {"in Central": "Central에 있음", "pilot done": "파일럿 완료", "analysed": "분석됨", "running": "진행 중",
+            "failed": "실패", "registered": "DB 등록", "catalogued": "목록·NAS"}
+
+
+def stage(row: dict) -> str:
+    st = row["status"]["key"]
+    if st == "failed" and not row["runs"]:
+        return "catalogued"            # a failed download: never analysed
+    return STAGE[st]
+
+
+FURTHEST = ("central", "pilot", "running", "analysed", "failed", "registered", "nas_only", "not_on_nas")
+
+
+def rank(row: dict, q: str) -> tuple:
+    """Name hits first (equal, starts with, contains), then alias hits, then the rest; then the dataset that has
+    come further; then the shorter name."""
+    cq, name = collapse(q), collapse(row["name"])
+    al = [collapse(a) for a in aliases(row)]
+    if not cq:
+        pos = 5
+    elif name == cq:
+        pos = 0
+    elif name.startswith(cq):
+        pos = 1
+    elif cq in name:
+        pos = 2
+    elif cq in al:
+        pos = 3
+    elif any(cq in a for a in al):
+        pos = 4
+    else:
+        pos = 5
+    return pos, FURTHEST.index(row["status"]["key"]), len(row["name"]), row["name"].lower()
+
+
 def search_text(row: dict) -> str:
     """Lower-case text plus each part with spaces and punctuation removed ('lnctv' finds 'LN CTV' and
     'LNCTVSeg-DataSet'; 'ccth' finds CC-Tumor-Heterogeneity)."""
     f = row.get("fields") or {}
     parts = [*aliases(row), *row["prefixes"], *row["tags"].get("modality", []), *row["tags"].get("body", []),
+             *row["tags"].get("country", []), source_of(row), *(str(f.get(k) or "") for k in KEYWORD_FIELDS),
              *row["licences"], str(f.get("전체 ROI 리스트") or ""), str(f.get("신규 ROI 리스트") or ""),
              str(f.get("ROI category") or ""), str(f.get("Modality") or ""), str(f.get("촬영 신체 범위") or ""),
              *(str(e.get("link") or "") for e in row["entries"]),
@@ -161,6 +232,14 @@ def search_text(row: dict) -> str:
 
 
 def matches(row: dict, q: str) -> bool:
-    words = [w for w in (q or "").lower().split() if w]
+    """Case, hyphen, underscore and space do not matter, parts of words do: 'nsclc', 'NSCLC-Radiomics',
+    'nsclc radiomics', 'nsclc_radio' and 'nsclcradiomics' all find NSCLC-Radiomics. Every word must be found;
+    the whole query without separators may also match as one ('nsclc radiomics' -> 'nsclcradiomics')."""
+    words = [w for w in re.split(r"[\s_]+", (q or "").lower()) if w]
+    if not words:
+        return True
     t = row["_text"]
-    return all(w in t or (collapse(w) and collapse(w) in t) for w in words)
+    if all(w in t or (collapse(w) and collapse(w) in t) for w in words):
+        return True
+    whole = collapse(q)
+    return bool(whole) and whole in t

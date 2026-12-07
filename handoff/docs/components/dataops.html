@@ -150,6 +150,18 @@ python -m dataops catalog-report                  # counts, differences, what st
   <p><b>On 2026-12-04:</b> 435 rows, of which 189 were on the NAS only and 100 not on the NAS. On the hub-shell replica (216 px nav, framed), typing <i>lnctv</i> gives SegRap 2025 Challenge (LN CTV dataset), with folders LNCTVSeg-DataSet and LNCTVSeg-DataSet-images linked by D-FIND with evidence, status pilot sent. <i>qin</i> gives QIN-BREAST_2015-09-04 and QIN-PROSTATE-Repeatability (NAS only; QIN-Breast is used by deploy/Breast/2.1.0 and 2.2.0, 43 patients). <i>ccth</i> gives CC-Tumor-Heterogeneity, one row with CT, MR, PT and RT, NAS only.</p>
 </section>
 
+<section id="dashboard-search">
+  <h2>Dashboard search</h2>
+  <p>A-DO-SEARCH (U313). The user, 2026-12-07: <i>"In the dashboard, I should be able to search dataset easily. Also, I searched for NSCLC-Radiomics but test failed."</i></p>
+  <div class="tbl"><table><thead><tr><th>What</th><th>How</th></tr></thead><tbody>
+  <tr><td>One box on the dashboard</td><td>On top of <code>/</code>. The <kbd>/</kbd> key focuses it. As you type, the page asks <code>/find.json?q=</code>, which reads the one dataset list. The URL keeps <code>?q=</code>. Without the script, the form submits <code>?q=</code> and the server renders the same list. It works inside the hub frame (prefix-aware URLs).</td></tr>
+  <tr><td>What it matches</td><td>Name, aliases (folder names, subject prefix, acronym), TCIA collection id, source (TCIA, Grand Challenge, Medical Segmentation Decathlon, Kaggle, Zenodo … from the list link, or TCIA for a folder under <code>TCIA/</code>), modality, body part, disease / keyword (the list's purpose, content summary and RT scope), provider (country and institution). Case, hyphen, underscore and space do not matter, and parts of words match: <i>nsclc</i>, <i>NSCLC-Radiomics</i>, <i>nsclc radiomics</i>, <i>nsclc_radio</i> and <i>nsclcradiomics</i> all find NSCLC-Radiomics (<code>dataset_status.matches</code>).</td></tr>
+  <tr><td>The short list</td><td>At most 12 hits. Name hits come first, then the dataset that has come further. Each hit shows the name (it links to the dataset's page), source, modality, body part, subject / series counts (registered counts, else the list's 데이터 수, else the NAS folder's cases) and a stage. The stage is catalogued, analysed, pilot done or in Central, or running / failed when an intake step has not finished. There is a link to all hits on 데이터셋. An empty result says so and points to 새 분석 (pick a NAS folder) and <code>catalog-import</code> (admin). <code>/search</code> shows the same hits above its DB results.</td></tr>
+  <tr><td>One row per collection</td><td>A NAS-only collection in two roots (for example <code>Public_dataset/X</code> and <code>Public_dataset/TCIA/X</code>) is one row with both folders.</td></tr>
+  <tr><td>The worker reloads</td><td>The job worker restarts itself from the tree (same pid, same arguments) before its next job, and every 30 s when idle, if any <code>dataops/*.py</code> changed (<code>jobs.code_stamp</code>). <b>Why:</b> a worker started 2026-11-23 had imported the new <code>spec.py</code> against its old <code>rules.py</code>. The user's NSCLC-Radiomics analysis therefore failed with <code>ImportError: cannot import name 'OUR_LABEL_REASON' from 'dataops.rules'</code>: deploys had used <code>restart-web</code> only.</td></tr>
+  </tbody></table></div>
+</section>
+
 <section id="catalogue">
   <h2>The catalogue pages</h2>
   <div class="tbl"><table><thead><tr><th>Page</th><th>What it shows</th></tr></thead><tbody>

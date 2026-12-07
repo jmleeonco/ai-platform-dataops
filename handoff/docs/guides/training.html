@@ -1420,7 +1420,53 @@
       &lt;file&gt; (…); reading again in 5 s</i>, and the image's start says <i>NAS read retry installed on
       train.transforms.custom.LoadNumpyWithMetad</i>. The submit log says <i>image adds aitw_nas_retry.py</i>. A volume
       still unreadable after the last try fails the training as before. Research is not edited. A training submitted
-      before this (its image was built without it) is not protected.</li>
+      before this (its image was built without it) is not protected.
+      <span id="executor-nas-start"><b>Before epoch 0</b> (E-J114, 2026-12-04): the trainer's first read, the dataset
+      config's <code>resampled_fingerprint.json</code>, runs while its config is imported. A second hook, first in
+      the generated config, wraps it the same way (<i>NAS read retry installed on
+      configs.datasets.oncostudio_ct.OncoStudioDatasetConfig.__post_init__</i>). A training that still dies before
+      epoch 0 on a NAS read error (<i>No such file or directory</i> for a path under <code>/mnt</code>, <i>Remote I/O
+      error</i>, <i>Stale file handle</i>, errno 5 / 116 / 121 / 512) counts as a failure of its node: the wait's
+      start retry sends it again elsewhere, and a resumed submit avoids that node, as for a port in use
+      (<a href="#executor-start-retry">above</a>). The cause reads <i>NAS read error on the node: …</i>, not
+      torchrun's <i>exitcode: 1</i>. Hub job 114 met this on ray-node-2, which answered ENOENT twice for a file that
+      exists. A resubmitted training also builds under an image tag of its own (<code>…_resubmit&lt;n&gt;</code>):
+      the trainer's <code>docker run</code> has no <code>--pull</code>, so a node still holding the old image under
+      the reused tag ran it.</span>
+      <span id="executor-nas-vanish"><b>A folder the node holds as missing</b> (E-J116, 2026-12-04): hub jobs 116
+      (ray-node-5) and 115 (ray-node-6) trained to epoch 50 with the retry installed and still died at their first
+      full validation, four volumes missing for all 6 tries (105 s), files that exist. The Ray nodes mount
+      <code>/mnt</code> as NFSv4.1 from <code>10.101.1.254:/DATA1</code> (183 mounts the same NAS as NFSv3 from
+      <code>10.101.1.171</code>); the trainer's container shares the node's mount. On ray-node-6, two minutes after
+      job 115 died, <code>stat</code> of <code>…/6882c24f/image</code> and of its files still said <i>No such file or
+      directory</i> while <code>ls</code> of that same folder returned all 220 names, and after it every file
+      read fine: the node's NFS client had cached the folder as missing (a negative dentry) and trusted that for
+      every read below it, without asking the NAS. Listing a folder makes the client ask again. So each retry now
+      first lists the path's folders from <code>/mnt</code> down and logs which one had read as missing (<i>listed
+      again: … had read as missing</i>), and the tries span about 13 min (11 tries: 5, 10, 20, 30, 60, 60, 120,
+      120, 180, 180 s), inside the trainer's 30 min process-group timeout. The same blips had killed the
+      TensorBoard writer of every running training (its thread dies for good on its first error), and with it
+      the full-validation curve the hub reads: a third hook retries the writer's open of its event file the same
+      way (<i>NAS read retry installed on tensorboard.compat.tensorflow_stub.io.gfile.LocalFileSystem.append</i>),
+      on a missing file only, so a record is never appended twice. Why the NAS answers "missing" for an existing
+      folder in the first place is for an administrator (the nodes' NFSv4.1 mount; <code>lookupcache=positive</code>
+      would stop a wrong answer being held).</span>
+      <span id="executor-final-step"><b>A training that dies in its final step is finished from its checkpoints</b>
+      (E-J107, 2026-12-06): hub job 107 trained all 1000 epochs and then died in the trainer's final step
+      (<code>_finalize_training</code>), whose <code>torch.load</code> of <code>checkpoints/best_patch_model.pth</code>
+      got the same "missing" answer for a file that was there; its export, evaluation and report were skipped. Two
+      changes. (1) Every new training image also retries the checkpoint loads and saves (<i>NAS read retry installed
+      on torch.load</i> / <i>torch.save</i>): a load on any NAS error, a save on a missing file or folder only (a
+      read-only NAS still reaches the trainer's own local fallback at once). (2) A training that dies in its final
+      step on a NAS error, whatever image it runs, is not failed: the wait runs that step alone, from the
+      checkpoints, on any free GPU (<i>final step 1 of 2 from the checkpoints</i> in the Wait-for-training log). It
+      builds an image like the training's, with the config the training ran with and the retries, whose
+      <code>train.sh</code> runs <code>aitw_finalize</code> instead of the trainer; that builds Research's own
+      trainer, puts back the best values from <code>training_log.json</code> (and from the Ray log, for a best the
+      log missed), and calls its <code>_finalize_training</code> unchanged: the best patch model is fully validated,
+      the better of it and the best full-validation model becomes <code>model.pth</code>, and the job goes on to
+      export, evaluate and report as usual. Nothing is trained again. If that step fails on the NAS twice, or for
+      another reason, the stage fails with its cause; a resume of the wait runs it again.</span></li>
     <li id="executor-full-eval-workers"><b>Full validation of a model with many classes</b> (E-FULLVAL): full
       validation holds whole cases with one channel per class in memory, so a model of many classes (62 bones, for
       example) could fill the training container's memory and be killed. The executor now sizes the number of

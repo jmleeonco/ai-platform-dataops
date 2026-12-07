@@ -12,11 +12,13 @@
   var empty = document.getElementById("ds-empty");
   function collapse(s) { return s.toLowerCase().replace(/[^0-9a-z가-힣]/g, ""); }
   function apply() {
-    var words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+    var words = box.value.toLowerCase().split(/[\s_]+/).filter(Boolean);
+    var whole = collapse(box.value);
     var n = 0;
     rows.forEach(function (tr) {
       var t = tr.getAttribute("data-q");
-      var ok = words.every(function (w) { var c = collapse(w); return t.indexOf(w) >= 0 || (c && t.indexOf(c) >= 0); });
+      var ok = words.every(function (w) { var c = collapse(w); return t.indexOf(w) >= 0 || (c && t.indexOf(c) >= 0); })
+        || (whole && t.indexOf(whole) >= 0);           // same rule as dataset_status.matches
       tr.classList.toggle("ds-hide", !ok);
       if (ok) n++;
     });

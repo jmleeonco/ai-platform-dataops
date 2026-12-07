@@ -347,7 +347,18 @@ def build(entries: list[dict], datasets: list[dict], decided: list[dict], planne
     NAS folders nothing holds (D-FIND). Each row gets its status (dataset_status) and its search text."""
     rows = _build(entries, datasets, decided, planned)
     used = {m["folder_id"] for e in entries for m in e["folders"] if m["state"] != "rejected"}
-    rows += [make_nas_row(f) for f in nas_folders(folders or []) if f["folder_id"] not in used]
+    nas: dict = {}                     # one row per folder name: a collection in TCIA/ and at the top is one dataset
+    for f in nas_folders(folders or []):
+        if f["folder_id"] in used:
+            continue
+        if f["name"].lower() in nas:
+            row = nas[f["name"].lower()]
+            row["folders"].append({"folder_id": f["folder_id"], "state": "confirmed", "method": "nas", "folder": f})
+            if f.get("licence_note") and row["eff"]["licence"] == "none stated":
+                row["eff"]["licence"], row["licences"] = f["licence_note"], [f["licence_note"]]
+        else:
+            nas[f["name"].lower()] = make_nas_row(f)
+    rows += list(nas.values())
     runs = runs or []
     for r in rows:
         r["runs"] = dst.runs_of(r, runs)
@@ -422,6 +433,39 @@ def apply_filters(rows, params, q=""):
     facets; the facet counts are over the rows the search leaves, as before."""
     found = [r for r in rows if dst.matches(r, q)] if (q or "").strip() else rows
     return cat.apply_filters(found, params, "", facets=FACETS)
+
+
+def href(row: dict) -> str:
+    """The row's own page: the list entry, the NAS folder, or the registered dataset."""
+    if row["entries"]:
+        return f"/catalog/{row['entry_id']}"
+    if row["kind"] == "nas":
+        return f"/datasets/folder/{row['folder_id']}"
+    return f"/datasets/{row['datasets'][0]['dataset_uuid']}"
+
+
+def counts_of(row: dict) -> str:
+    """Subjects / series: registered counts, else what the list says, else the NAS folder's cases."""
+    if row["n_subjects"]:
+        return f"환자 {row['n_subjects']:,} · 시리즈 {row['n_series']:,}"
+    listed = str((row.get("fields") or {}).get("데이터 수") or "").strip()
+    if listed and listed not in ("-", "None"):
+        return listed[:80]
+    n = next((m["folder"]["case_count"] for m in row["folders"]
+              if m.get("folder") and m["folder"].get("case_count")), None)
+    return f"케이스 {n:,} (NAS)" if n else ""
+
+
+def find(rows: list[dict], q: str, limit: int = 12) -> tuple[list[dict], int]:
+    """A-DO-SEARCH (U313): the dashboard's short list — the best `limit` rows for `q` and how many matched."""
+    hits = sorted((r for r in rows if dst.matches(r, q)), key=lambda r: dst.rank(r, q)) if (q or "").strip() else []
+    out = [{"name": r["name"], "href": href(r), "source": dst.source_of(r),
+            "modality": ", ".join(r["tags"].get("modality") or []) or "",
+            "body": ", ".join(r["tags"].get("body") or []), "counts": counts_of(r), "stage": dst.stage(r),
+            "stage_ko": dst.STAGE_KO[dst.stage(r)], "status": r["status"]["label"], "status_cls": r["status"]["cls"],
+            "status_detail": r["status"]["detail"], "next": r["status"]["next"], "next_url": r["status"]["next_url"]}
+           for r in hits[:limit]]
+    return out, len(hits)
 
 
 EXPORT_FIXED = [("name", "데이터셋"), ("status", "상태"), ("status_next", "다음 할 일"), ("stand", "어디까지 왔나"), ("registered", "등록"), ("sources", "출처"),

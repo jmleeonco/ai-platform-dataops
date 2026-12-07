@@ -341,6 +341,27 @@
     for the stall window (6 h) ends the wait, with <code>timed out: the training log stayed unreadable for … h</code>.
     Code: <code>trainstop.progress</code> / <code>read_progress</code> / <code>past_deadline</code>,
     <code>runner._await_training</code>; tests <code>test_wait_deadline.py</code>.</li>
+    <li id="e-j107-final-step"><b>A training that dies in its final step is finished from its checkpoints</b>
+    (E-J107 — 2026-12-06). Hub job 107 (exec <code>d63637ce</code>) trained all 1000 epochs, then died at
+    2026-12-05 10:56Z in Research's <code>_finalize_training</code>: <code>torch.load</code> of
+    <code>checkpoints/best_patch_model.pth</code> gave <i>FileNotFoundError</i> for a file that was there (the Ray
+    nodes' NFS "missing" answer, <a href="../guides/training.html#executor-nas-vanish">E-J116</a>). When the wait
+    finds a Ray job <code>FAILED</code> with a traceback through <code>_finalize_training</code> ending in a missing
+    file or folder or another OSError, it does not fail. It builds an image like the training's (the config the
+    training last ran with, from the submit's or the wait's own log; the NAS retries; <code>aitw_finalize.py</code>,
+    which <code>train.sh</code> runs in the build copy instead of <code>train.trainer_experiment</code>), with the
+    best patch and full-validation Dice read off the training's Ray log baked in as <code>aitw_finalize.json</code>.
+    It sends that image to Ray on one GPU, unpinned, and waits on it. The module builds Research's
+    <code>TrainingManager</code>, puts back the best values from <code>training_log.json</code> (a best the log
+    missed is taken from the Ray log, per-class unknown) and calls <code>_finalize_training</code> unchanged.
+    Up to 2 runs (<code>FINALIZE_TRIES</code>); each is recorded on the wait's row as <code>finalize_runs</code>
+    (<code>[{at, attempt, failed_ray_job_id, cause, training_ray_job_id, ray_job_id}]</code>), which a resume
+    clears. A final-step run is never start-retried or out-of-memory-retried: both would train again. Log lines:
+    <i>… died in the trainer's final step (_finalize_training) on a NAS error: …</i>, <i>final step 1 of 2 from the
+    checkpoints in …</i>, <i>… ran the trainer's final step from the checkpoints</i>. Every training image also
+    retries <code>torch.load</code> and <code>torch.save</code> (<code>install_torch</code>). Code:
+    <code>runner._final_step_failure</code> / <code>_finalize_from_checkpoints</code> / <code>_after_final_step</code>,
+    <code>trainer_finalize.py</code>, <code>training.finalize_train_sh</code>; tests <code>test_finalize.py</code>.</li>
     <li id="oom-retry"><b>A CUDA out-of-memory retries at half the batch size</b> (v1.39 §48.2, D249 — 2026-10-21):
     when the Ray training ends <code>FAILED</code> with <code>OutOfMemoryError</code> / <code>CUDA out of memory</code>
     in its status message or the tail of its driver log, <i>Wait for training</i> does not fail. It builds the

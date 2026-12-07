@@ -375,6 +375,16 @@
   ongoing / future, listed under its other projects or <i>No project</i>; a <code>past</code> project keeps its place
   in a row's Projects column. Finished work is read here, in the release notes and in the ROI catalog. The
   <b>릴리즈됨 / Released</b> badge stays on a project still in progress and on its group head.</p>
+  <p id="roadmap-new-only"><b>Only new ROIs on the roadmap (W-ROADMAP-NEW, U302, D438, 2026-12-07).</b> The roadmap
+  draws only an ROI × modality that is <b>not yet released</b> — released means the ROI has a packaged model for that
+  modality in the newest released package, exactly what the ROI 카탈로그 shows as <i>Packaged model</i> (an ROI released
+  for MR but not for CT stays as a CT row). A project none of whose ROIs is new — every target ROI already released, i.e.
+  a modification or relabel of existing ROIs — is not listed at all (no card, no project group, not in a Projects
+  column); a project with some new ROIs shows only those. On 2026-12-07 that hides PELVIC_P, CT-A(BagBowel),
+  CT-P(BagBowel), NCABD_P, Sacrum_New and TotalVessels_New and keeps Thoracic_LN, JASTRO_THORACIC_LN and
+  BileDuct_Common (20 rows). The stage counts, percentages and the timeline's weeks follow the rows that remain; the line
+  under the board counts the others and links the ROI 카탈로그. Hidden projects are still on <b>프로젝트</b>; the
+  <b>요청</b> tab and the ROI 카탈로그 are unchanged.</p>
 </section>
 
 <section id="release-notes-customers">
@@ -456,7 +466,20 @@
   report exists the page shows the part written from the data. A report is written for one set: when the set changes,
   the old report stays readable, marked <i>written for another set of models</i>, with the set it was written for and
   what differs from the current one (models added, removed, new version). Other roles see the state and that note, no
-  button. Details: <a href="../components/hub.html#web-report-button">hub W118</a>.</p>
+  button. Details: <a href="../components/hub.html#web-report-button">hub W118</a>.
+  <span id="release-button-title-line"><b>Where the button is on 릴리즈 노트 (W-RELBTN, U297, 2026-12-07):</b> on the
+  entry's <b>title line</b>, at its right end — folded or open, so an admin sees it without unfolding anything. The
+  confirm line opens under the button (Cancel / Start the run); pressing the button does not unfold the entry. Until
+  then it sat in the PDF card inside the entry, which the folding of W122 hid on load: an admin saw no button for the
+  upcoming release. <a href="../components/hub.html#web-release-button-title-line">hub W-RELBTN</a>.</span>
+  <span id="report-written-by"><b>Which model wrote a report (W-OPUSLABEL, §134.1, U297, 2026-12-07):</b> each
+  agent-written report says so on its entry's title line, after the date — <i>Written by Claude Opus 5.5</i> (<i>Claude Opus
+  5.5 작성</i>); hold the pointer on it for the exact model id. It is the model the hub recorded for that report's run (for a
+  translated language, the translation's run), so a report written before the change keeps its own: on 2026-12-07 the
+  upcoming release's report says <i>Claude Fable 5.2</i> until an admin regenerates it. A report without a recorded model,
+  or ai-pipeline's authored notes, carry no label. The Generate / Regenerate confirm line names the model the new run will
+  use, as the hub reports it — <i>This starts a Claude run with Claude Opus 5.5 — …</i>; the agent's request list names each
+  run's model too. <a href="../components/hub.html#web-report-written-by">hub W-OPUSLABEL</a>.</span></p>
 <p id="upcoming-release-who"><b>Who sees the upcoming release</b> (v2.06 §115, U237, hub S117): since 2026-11-25 every
   signed-in user (labelers too), not only admins; without a login it stays hidden. The Releases tab shows it as a block
   above the released packages (W97).</p>
@@ -492,6 +515,38 @@
   it was checked, and every Sync stays off until the account works. Admins
   only; on a phone the state sits under the release name.
   Details: <a href="../components/hub.html#web-confluence">hub W102</a>.</p>
+<p id="mcp-page"><b>관리 › MCP (since 2026-12-07; CONTRACT §134.2, U299, web W-MCP, hub S-MCP).</b> The entry
+  <i>릴리즈 / Release</i> is now <b>MCP</b> (<code>/admin/mcp</code>; <code>/admin/release</code> and
+  <code>/admin/confluence</code> lead there), admins only, at the same place in the sidebar. A line under the title names
+  the model the buttons run with, as the hub reports it (all hub agent runs use Opus 5.5, §134.1). Two sections:
+  <b>Confluence</b> — the rows above, unchanged, plus <b>ROI roadmap</b> and <b>ROI catalogue</b>: Confluence pages the
+  hub writes from its own data (what <code>/roadmap</code> and the ROI 카탈로그 show), with the same pill, page link, last
+  sync and <b>Sync</b>; and <b>Jira</b> — the tickets of the Jira project, <i>Assigned to me</i> by default, a status filter,
+  each ticket's key linked to Jira. Every Sync now asks first, in one line: <i>This starts a Claude run (model) that writes
+  the page in Confluence. The last run cost $0.38.</i> — nothing starts until <b>Start the sync</b>. On a ticket,
+  <b>Change status</b> lists exactly the transitions Jira allows for it; picking one shows <i>OS-101: In Progress → Done —
+  this changes the ticket in Jira for everyone</i>, and only <b>Change it in Jira</b> changes it (under the hub's Jira
+  account; the hub records who asked). When the hub cannot reach Jira (for example its login is refused,
+  <code>jira_auth</code>), the section says so in a plain note instead of the list. Details:
+  <a href="../components/hub.html#web-mcp">hub W-MCP</a>.</p>
+<p id="jira-to-roi-request"><b>A Jira ticket becomes an ROI request — the admin decides (§135, U306, web W-JIRA-REQ, hub
+  S-JIRA-REQ, 2026-12-07).</b> In 관리 › MCP › Jira a search box beside <i>Assigned to me</i> searches all OS tickets (key or
+  text). Each ticket row has <b>ROI 요청으로 가져오기 / Import as ROI request</b>, or — once the ticket was imported — the
+  request as a chip (<i>Request #57</i>) that opens it. The button opens the usual ROI request form, filled from the
+  ticket: the background is the ticket's summary and description, the urgency follows Jira's priority (Highest / High →
+  priority; Medium → normal; Low / Lowest → low), the requester is the ticket's reporter, the ticket is listed under
+  related links, and the ticket's images are listed with checkboxes (the kept ones are copied into the request). The
+  admin enters the ROIs and each ROI's modality — the form never takes them from the ticket's text, and will not send
+  without them. A ticket that already has an open request is refused, and the form links that request. Nothing is
+  written to Jira. The request's page and its row on 로드맵 › 요청 show the Jira key as a link. Details:
+  <a href="../components/hub.html#web-jira-roi-request">hub W-JIRA-REQ</a>.</p>
+<p id="jira-order-priority"><b>Jira tickets: highest number first, with their priority (U312, web W-JIRA-SORT,
+  2026-12-07).</b> 관리 › MCP › Jira lists the tickets by key number, highest first (OS-3650 before OS-3645 before OS-998),
+  for <i>Assigned to me</i> and for a search alike; there is no other order. A <b>Priority</b> column shows Jira's name
+  with a small mark: red-orange for Highest / High, yellow for Medium, blue-grey for Low / Lowest; <i>—</i> when the
+  ticket has none. Jira sends at most 100 tickets for <i>Assigned to me</i> and 20 for a search, picked by the latest
+  update; when the list is that full, a note says there may be more — search to narrow it. Details:
+  <a href="../components/hub.html#web-jira-sort">hub W-JIRA-SORT</a>.</p>
 <p id="confluence-release-pages-hub"><b>What the hub writes, and never writes</b> (v2.12 §121, hub S123; written by an
   agent since v2.13 §121.1, D404, hub S125): every page is a direct child of the folder
   <a href="https://oncosoft.atlassian.net/wiki/spaces/ONCOSTUDIO/folder/457605157">ONCOSTUDIO › 457605157</a> —

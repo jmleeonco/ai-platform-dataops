@@ -246,9 +246,13 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
     def index(request: Request):
         conn, db_error = db_conn()
         db_info = None
+        q = (request.query_params.get("q") or "").strip()[:200]
+        found = {"q": q, "hits": [], "n": 0}
         if conn:
             try:
                 db_info = {"migrations": dbmod.migration_status(conn), "counts": dbmod.table_counts(conn)}
+                if q:                  # A-DO-SEARCH (U313): the dashboard's dataset search, also without the script
+                    found["hits"], found["n"] = dataset_list.find(lists.get(conn)[0], q)
             finally:
                 conn.close()
         runs = list_runs(settings.runs_dir)
@@ -264,7 +268,20 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         holders = [m for m in runs if m["images"]["files"]]
         images = {"bytes": sum(m["images"]["bytes"] for m in holders), "holders": holders}
         return page(request, "index.html", runs=runs, db_info=db_info, db_error=db_error, images=images, mb=retention.mb,
-                    backups=_backups(settings)[:5], central=central_ready(settings.central))
+                    backups=_backups(settings)[:5], central=central_ready(settings.central), found=found)
+
+    @app.get("/find.json")
+    def find_json(request: Request):
+        """The dashboard's search as you type: the best rows of the one dataset list for ?q= (read only)."""
+        q = (request.query_params.get("q") or "").strip()[:200]
+        conn, db_error = db_conn()
+        if not conn:
+            return JSONResponse({"q": q, "hits": [], "n": 0, "error": db_error}, status_code=503)
+        try:
+            hits, n = dataset_list.find(lists.get(conn)[0], q)
+        finally:
+            conn.close()
+        return JSONResponse({"q": q, "hits": hits, "n": n})
 
     # ------------------------------------------------------------------ run
     @app.get("/runs/{run_id}", response_class=HTMLResponse)
