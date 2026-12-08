@@ -23,7 +23,8 @@ from .retention import mb, purge_failed, purge_if_final, purge_superseded
 from .runs import Run, RunError, list_runs
 from .util import now_iso, read_json, write_json
 
-KINDS = ("analyze", "sample", "pilot", "local", "publish")
+KINDS = ("analyze", "sample", "pilot", "local", "publish", "roistats")
+DATASET_KINDS = ("roistats",)               # jobs of a dataset, not of a run (A-DO-ROIQ)
 ACTIVE = ("queued", "running")
 
 
@@ -77,6 +78,24 @@ def submit(settings: Settings, kind: str, run_id: str, params: dict | None = Non
     job = {"id": f"{datetime.now():%Y%m%dT%H%M%S%f}-{secrets.token_hex(3)}-{kind}", "kind": kind, "run_id": run_id,
            "params": params or {}, "status": "queued", "created_at": now_iso(), "requested_by": by[:64],
            "started_at": None, "finished_at": None, "error": None, "result": None}
+    write_json(_path(settings, job["id"]), job)
+    return job
+
+
+def active_dataset_job(settings: Settings, dataset_uuid: str) -> dict | None:
+    return next((j for j in list_jobs(settings, limit=500) if j["status"] in ACTIVE and j.get("kind") in DATASET_KINDS
+                 and j.get("dataset_uuid") == dataset_uuid), None)
+
+
+def submit_dataset(settings: Settings, kind: str, dataset_uuid: str, by: str = "") -> dict:
+    """A job about one dataset (no run, no run lock): the ROI numbers (roistats)."""
+    if kind not in DATASET_KINDS:
+        raise RunError(f"알 수 없는 작업 {kind}")
+    if active_dataset_job(settings, dataset_uuid):
+        raise RunError("이 데이터셋에 이미 대기/실행 중인 계산이 있습니다")
+    job = {"id": f"{datetime.now():%Y%m%dT%H%M%S%f}-{secrets.token_hex(3)}-{kind}", "kind": kind, "run_id": None,
+           "dataset_uuid": dataset_uuid, "params": {}, "status": "queued", "created_at": now_iso(),
+           "requested_by": by[:64], "started_at": None, "finished_at": None, "error": None, "result": None}
     write_json(_path(settings, job["id"]), job)
     return job
 
@@ -207,9 +226,12 @@ def run_job(settings: Settings, job: dict) -> dict:
     job.update(status="running", started_at=now_iso())
     write_json(path, job)
     try:
-        run = Run(settings.runs_dir, job["run_id"])
-        job["result"] = {"analyze": _analyze, "sample": _sample, "pilot": _pilot, "local": _local,
-                         "publish": _publish}[job["kind"]](settings, run, job, log)
+        if job["kind"] in DATASET_KINDS:
+            job["result"] = {"roistats": _roistats}[job["kind"]](settings, job, log)
+        else:
+            run = Run(settings.runs_dir, job["run_id"])
+            job["result"] = {"analyze": _analyze, "sample": _sample, "pilot": _pilot, "local": _local,
+                             "publish": _publish}[job["kind"]](settings, run, job, log)
         job.update(status="done")
         log("done")
     except Exception as e:  # noqa: BLE001 - every failure is recorded on the job and the run
@@ -226,6 +248,14 @@ def run_job(settings: Settings, job: dict) -> dict:
     job["finished_at"] = now_iso()
     write_json(path, job)
     return job
+
+
+def _roistats(settings: Settings, job: dict, log) -> dict:
+    """A-DO-ROIQ: read the dataset's structure sets and store the ROI numbers (reads files only, sends nothing)."""
+    from . import db as dbmod
+    from .roi_review import compute
+    with dbmod.connection(settings.db) as conn:
+        return compute(settings, conn, job["dataset_uuid"], log, job["id"])
 
 
 def _analyze(settings: Settings, run: Run, job: dict, log) -> dict:

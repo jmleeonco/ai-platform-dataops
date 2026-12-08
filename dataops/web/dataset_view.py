@@ -31,7 +31,10 @@ from .. import dataset_list as dl
 from .. import dataset_status as dst
 from .. import db as dbmod
 from .. import naming, retention
-from ..runs import Run
+from .. import roi_review as rr
+from ..jobs import active_dataset_job, submit_dataset
+from ..runs import Run, RunError
+from .actions import checked_form
 from .catalog import SOURCE_KINDS, roi_list
 from .prefix import url
 
@@ -253,7 +256,8 @@ def register_dataset_view(app, settings, page, db_conn, lists):
                 "meta": _meta(row, reg, infos, det, db), "entry_fields": _entry_fields(row),
                 "header": _header(conn, row, infos, uuids, series_pick), "added": _added(conn, row, infos, reg),
                 "cases": _cases(conn, row, infos, uuids),
-                "roi_plan": _plan_facts(infos[0])["rois"] if infos and not db else []}
+                "roi_plan": _plan_facts(infos[0])["rois"] if infos and not db else [],
+                "roi": _roi(conn, row, infos, db)}
 
     @app.get("/tables/ds/{key}", response_class=HTMLResponse)
     def dataset_page(request: Request, key: str, series: str = ""):
@@ -263,7 +267,78 @@ def register_dataset_view(app, settings, page, db_conn, lists):
             v = build(conn, row, series or None)
         finally:
             conn.close()
-        return page(request, "dataset_view.html", v=v, key=key, case_limit=CASE_LIMIT)
+        hub = getattr(request.state, "hub", None)
+        return page(request, "dataset_view.html", v=v, key=key, case_limit=CASE_LIMIT,
+                    hub_user=hub["user"] if hub else None, rq_statuses=rr.STATUSES, rq_ko=rr.STATUS_KO,
+                    rq_cls=rr.STATUS_CLS)
+
+    # ------------------------------------------------------------------ ROI review (A-DO-ROIQ)
+    def roi_uuids(row: dict, infos: list[dict]) -> tuple[str | None, list[str]]:
+        """(the dataset_uuid a review is stored under, every uuid whose reviews this page shows): the registered
+        dataset, else the intake run's dataset_uuid (registration keeps it)."""
+        allu = [d["dataset_uuid"] for d in row["datasets"]] + [i["meta"].get("dataset_uuid") for i in infos]
+        allu = [u for u in dict.fromkeys(allu) if u]
+        return (allu[0] if allu else None), allu
+
+    def back(key: str, msg: str = "", err: str = "", anchor: str = "roi") -> RedirectResponse:
+        q = ("?" + urlencode({"msg": msg})) if msg else (("?" + urlencode({"err": err})) if err else "")
+        return RedirectResponse(url(f"/tables/ds/{key}{q}#{anchor}"), status_code=303)
+
+    def infos_of(row):
+        return [i for i in (run_info(runs_dir, r["run_id"]) for r in row.get("runs") or []) if i]
+
+    @app.post("/tables/ds/{key}/roi")
+    async def roi_review_post(request: Request, key: str):
+        form = await checked_form(request)
+        names = [str(n) for n in (await request.form()).getlist("roi")]
+        conn = open_db()
+        try:
+            row = row_of(conn, key)
+            target, _ = roi_uuids(row, infos_of(row))
+            if not target:
+                return back(key, err="이 데이터셋에는 ROI 검토를 저장할 UUID가 없습니다 (등록이나 입수 실행 전)")
+            bulk = form.get("mode") == "bulk"
+            status = form.get("status") or None
+            if bulk and not status:
+                return back(key, err="어떤 상태로 표시할지 고르세요")
+            try:
+                done = rr.set_reviews(conn, target, names, form.get("by", ""), status=status,
+                                      reason=(form.get("reason") or None) if bulk else form.get("reason", ""),
+                                      standard_name=None if bulk else form.get("standard_name", ""))
+            except rr.ReviewError as e:
+                return back(key, err=str(e))
+        finally:
+            conn.close()
+        return back(key, msg=f"ROI {len(done)}개 검토를 저장했습니다" if done else "바뀐 값이 없습니다")
+
+    @app.get("/tables/ds/{key}/roi/history", response_class=HTMLResponse)
+    def roi_history(request: Request, key: str, roi: str = Query(..., max_length=255),
+                    box: str = Query("rqh", pattern=r"^[A-Za-z0-9_-]{1,64}$")):
+        conn = open_db()
+        try:
+            row = row_of(conn, key)
+            _, allu = roi_uuids(row, infos_of(row))
+            rows = rr.history(conn, allu, roi)
+        finally:
+            conn.close()
+        return page(request, "_roi_history.html", rows=rows, box=box, roi=roi, key=key, rq_ko=rr.STATUS_KO)
+
+    @app.post("/tables/ds/{key}/roistats")
+    async def roi_stats_post(request: Request, key: str):
+        form = await checked_form(request)
+        conn = open_db()
+        try:
+            row = row_of(conn, key)
+            target, _ = roi_uuids(row, infos_of(row))
+        finally:
+            conn.close()
+        if not target:
+            return back(key, err="계산할 데이터셋 UUID가 없습니다")
+        try:
+            submit_dataset(settings, "roistats", target, form.get("by", "") or "web")
+        except RunError as e:
+            return back(key, err=str(e))
+        return back(key, msg="ROI 자동 수치 계산을 작업으로 올렸습니다 (worker가 순서대로 실행)")
 
     @app.get("/tables/ds/{key}/header", response_class=HTMLResponse)
     def header_fragment(request: Request, key: str, series: str = Query(..., max_length=128),
@@ -294,6 +369,28 @@ def register_dataset_view(app, settings, page, db_conn, lists):
         return page(request, "_case_page.html", series=series, box=box, key=key, case=c)
 
     # ------------------------------------------------------------------ sections
+    def _roi(conn, row, infos, db) -> dict:
+        """The ROI table: ROI · cases with it / all · automatic numbers · review (A-DO-ROIQ)."""
+        target, allu = roi_uuids(row, infos)
+        if db:
+            counts, total, src = db["rois"], db["patients"], "관리 DB의 RTSTRUCT"
+        elif infos:
+            pf = _plan_facts(infos[0])
+            counts, total, src = pf["rois"], pf["cases"], f"입수 실행 {infos[0]['id']}의 plan (원본 폴더)"
+        else:
+            counts, total, src = [], 0, None
+        revs = rr.reviews(conn, allu) if allu else {}
+        nums, run = rr.stats(conn, allu) if allu else ({}, None)
+        if not counts and nums:          # ROI names not in the DB or the plan (DICOM RTSTRUCTs passed through):
+            counts = sorted(((k, int(v["n_read"])) for k, v in nums.items()), key=lambda kv: (-kv[1], kv[0].lower()))
+            src = "자동 수치 계산이 읽은 구조 세트 (구조 세트 수)"
+        job = active_dataset_job(settings, target) if target else None
+        if run and run["state"] == "running" and not job:
+            run = dict(run, state="stopped")
+        rows = rr.table(counts, total, revs, nums)
+        return {"rows": rows, "uuid": target, "source": src, "total": total, "stat_run": run, "job": job,
+                "summary": rr.summary(r["status"] for r in rows)}
+
     def _registry(conn, row, infos):
         try:
             names = naming.all_names(conn)

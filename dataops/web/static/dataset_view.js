@@ -50,3 +50,15 @@
     if (e.key === "/" && t !== "INPUT" && t !== "TEXTAREA" && t !== "SELECT") { e.preventDefault(); q.focus(); }
   });
 })();
+// A-DO-ROIQ: 'select all' ticks the ROI rows the filter box leaves visible.
+(function () {
+  document.querySelectorAll("input.rq-all").forEach(function (all) {
+    all.addEventListener("change", function () {
+      var table = all.closest("table");
+      table.querySelectorAll("tbody tr").forEach(function (tr) {
+        var box = tr.querySelector('input[type="checkbox"][name="roi"]');
+        if (box && !tr.hidden) box.checked = all.checked;
+      });
+    });
+  });
+})();

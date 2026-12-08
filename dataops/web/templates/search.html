@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}검색{% endblock %}
+{% macro rq_ds(e, du, name) -%}
+<a class="badge" href="{{ root }}/datasets/{{ du }}?q={{ e.name|urlencode }}&amp;modality=RTSTRUCT">{{ name }}</a>{% set st = (e.status or {}).get(du, 'not_reviewed') %}{% if st != 'not_reviewed' %}<span class="rq-chip {{ rq_cls[st] }}" title="이 데이터셋에서 {{ e.name }} 검토">{{ rq_ko[st] }}</span>{% endif %}
+{%- endmacro %}
 {% block body %}
 <p class="small"><a href="{{ root }}/tables">← 데이터 열람</a></p>
 <h1>관리 DB 검색</h1>
@@ -7,6 +10,7 @@
 <section>
 <form class="inline" method="get" action="{{ root }}/search">
   <input name="q" value="{{ q }}" placeholder="데이터셋 이름 · PatientID · 환자 이름 · Series/Study UID 앞부분 · 시리즈 설명 · ROI 이름" size="60" autofocus>
+  <select name="roiq" aria-label="ROI 검토 상태로 거르기"><option value="">ROI 검토: 모두</option>{% for k, lab in (rq_filters or {}).items() %}<option value="{{ k }}"{{ ' selected' if k == roiq }}>{{ lab }}</option>{% endfor %}</select>
   <button>검색</button>
   <a href="{{ root }}/tables/raw?t=view-series{% if q %}&amp;q={{ q|urlencode }}{% endif %}">DB 테이블에서 보기 →</a>
 </form>
@@ -23,7 +27,7 @@
 {% if res.roi_names %}<section><h2>ROI 이름 {{ res.roi_names|length }}</h2>
 <div class="table-wrap"><table><tr><th>ROI 이름</th><th class="num">RTSTRUCT</th><th>들어 있는 데이터셋</th></tr>
 {% for e in res.roi_names[:limit] %}<tr><td><a href="{{ root }}/tables/raw?t=view-series&amp;f_roi={{ e.name|urlencode }}&amp;f_roi_exact=1" title="이 ROI가 있는 RTSTRUCT와 영상을 DB 테이블에서">{{ e.name }}</a></td><td class="num">{{ "{:,}".format(e.series|length) }}</td>
-<td>{% set ds = e.datasets.items()|list %}{% for du, name in ds[:6] %}<a class="badge" href="{{ root }}/datasets/{{ du }}?q={{ e.name|urlencode }}&amp;modality=RTSTRUCT">{{ name }}</a> {% endfor %}{% if ds|length > 6 %}<details style="display:inline"><summary>외 {{ ds|length - 6 }}개</summary>{% for du, name in ds[6:] %}<a class="badge" href="{{ root }}/datasets/{{ du }}?q={{ e.name|urlencode }}&amp;modality=RTSTRUCT">{{ name }}</a> {% endfor %}</details>{% endif %}</td></tr>{% endfor %}
+<td>{% set ds = e.datasets.items()|list %}{% for du, name in ds[:6] %}{{ rq_ds(e, du, name) }} {% endfor %}{% if ds|length > 6 %}<details style="display:inline"><summary>외 {{ ds|length - 6 }}개</summary>{% for du, name in ds[6:] %}{{ rq_ds(e, du, name) }} {% endfor %}</details>{% endif %}</td></tr>{% endfor %}
 </table></div></section>{% endif %}
 {% if res.rois %}<section><h2>ROI 이름이 맞는 RTSTRUCT {{ res.rois|length }}{% if res.rois|length >= limit %}+{% endif %}</h2>
 <div class="table-wrap"><table><tr><th>Series UID</th><th>PatientID</th><th>맞는 ROI</th><th class="num">데이터셋 수</th></tr>

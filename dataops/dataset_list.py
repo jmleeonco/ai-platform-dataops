@@ -429,10 +429,11 @@ FACETS = {k: FACETS[k] for k in ORDER}
 OLD_ORIGIN = {"own", "legacy", "deploy"}                       # /datasets?origin=deploy of the old page = source
 
 
-def apply_filters(rows, params, q=""):
+def apply_filters(rows, params, q="", also=None):
     """The text search first ('lnctv' also finds 'LN CTV': each word as typed or without punctuation), then the
-    facets; the facet counts are over the rows the search leaves, as before."""
-    found = [r for r in rows if dst.matches(r, q)] if (q or "").strip() else rows
+    facets; the facet counts are over the rows the search leaves, as before. `also(row)` keeps a row the text does
+    not match (A-DO-ROIQ: a dataset whose RTSTRUCTs hold an ROI named like the search)."""
+    found = [r for r in rows if dst.matches(r, q) or (also and also(r))] if (q or "").strip() else rows
     return cat.apply_filters(found, params, "", facets=FACETS)
 
 

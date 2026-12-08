@@ -19,11 +19,12 @@ from .. import catalogue as cat
 from .. import dataset_list as dl
 from .. import dataset_status as dst
 from .. import db as dbmod
+from .. import roi_review as rr
 from .. import row_actions as ra
 from .actions import checked_form
 from .prefix import url
 
-PARAMS = list(dl.FACETS)
+PARAMS = list(dl.FACETS) + ["roiq"]                 # roiq: the ROI review filter (A-DO-ROIQ)
 LABELS = {"commercial": cat.COMMERCIAL_KO, "availability": {**cat.AVAILABILITY_KO, dl.NOT_IN_CATALOGUE: "목록 밖"},
           "origin": {**cat.ORIGIN_KO, "unknown": "모름"}, "new_rois": {"yes": "있음", "no": "없음"},
           "kind": {"list": "목록 행", "folder": "내부 폴더", "marker": "팀 메모 행", "registered": "등록만 (목록 밖)"},
@@ -85,15 +86,16 @@ def register_catalogue_views(app, settings, page, db_conn, csv_response, lists: 
 
         def run(conn):
             rows, entries, extra, _ = lists.get(conn)
-            shown, counts = dl.apply_filters(rows, params, q)
+            shown, counts, rq_marks = rr.search_rows(conn, rows, params, q, dl.apply_filters)
             ctx = ra.Context(settings, getattr(request.state, "hub", None))
             acts = {r["key"]: ra.actions(r, ctx, resolve_root=False) for r in shown}
             imports = dbmod.query(conn, "SELECT kind, file_name, rows_read, run_at FROM catalog_imports"
                                         " ORDER BY import_id DESC")
             last = {k: next((i for i in imports if i["kind"] == k), None) for k in ("list", "scan", "sizes")}
             return page(request, "datasets.html", rows=shown, acts=acts, paths=request.query_params.get("paths") == "1",
-                        counts=counts, params=params, q=q, facets=dl.FACETS,
-                        labels=LABELS, total=len(rows), unmatched=extra["unmatched"], last=last,
+                        counts=counts, params=params, q=q, facets={**dl.FACETS, "roiq": ("ROI 검토", None)},
+                        labels={**LABELS, "roiq": rr.FILTERS}, rq_marks=rq_marks, rq_ko=rr.STATUS_KO,
+                        rq_cls=rr.STATUS_CLS, rq_filters=rr.FILTERS, total=len(rows), unmatched=extra["unmatched"], last=last,
                         qs=_query(params, q), query=_query, open_facets=OPEN_FACETS, totals=extra["totals"],
                         n_entries=len(entries), n_registered=len(extra["datasets"]),
                         status_order=dst.STATUSES, status_cls=dst.STATUS_CLASS,
@@ -111,9 +113,9 @@ def register_catalogue_views(app, settings, page, db_conn, csv_response, lists: 
         try:
             rows, *_ = lists.get(conn)
             headers = cat.last_headers(conn)
+            shown, _, _ = rr.search_rows(conn, rows, params, q, dl.apply_filters)
         finally:
             conn.close()
-        shown, _ = dl.apply_filters(rows, params, q)
         return dl.export_rows(shown, headers)
 
     @app.get("/datasets.csv")

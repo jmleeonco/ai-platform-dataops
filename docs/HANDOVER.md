@@ -86,8 +86,9 @@ screenshots.
 | One dataset list (§78.8) | `dataset_list.py` (registered datasets + catalogue entries → one row per dataset: links by intake run / prefix / person, name proposals, stand, filters, export, 60 s cache); view `web/catalogue_view.py` (`/datasets`, `/datasets.csv|xlsx`, `/catalog*` redirects, entry pages) |
 | Existing DB & catalogue imports | `legacy_db.py` (schema read, 기존 DB section of `/tables`), `legacy_import.py` (`import-legacy`), `deploy_import.py` (`import-deploy`), `central_find.py` (C-FIND / C-GET RTSTRUCT) |
 | Web | `web/app.py` (runs, reports, sample views, Central page, backups), `web/actions.py` (POST actions), `web/dbview.py` (`/tables` DB 테이블 page: picker, raw tables, live, 기존 DB; `/db*`, `/legacy` redirects), `web/catalog.py` (`/datasets`, `/series/<uid>`, `/search`), `web/browse.py` (the joined views of `/tables` + search panel; `/browse` redirects, `/browse.csv`) |
+| ROI review (A-DO-ROIQ, U325) | `roi_review.py` (per dataset × ROI review: status / reason / standard name / reviewer, history; automatic numbers — cases on page load, empty contours / volume / slices from the `roistats` dataset job or `roi-stats`; list + search filter rules), view in `web/dataset_view.py` (`/tables/ds/<key>#roi`, `…/roi`, `…/roi/history`, `…/roistats`), `templates/_roi_table.html`, migration 0014 |
 | Ops | `deploy/web.sh`, `deploy/db.sh`, `ops/backup/*`, `ops/transfer_progress.py` |
-| SQL | `sql/migrations/0001–0010` (management DB), `sql/deid_map_migrations/` (map DB) |
+| SQL | `sql/migrations/0001–0014` (management DB), `sql/deid_map_migrations/` (map DB) |
 
 Runtime state (gitignored): `runtime/runs/<run>/` (run.json status + events, plan, manifests, journals,
 artifacts), `runtime/jobs/`, `runtime/deploy_scan/` (cached header scans of the deploy bundles, ~65 MB),
@@ -193,6 +194,15 @@ it points at, ticks for modality/split/origin, date range, a field per column, c
 `/tables/raw?t=<table>` raw tables (live) · `/tables/raw?legacy=1` existing DB's schema and compatibility · `/backups` · `/health` (no token).
 The dashboard and `/datasets` have a 접두어 (PatientID prefix) column; for a policy v1.0 run it shows the dataset name.
 `/policy` (nav 정책) shows the naming policy v1.1 from `docs/POLICY.md` with the registered names and their public / in-house field.
+**ROI review (A-DO-ROIQ, 2026-12-08):** the ROI section of a 데이터 열람 dataset page is a table — ROI · cases with it / all ·
+empty contours · volume · slices · status chip (미검토 / 사용 가능 / 주의 / 사용 불가) · reason · standard name · reviewer /
+date — with 고치기 and 이력 per row and a bulk "선택한 ROI를 … 로 표시". A person sets the status (`roi_reviews`, every
+change in `roi_review_history`; no row = not reviewed; keyed by dataset_uuid, which a piloted run already has). The
+automatic numbers never set it: cases come from the DB / plan on page load; the rest from the 계산하기 job (`roistats`,
+reads our runs' RTSTRUCTs or label maps and the deploy bundles' files; existing-DB and Central-found series have no file
+here). `/datasets` and `/search` have the ROI 검토 filter (`roiq=usable|hide_not_usable`) and show the chip; the list
+search also finds datasets by the ROI names of their RTSTRUCTs. The first real review is the user's; tests never write
+the production DB.
 
 **The hub door (2026-11-09, CONTRACT §79):** the hub's 데이터 운영 page frames this same web through its proxy at
 `/dataops-ui/`. Pages honour `X-Forwarded-Prefix` (`web/prefix.py`); CSP `frame-ancestors 'self'`; a request with a

@@ -6,18 +6,13 @@
 {% block body %}
 <p class="small"><a href="{{ root }}/tables">← 데이터 열람</a></p>
 <h1>{{ (v.reg or {}).get('name') or row.name }}{% if v.reg and v.reg.name != row.name %} <span class="muted small">{{ row.name }}</span>{% endif %}</h1>
-<nav class="dv-toc small"><a href="#meta">메타데이터</a> · <a href="#header">헤더</a> · <a href="#added">추가된 정보</a> · <a href="#cases">케이스</a></nav>
+<nav class="dv-toc small"><a href="#meta">메타데이터</a> · <a href="#roi">ROI 검토</a> · <a href="#header">헤더</a> · <a href="#added">추가된 정보</a> · <a href="#cases">케이스</a></nav>
 
 <section id="meta">
 <h2>메타데이터</h2>
 <div class="table-wrap"><table class="std std-kv dv-sheet">
 {% for label, value, href in v.meta %}<tr><th>{{ label }}</th><td>{% if value is none %}<span class="muted">—</span>{% elif href %}<a href="{{ href }}" rel="noopener">{{ value }}</a>{% else %}{{ value }}{% endif %}</td></tr>{% endfor %}
 </table></div>
-{% set rois = v.db.rois if v.db else v.roi_plan %}
-{% if rois %}
-<h3>ROI <span class="muted small">{{ rois|length }}개 · 이름 옆 숫자 = 케이스 수{% if not v.db %} (원본 폴더 목록){% endif %}</span></h3>
-<p class="dv-rois">{% for name, n in rois[:80] %}<span class="badge">{{ name }} <b>{{ '{:,}'.format(n) }}</b></span> {% endfor %}{% if rois|length > 80 %}<span class="muted small">외 {{ rois|length - 80 }}개</span>{% endif %}</p>
-{% endif %}
 {% if v.entry_fields %}
 <details class="dv-entry" open><summary><b>감수 목록 항목</b> <span class="muted small">{{ v.entry_fields|length }}개 필드</span></summary>
 <div class="table-wrap"><table class="std std-kv dv-sheet">
@@ -25,6 +20,8 @@
 </table></div></details>
 {% endif %}
 </section>
+
+{% if v.roi %}{% include "_roi_table.html" %}{% endif %}
 
 <section id="header">
 <h2>헤더</h2>

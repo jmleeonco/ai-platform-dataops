@@ -271,3 +271,14 @@ details.dv-series { border-bottom: 1px dashed var(--line); }
 details.dv-series > div { padding: 4px 0 8px 16px; }
 @media (max-width: 760px) { .dv-case-h { display: none; } details.dv-case > summary, details.dv-series > summary { grid-template-columns: 1fr 1fr; } }
 table.dv-hdr td:first-child, table.dv-hdr td:nth-child(3) { white-space: nowrap; }
+/* A-DO-ROIQ: ROI review chips (a person's status; the automatic numbers never set it) */
+.rq-chip { display: inline-block; padding: 0 .5em; border-radius: 999px; font-size: .85em; border: 1px solid currentColor; white-space: nowrap; }
+.rq-none { color: var(--muted, #777); }
+.rq-ok { color: var(--ok); }
+.rq-warn { color: var(--warn); }
+.rq-bad { color: var(--bad); }
+.rq-t td { vertical-align: top; }
+.rq-form { display: grid; gap: .3em; min-width: 16em; margin-top: .3em; }
+.rq-form textarea, .rq-form input[name="standard_name"] { width: 100%; }
+.rq-bulk { margin: .4em 0; }
+.rq-filter { margin: .3em 0; }

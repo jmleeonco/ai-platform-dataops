@@ -13,6 +13,7 @@ from fastapi import HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
 from .. import db as dbmod
+from .. import roi_review as rr
 from ..dataset_list import STAND_KO, find as find_datasets
 
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -172,8 +173,9 @@ def register_catalog_views(app, page, db_conn, runs_dir=None, lists=None, settin
 
     # ------------------------------------------------------------------ search everything
     @app.get("/search", response_class=HTMLResponse)
-    def search(request: Request, q: str = ""):
+    def search(request: Request, q: str = "", roiq: str = ""):
         q = q.strip()
+        roiq = roiq if roiq in rr.FILTERS else ""
 
         def run(conn):
             res = {"datasets": [], "subjects": [], "series": [], "rois": [], "roi_names": [], "listed": [], "n_listed": 0}
@@ -228,6 +230,15 @@ def register_catalog_views(app, page, db_conn, runs_dir=None, lists=None, settin
                             e = names.setdefault(x, {"name": x, "series": set(), "datasets": {}})
                             e["series"].add(r["series_uid"])
                             e["datasets"][r["dataset_uuid"]] = r["name"]
-                res["roi_names"] = sorted(names.values(), key=lambda e: (-len(e["series"]), e["name"]))
-            return page(request, "search.html", q=q, res=res, limit=SEARCH_LIMIT, db_error=None)
+                revs = rr.all_reviews(conn)               # A-DO-ROIQ: each dataset's review of the ROI, filterable
+                for e in names.values():
+                    e["status"] = {du: revs.get(du, {}).get(e["name"], "not_reviewed") for du in e["datasets"]}
+                    if roiq == "usable":
+                        e["datasets"] = {du: n for du, n in e["datasets"].items() if e["status"][du] == "usable"}
+                    elif roiq == "hide_not_usable":
+                        e["datasets"] = {du: n for du, n in e["datasets"].items() if e["status"][du] != "not_usable"}
+                res["roi_names"] = sorted((e for e in names.values() if e["datasets"]),
+                                          key=lambda e: (-len(e["series"]), e["name"]))
+            return page(request, "search.html", q=q, res=res, limit=SEARCH_LIMIT, db_error=None, roiq=roiq,
+                        rq_filters=rr.FILTERS, rq_ko=rr.STATUS_KO, rq_cls=rr.STATUS_CLS)
         return with_conn(request, run, "search.html")

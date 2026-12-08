@@ -65,7 +65,7 @@ def test_db_tables_page_lists_every_table_with_counts_and_hides_the_map(client, 
     assert listed == counts and {"series", "datasets", "dataset_names", "catalog_entries"} <= set(listed)
     assert all(f"t={t}" in picker for t in dbmod.DEID_TABLES) and picker.count("숨김") == len(dbmod.DEID_TABLES)
     assert re.search(r"t=deid_subject_mappings\"[^>]*>deid_subject_mappings <span class=\"n\">1</span>", picker)
-    assert "migration" in page and "0013_dataset_origin" in page                     # the compact line
+    assert "migration" in page and "0014_roi_reviews" in page                     # the compact line
     # the map DB's rows are never shown: page, CSV and row view refuse
     r = client.get("/tables/raw?t=deid_subject_mappings")
     assert r.status_code == 403 and MARK not in r.text and "숨김" in r.text

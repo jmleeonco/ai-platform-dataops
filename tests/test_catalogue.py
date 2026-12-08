@@ -339,8 +339,14 @@ def test_migration_is_additive():
     assert stmts[0].startswith("ALTER TABLE dataset_names ADD COLUMN origin VARCHAR(16) CHARACTER SET ascii NULL")
     assert stmts[1].startswith("UPDATE dataset_names SET origin = ") and stmts[1].endswith("WHERE origin IS NULL")
     assert len(stmts) == 2 and not re.search(r"\b(DROP|DELETE|TRUNCATE|MODIFY|CHANGE)\b", body, re.I)
+    sql = (cat.Path(dbmod.MIGRATIONS_DIR) / "0014_roi_reviews.sql").read_text(encoding="utf-8")
+    body = re.sub(r"--[^\n]*", "", sql)                                   # A-DO-ROIQ: four new tables only
+    stmts = [x.strip() for x in body.split(";") if x.strip()]
+    assert [x.split("(", 1)[0].split() for x in stmts] == [["CREATE", "TABLE", t] for t in (
+        "roi_reviews", "roi_review_history", "roi_stat_runs", "roi_stats")]
+    assert not re.search(r"\b(DROP|DELETE|TRUNCATE|MODIFY|CHANGE|ALTER|UPDATE)\b", body, re.I)
     assert os.path.basename(sorted(cat.Path(dbmod.MIGRATIONS_DIR).glob("0*.sql"))[-1]) == \
-        "0013_dataset_origin.sql"
+        "0014_roi_reviews.sql"
 
 
 # --------------------------------------------------------------------------- §78.8 one dataset list

@@ -207,6 +207,8 @@ def main(argv=None) -> int:
     nr.add_argument("--note", default="")
     nr.add_argument("--by", default="cli")
     sub.add_parser("names", help="list the registered dataset names")
+    rs = sub.add_parser("roi-stats", help="A-DO-ROIQ: compute the automatic ROI numbers of a dataset (reads files only)")
+    rs.add_argument("dataset_uuid")
     args = p.parse_args(argv)
     if args.cmd == "name-check":              # format only; uniqueness is checked against the DB at registration
         from .naming import name_problems, origin_of, patient_id
@@ -304,6 +306,12 @@ def main(argv=None) -> int:
                            | {"counts": dbmod.table_counts(conn, dbmod.DEID_TABLES)})
             else:
                 print("deid map DB: not configured (DATAOPS_DEIDMAP_DB_USER / _PASSWORD)")
+        elif args.cmd == "roi-stats":
+            from . import roi_review
+            if not settings.db_configured:
+                raise RunError("DB 설정 없음")
+            with dbmod.connection(settings.db) as conn:
+                _print(roi_review.compute(settings, conn, args.dataset_uuid))
         elif args.cmd == "import-legacy":
             from .legacy_import import run_import
             if not settings.db_configured:

@@ -1,0 +1,9 @@
+{# A-DO-ROIQ: every change of one ROI's review, newest first (fragment for the dataset page). #}
+<div id="{{ box }}">
+{% if rows %}<table class="std"><thead><tr><th>언제</th><th>누가</th><th>상태</th><th>사유</th><th>표준 이름</th></tr></thead><tbody>
+{% for h in rows %}<tr><td class="small mono">{{ (h.changed_at|string)[:16] }}</td><td class="small">{{ h.changed_by }}</td>
+<td class="small">{{ rq_ko.get(h.old_status, '—') if h.old_status else '—' }} → {{ rq_ko.get(h.new_status, h.new_status) }}</td>
+<td class="small">{% if h.old_reason != h.new_reason %}{{ h.old_reason or '—' }} → {{ h.new_reason or '—' }}{% else %}{{ h.new_reason or '' }}{% endif %}</td>
+<td class="small">{% if h.old_standard_name != h.new_standard_name %}{{ h.old_standard_name or '—' }} → {{ h.new_standard_name or '—' }}{% else %}{{ h.new_standard_name or '' }}{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="muted small">기록 없음 — 아직 검토하지 않았습니다.</p>{% endif %}
+</div>

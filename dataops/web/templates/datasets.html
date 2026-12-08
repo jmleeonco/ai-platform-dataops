@@ -42,6 +42,9 @@
   <p><button>적용</button> <a href="{{ root }}/datasets">모두 지우기</a></p>
   <p><a class="badge b-ok" href="{{ root }}/datasets?{{ query(params, q, commercial=['yes', 'unknown']) }}" title="상업 불가(no)인 행을 뺍니다. 확인 필요(unknown)는 남습니다.">비상업 제외</a>
      <a class="badge" href="{{ root }}/datasets?{{ query(params, q, commercial=['yes']) }}">상업 가능만</a></p>
+  {% if rq_filters %}<div class="facet rq-filter"><label for="f-roiq"><b>ROI 검토</b></label>
+    <select id="f-roiq" name="roiq"><option value="">모두</option>{% for k, lab in rq_filters.items() %}<option value="{{ k }}"{{ ' selected' if k in params.get('roiq', []) }}>{{ lab }}</option>{% endfor %}</select>
+    <div class="muted small">검색어가 ROI 이름이면 그 ROI의 상태로, 아니면 ‘사용 가능’ ROI가 있는 데이터셋만 / 거르지 않음.</div></div>{% endif %}
   {% for key, (label, _) in facets.items() %}
   {% set c = counts.get(key, {}) %}
   {% if c %}
@@ -73,6 +76,7 @@
       {% if r.tags.new_rois == 'yes' %}<span class="badge" title="신규 ROI 있음">신규 ROI</span>{% endif %}
       {% if 'proposal' in r.link_state %}<span class="badge b-warn" title="이름이 비슷한 목록 항목/등록 데이터셋이 있습니다 — 항목 페이지에서 사람이 확인">연결 후보</span>{% endif %}
       {% if r.n_proposed %}<span class="badge b-warn" title="이름으로 찾은 폴더 후보 — 항목 페이지에서 확인">폴더 후보 {{ r.n_proposed }}</span>{% endif %}
+      {% set m = (rq_marks or {}).get(r.key) %}{% if m %}<div class="small rq-marks">{% if m.asked %}{% for n, st in m.asked.items() %}<span class="rq-chip {{ rq_cls[st] }}" title="ROI {{ n }}: {{ rq_ko[st] }}">{{ n }} · {{ rq_ko[st] }}</span> {% endfor %}{% else %}ROI 검토 {% for st, n in m.summary.items() %}<span class="rq-chip {{ rq_cls[st] }}">{{ rq_ko[st] }} {{ n }}</span> {% endfor %}{% endif %}</div>{% endif %}
       {% if r.reg %}<div class="small">데이터셋명 <code>{{ r.reg.name }}</code> · 환자 ID <code>{{ r.reg.name }}_&lt;케이스 ID&gt;</code></div>{% endif %}
       {% if other_names and r.kind != 'nas' %}<div class="alias" title="NAS 폴더 이름 — 검색에도 쓰입니다">별칭: {{ other_names|join(' · ') }}</div>{% endif %}
       <div class="sub">

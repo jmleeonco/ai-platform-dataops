@@ -2,7 +2,7 @@
 {% from "_macros.html" import status %}
 {% block title %}작업 {{ job.id }}{% endblock %}
 {% block body %}
-<p><a href="{{ root }}/runs/{{ job.run_id }}">← run {{ job.run_id }}</a></p>
+<p>{% if job.run_id %}<a href="{{ root }}/runs/{{ job.run_id }}">← run {{ job.run_id }}</a>{% else %}<a href="{{ root }}/datasets/{{ job.dataset_uuid }}">← 데이터셋 {{ job.dataset_uuid }}</a> <span class="muted small">ROI 자동 수치 계산</span>{% endif %}</p>
 <h1>{{ job.kind }} {{ status(job.status) }}</h1>
 <dl class="kv"><dt>작업</dt><dd class="mono">{{ job.id }}</dd><dt>요청</dt><dd>{{ job.requested_by }} · {{ job.created_at }}</dd>
 <dt>시작/종료</dt><dd>{{ job.started_at or '-' }} / {{ job.finished_at or '-' }}</dd>

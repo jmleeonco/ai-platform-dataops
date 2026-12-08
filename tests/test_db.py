@@ -31,7 +31,7 @@ def counts(conn):
 
 def test_migrations_apply_once_and_detect_edits(conn, monkeypatch):
     st = dbmod.migration_status(conn)
-    assert st["pending"] == [] and st["current"] == "0013_dataset_origin"
+    assert st["pending"] == [] and st["current"] == "0014_roi_reviews"
     assert dbmod.migrate(conn) == []
     tables = {r["t"] for r in dbmod.query(conn, "SELECT TABLE_NAME t FROM information_schema.TABLES"
                                                  " WHERE TABLE_SCHEMA=DATABASE()")}

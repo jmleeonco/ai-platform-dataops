@@ -1,0 +1,59 @@
+{# A-DO-ROIQ: the ROI section of one dataset — ROI · cases · automatic numbers · review status (chip) · reason ·
+   standard name · reviewer / date, an edit control per row, a bulk 'mark selected as …', the history per ROI. #}
+{% from "_macros.html" import csrf_field %}
+{% set rq = v.roi %}
+<section id="roi">
+<h2>ROI 검토 <span class="muted small">{{ rq.rows|length }}개{% if rq.source %} · 케이스 수: {{ rq.source }}{% endif %}</span></h2>
+{% if not rq.rows %}<p class="muted">이 데이터셋에서 알려진 ROI가 없습니다 — 관리 DB와 plan에 ROI 이름이 없습니다.{% if rq.uuid %} RTSTRUCT가 있다면 ‘계산하기’로 구조 세트를 읽어 ROI를 찾습니다.{% endif %}</p>
+{% if rq.uuid %}<p class="small">{% if rq.job %}<span class="badge">계산 중 — <a href="{{ root }}/jobs/{{ rq.job.id }}">작업 {{ rq.job.status }}</a></span>{% else %}{% if rq.stat_run %}<span class="muted">{{ (rq.stat_run.finished_at|string)[:16] }} {{ rq.stat_run.state }} — {{ rq.stat_run.note or '' }}</span> {% endif %}<form method="post" action="{{ root }}/tables/ds/{{ key }}/roistats" class="inline">{{ csrf_field(csrf) }}<button>계산하기</button></form>{% endif %}</p>{% endif %}
+{% else %}
+<p class="small">
+{% for k in rq_statuses %}<span class="rq-chip {{ rq_cls[k] }}">{{ rq_ko[k] }} {{ rq.summary.get(k, 0) if k != 'not_reviewed' else rq.rows|length - (rq.summary.values()|sum) }}</span> {% endfor %}
+<span class="muted">· 상태는 사람이 정합니다. 자동 수치는 참고용이며 상태를 바꾸지 않습니다.</span></p>
+<p class="small">자동 수치 (빈 윤곽 · 부피 · 슬라이스 수):
+{% if rq.job %}<span class="badge">계산 중 — <a href="{{ root }}/jobs/{{ rq.job.id }}">작업 {{ rq.job.status }}</a></span>
+{% elif not rq.stat_run %}<span class="badge">아직 계산 안 됨</span>
+{% elif rq.stat_run.state == 'done' %}<span class="muted">{{ (rq.stat_run.finished_at|string)[:16] }} 계산 — {{ rq.stat_run.note or '' }}</span>
+{% else %}<span class="badge b-warn">{{ {'failed': '실패', 'stopped': '중단됨', 'running': '계산 중'}.get(rq.stat_run.state, rq.stat_run.state) }}</span> <span class="muted">{{ rq.stat_run.note or '' }}</span>{% endif %}
+{% if rq.uuid and not rq.job %}<form method="post" action="{{ root }}/tables/ds/{{ key }}/roistats" class="inline">{{ csrf_field(csrf) }}<button title="이 데이터셋의 구조 세트를 모두 읽어 계산합니다 (백그라운드 작업, 파일은 읽기만)">{{ '다시 계산' if rq.stat_run else '계산하기' }}</button></form>{% endif %}
+</p>
+{% if rq.uuid %}
+<form method="post" action="{{ root }}/tables/ds/{{ key }}/roi" id="rq-bulk" class="inline rq-bulk">{{ csrf_field(csrf) }}<input type="hidden" name="mode" value="bulk">
+<b class="small">선택한 ROI를</b> <select name="status" required><option value="">상태…</option>{% for k in rq_statuses %}<option value="{{ k }}">{{ rq_ko[k] }}</option>{% endfor %}</select>
+<input name="reason" placeholder="사유 (선택, 비우면 그대로)" size="24" maxlength="4000">
+{% if hub_user %}<span class="small muted">검토자 {{ hub_user }} (허브)</span>{% else %}<input name="by" placeholder="검토자" required size="8" maxlength="128">{% endif %}
+<button>로 표시</button></form>
+{% endif %}
+<input type="search" class="dv-filter" data-target="rq-table" placeholder="ROI · 상태 · 사유로 거르기" aria-label="ROI 거르기">
+<div class="table-wrap"><table class="std rq-t" id="rq-table"><thead><tr>
+{% if rq.uuid %}<th><input type="checkbox" class="rq-all" title="보이는 ROI 모두 선택" aria-label="모두 선택"></th>{% endif %}
+<th>ROI</th><th class="num" title="이 ROI가 있는 케이스 / 전체 케이스">케이스</th><th class="num" title="ROI가 있지만 윤곽이 없는 구조 세트">빈 윤곽</th><th class="num" title="중앙값 (최소–최대), ml">부피 ml</th><th class="num" title="중앙값 (최소–최대)">슬라이스</th>
+<th>상태</th><th>사유</th><th>표준 이름</th><th>검토</th><th></th></tr></thead><tbody>
+{% for r in rq.rows %}{% set i = loop.index %}
+<tr data-status="{{ r.status }}">
+{% if rq.uuid %}<td><input type="checkbox" name="roi" value="{{ r.name }}" form="rq-bulk" aria-label="{{ r.name }} 선택"></td>{% endif %}
+<td class="mono">{{ r.name }}</td>
+<td class="num">{{ '{:,}'.format(r.cases) }} / {{ '{:,}'.format(r.total) }}{% if r.total %} <span class="muted small">{{ (100 * r.cases / r.total)|round|int }}%</span>{% endif %}</td>
+{% if r.num %}<td class="num">{{ r.num.n_empty }}{% if r.num.n_read %} <span class="muted small">/ {{ r.num.n_read }}</span>{% endif %}</td>
+<td class="num">{% if r.num.volume_ml_median is not none %}{{ '%.1f'|format(r.num.volume_ml_median) }} <span class="muted small">({{ '%.1f'|format(r.num.volume_ml_min) }}–{{ '%.1f'|format(r.num.volume_ml_max) }})</span>{% else %}—{% endif %}</td>
+<td class="num">{% if r.num.slices_median is not none %}{{ r.num.slices_median|round|int }} <span class="muted small">({{ r.num.slices_min }}–{{ r.num.slices_max }})</span>{% else %}—{% endif %}</td>
+{% elif rq.stat_run and rq.stat_run.state == 'done' %}<td class="num muted" colspan="3">읽은 파일에 없음</td>
+{% else %}<td class="num muted" colspan="3">아직 계산 안 됨</td>{% endif %}
+<td><span class="rq-chip {{ r.cls }}">{{ r.status_ko }}</span></td>
+<td class="small">{{ r.reason or '' }}</td><td class="small mono">{{ r.standard_name or '' }}</td>
+<td class="small">{% if r.by %}{{ r.by }}<div class="muted">{{ (r.at|string)[:16] }}</div>{% endif %}</td>
+<td class="small">{% if rq.uuid %}<details class="rq-edit"><summary>고치기</summary>
+<form method="post" action="{{ root }}/tables/ds/{{ key }}/roi" class="rq-form">{{ csrf_field(csrf) }}<input type="hidden" name="roi" value="{{ r.name }}">
+<label>상태 <select name="status">{% for k in rq_statuses %}<option value="{{ k }}"{{ ' selected' if k == r.status }}>{{ rq_ko[k] }}</option>{% endfor %}</select></label>
+<label>사유 <textarea name="reason" rows="2" maxlength="4000">{{ r.reason or '' }}</textarea></label>
+<label>표준 이름 <input name="standard_name" value="{{ r.standard_name or '' }}" maxlength="255" placeholder="우리 ROI 이름 (선택)"></label>
+{% if hub_user %}<span class="muted">검토자 {{ hub_user }} (허브)</span>{% else %}<label>검토자 <input name="by" required maxlength="128" size="10"></label>{% endif %}
+<button>저장</button></form></details>
+<details class="rq-hist" data-src="{{ root }}/tables/ds/{{ key }}/roi/history?roi={{ r.name|urlencode }}&amp;box=rqh-{{ i }}" data-body="rqh-{{ i }}"><summary>이력</summary>
+<div id="rqh-{{ i }}"><a href="{{ root }}/tables/ds/{{ key }}/roi/history?roi={{ r.name|urlencode }}&amp;box=rqh-{{ i }}">이력 보기</a></div></details>{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table></div>
+{% if not rq.uuid %}<p class="muted small">이 데이터셋은 아직 등록되지 않았고 입수 실행도 없어 검토를 저장할 곳이 없습니다.</p>{% endif %}
+<p class="muted small">케이스 수는 이미 가진 데이터에서 바로 셉니다. 빈 윤곽·부피·슬라이스 수는 구조 세트를 모두 읽어야 해서 ‘계산하기’로 백그라운드 작업을 올립니다 (부피는 윤곽 면적 × 슬라이스 간격의 근사, 라벨 맵에서 만든 RTSTRUCT는 라벨 맵의 복셀 수). 기존 DB에서 복사했거나 Central에서 찾은 시리즈는 이 서버에 파일이 없어 셀 수 없습니다.</p>
+{% endif %}
+</section>
