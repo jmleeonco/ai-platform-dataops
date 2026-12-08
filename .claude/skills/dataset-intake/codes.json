@@ -1,7 +1,10 @@
 {
-  "rules_version": "naming-v1.0-2026-12-07",
-  "source": "Notion '04-1. Data prefix 규칙' v1.0 (2026-12-07, CONTRACT §136, D443); the platform copy is docs/POLICY.md. Notion is the master copy.",
-  "patient_id": "<DatasetName>_<original case ID>  (PatientName the same; <= 64 characters; the FIRST underscore separates)",
+  "rules_version": "naming-v1.1-2026-12-08",
+  "source": "Notion '04-1. Data prefix 규칙' v1.1 (2026-12-08, CONTRACT §136 + §136.1, D443 + D448); the platform copy is docs/POLICY.md. Notion is the master copy.",
+  "patient_id": "public data: PUBLIC_<DatasetName>_<original case ID>; in-house data: <DatasetName>_<original case ID>  (PatientName the same; <= 64 characters; reading drops a leading PUBLIC_, then the FIRST underscore separates)",
+  "public_prefix": "PUBLIC_",
+  "reserved": ["PUBLIC"],
+  "origin_rule": "in-house = the dataset name starts with an institution code and a hyphen; every other name is public. The system derives it and adds PUBLIC_; never typed by hand.",
   "name_pattern": "[A-Za-z][A-Za-z0-9-]{1,30}[A-Za-z0-9]",
   "case_id_chars": "[A-Za-z0-9._-]",
   "institutions": {

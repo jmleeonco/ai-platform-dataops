@@ -1,6 +1,14 @@
-"""The DataOps naming policy v1.0 (CONTRACT §136, U317, D443 — 2026-12-07; docs/POLICY.md, Notion "04-1"):
+"""The DataOps naming policy v1.1 (CONTRACT §136 + §136.1, U317 + U324, D443 + D448; docs/POLICY.md, Notion "04-1"):
 
-    PatientID = PatientName = <DatasetName>_<original case ID>        (<= 64 characters; the FIRST "_" splits)
+    public data:    PatientID = PatientName = PUBLIC_<DatasetName>_<original case ID>
+    in-house data:  PatientID = PatientName = <DatasetName>_<original case ID>
+                    (<= 64 characters; reading drops a leading "PUBLIC_", then the FIRST "_" splits)
+
+Public / in-house (`origin`) is a field of the dataset, derived from its registered name and never typed by hand:
+an in-house name is <institution code>-<content> (§136), every other name is a public dataset's own name (TCIA,
+challenges, Zenodo, Decathlon, figshare …; a synthetic set built from public data is public too). The dataset name
+itself has no prefix (registry, aliases, search, (0012,0020)). "PUBLIC" is reserved: no dataset name, no
+institution code.
 
 The dataset name is registered once per dataset (`dataset_names`, migration 0012) with aliases for the search; all
 other dataset facts (source, institution, country, licence, commercial use, disclosure, real / synthetic, role,
@@ -16,14 +24,19 @@ import re
 
 from . import rules
 
-POLICY_VERSION = "v1.0"
-POLICY_DATE = "2026-12-07"
+POLICY_VERSION = "v1.1"
+POLICY_DATE = "2026-12-08"
 POLICY_NOTION = "https://app.notion.com/p/36839514d38180d3a8d3e2b242549e68"
 MAX_PATIENT_ID = 64                     # DICOM LO
 NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9-]{1,30}[A-Za-z0-9]")     # 3-32, letter first, no trailing hyphen
 CASE_OK = re.compile(r"[A-Za-z0-9._-]+")
 CASE_BAD = re.compile(r"[^A-Za-z0-9._-]")
 INSTITUTIONS = tuple(rules.INSTITUTIONS)        # the codes of POLICY.md §6, one copy in the skill's codes.json
+PUBLIC = "PUBLIC"                               # §136.1: the reserved word, the first token of a public PatientID
+PUBLIC_PREFIX = PUBLIC + "_"
+ORIGINS = ("public", "internal")
+ORIGIN_KO = {"public": "공개", "internal": "사내"}
+assert PUBLIC not in INSTITUTIONS, "PUBLIC is reserved (§136.1) and cannot be an institution code"
 # the dataset-level facts that live in the database, never in the ID (§136 "Metadata")
 META_FIELDS = ("source", "institution", "country", "licence", "commercial_use", "disclosure", "real_synthetic",
                "role", "region", "modality")
@@ -59,6 +72,8 @@ def name_problems(name: str | None, taken: dict | None = None) -> list[str]:
         out.append(f"데이터셋명 {name!r}: " + ", ".join(why or ["형식 오류"]))
     if re.search(r"(?i)task-?\d+", name):
         out.append(f"데이터셋명 {name!r}: Task 번호로는 내용을 알 수 없습니다 — 묶음 약칭 + 장기 이름 (예: MSD-Liver)")
+    if key(name) == key(PUBLIC) or key(name).startswith(key(PUBLIC) + "-"):
+        out.append(f"데이터셋명 {name!r}: PUBLIC 은 예약어입니다 (공개 데이터 PatientID 앞머리, 정책 v1.1) — 데이터셋명·기관 코드로 쓸 수 없음")
     if taken and key(name) in taken:
         out.append(f"데이터셋명 {name!r}: 이미 쓰는 이름 또는 접두어와 겹칩니다 ({taken[key(name)]}) — 대소문자 구분 없이 유일해야 함")
     return out
@@ -77,18 +92,43 @@ def case_id(raw: str) -> str:
     return CASE_BAD.sub("-", str(raw or "").strip())
 
 
-def patient_id(name: str, case: str) -> str:
-    return f"{name}_{case}"
+def institution_of(name: str | None) -> str | None:
+    """The institution code an in-house name starts with (`SMC-Liver` -> 'SMC'), else None."""
+    head, dash, _ = (name or "").partition("-")
+    return head.upper() if dash and head.upper() in INSTITUTIONS else None
+
+
+def origin_of(name: str | None) -> str:
+    """'internal' for an in-house name (<institution code>-<content>), 'public' for every other dataset name."""
+    return "internal" if institution_of(name) else "public"
+
+
+def patient_id(name: str, case: str, origin: str | None = None) -> str:
+    """PUBLIC_<name>_<case> for public data, <name>_<case> in-house (origin None: derived from the name)."""
+    return f"{PUBLIC_PREFIX if (origin or origin_of(name)) == 'public' else ''}{name}_{case}"
+
+
+def id_prefix(name: str, origin: str | None = None) -> str:
+    """What every PatientID of the dataset starts with, without the joining underscore."""
+    return patient_id(name, "", origin)[:-1]
+
+
+def is_public_id(pid: str | None) -> bool:
+    return (pid or "")[:len(PUBLIC_PREFIX)].upper() == PUBLIC_PREFIX
 
 
 def split_patient_id(pid: str) -> tuple[str, str]:
-    """(dataset name, case ID): the FIRST underscore separates them (a case ID may itself contain '_')."""
-    name, _, case = (pid or "").partition("_")
+    """(dataset name, case ID): a leading 'PUBLIC_' is dropped first (§136.1), then the FIRST underscore separates
+    them (a case ID may itself contain '_')."""
+    pid = pid or ""
+    if is_public_id(pid):
+        pid = pid[len(PUBLIC_PREFIX):]
+    name, _, case = pid.partition("_")
     return name, case
 
 
-def id_problems(name: str, case: str) -> list[str]:
-    pid = patient_id(name, case)
+def id_problems(name: str, case: str, origin: str | None = None) -> list[str]:
+    pid = patient_id(name, case, origin)
     out = []
     if not case:
         out.append(f"{pid!r}: 케이스 ID가 비어 있습니다 (제공자 ID가 없으면 0001부터 번호)")
@@ -116,6 +156,7 @@ def taken_names(conn, except_name: str | None = None) -> dict:
     """key -> what holds it: every registered name and alias, every earlier PatientID prefix in the management DB."""
     from . import db as dbmod
     out = {}
+    out[key(PUBLIC)] = "예약어 PUBLIC (정책 v1.1)"
     for r in dbmod.query(conn, "SELECT name, aliases FROM dataset_names"):
         if except_name and key(r["name"]) == key(except_name):
             continue
@@ -132,7 +173,8 @@ def register(conn, name: str, *, title: str, source: str, aliases=(), catalog_en
              dataset_uuid: str | None = None, input_root: str | None = None, by: str = "", note: str = "",
              **meta) -> dict:
     """Register (or update the facts of) one dataset name. The name itself never changes once anything went to
-    Central (§136); that is checked by the caller, which knows the runs."""
+    Central (§136); that is checked by the caller, which knows the runs. Its public / in-house field (§136.1) is
+    derived from the name (origin_of), never given."""
     from . import db as dbmod
     unknown = set(meta) - set(META_FIELDS)
     if unknown:
@@ -145,7 +187,7 @@ def register(conn, name: str, *, title: str, source: str, aliases=(), catalog_en
     row = {"name": name, "name_key": key(name), "title": title[:256], "aliases": json.dumps(aliases, ensure_ascii=False),
            "catalog_entry_id": catalog_entry_id, "dataset_uuid": dataset_uuid, "input_root": input_root,
            "registered_by": by[:128], "note": note[:2000], **{f: meta.get(f) for f in META_FIELDS},
-           "source": source[:256]}
+           "source": source[:256], "origin": origin_of(name)}
     cols = list(row)
     with conn.cursor() as cur:
         cur.execute(f"INSERT INTO dataset_names ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))})"
@@ -169,7 +211,8 @@ def all_names(conn) -> list[dict]:
 def _row(r: dict) -> dict:
     r = dict(r)
     r["aliases"] = json.loads(r.get("aliases") or "[]")
-    r["patient_id_form"] = patient_id(r["name"], "<원래 케이스 ID>")
+    r["origin"] = r.get("origin") or origin_of(r["name"])
+    r["patient_id_form"] = patient_id(r["name"], "<원래 케이스 ID>", r["origin"])
     return r
 
 

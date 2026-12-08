@@ -1,8 +1,10 @@
 # 데이터셋 이름 · 환자 ID 규칙
 
-버전 v1.0 · 2026-12-07 발효 · 결정: 이종민 · 정본: Notion "04-1. Data prefix 규칙" (https://app.notion.com/p/36839514d38180d3a8d3e2b242549e68)
+버전 v1.1 · 2026-12-08 발효 (v1.0: 2026-12-07) · 결정: 이종민 · 정본: Notion "04-1. Data prefix 규칙" (https://app.notion.com/p/36839514d38180d3a8d3e2b242549e68)
 
-환자 ID는 `<데이터셋명>_<원본 케이스 ID>` 입니다. 출처·부위·modality·라이선스 코드는 ID에 넣지 않고 데이터 DB에 기록합니다.
+환자 ID는 공개 데이터 `PUBLIC_<데이터셋명>_<원본 케이스 ID>`, 사내 데이터 `<데이터셋명>_<원본 케이스 ID>` 입니다. 출처·부위·modality·라이선스 코드는 ID에 넣지 않고 데이터 DB에 기록합니다.
+
+**v1.1 (2026-12-08) 변경점:** 공개 데이터의 환자 ID 앞에 `PUBLIC_` 을 붙인다. 이유: PACS나 OncoStudio의 환자 목록은 PatientID로만 검색되고, DB의 "출처" 필드는 거기서 보이지 않는다. `PUBLIC_*` 로 검색하면 공개 데이터 전체가 나오고, 나머지는 사내 데이터다. 데이터셋명 자체(등록부, 별칭, 검색, (0012,0020))에는 붙이지 않는다. 이미 Central에 있는 데이터(AMOS 2022)는 바꾸지 않는다.
 
 ## 1. 목적과 적용 범위
 
@@ -13,13 +15,18 @@
 ## 2. 환자 ID 형식
 
 ```
-<데이터셋명>_<원본 케이스 ID>
+공개 데이터:  PUBLIC_<데이터셋명>_<원본 케이스 ID>
+사내 데이터:  <데이터셋명>_<원본 케이스 ID>
 ```
 
-- 예: `NSCLC-Radiomics_LUNG1-233`
-- **첫 번째 언더스코어**가 구분자다. 그 앞이 데이터셋명, 뒤가 제공처의 케이스 ID다. 그래서 데이터셋명에는 언더스코어를 쓰지 않는다.
+- 예: `PUBLIC_NSCLC-Radiomics_LUNG1-233` (공개), `SMC-Esophagus_0001` (사내)
+- **공개 데이터** = 공개된 곳(TCIA, 챌린지, Zenodo, figshare, Decathlon 등)에서 받은 데이터. 라이선스와 상관없다. 공개 데이터로 만든 합성 데이터도 공개 데이터다.
+- **사내 데이터** = 병원·회사 데이터. 데이터셋명이 `<기관 코드>-<내용>` 이다 (§6).
+- 공개 / 사내는 DB의 데이터셋 필드다. 플랫폼이 데이터셋명으로 정하고(앞에 기관 코드가 있으면 사내) `PUBLIC_` 을 붙인다. **손으로 입력하지 않는다.**
+- `PUBLIC` 은 예약어다 (대소문자 무관). 데이터셋명이나 기관 코드로 쓸 수 없다.
+- ID를 읽을 때: `PUBLIC_` 으로 시작하면 그것을 먼저 떼고, 그다음 **첫 번째 언더스코어**가 구분자다. 그 앞이 데이터셋명, 뒤가 제공처의 케이스 ID다. 그래서 데이터셋명에는 언더스코어를 쓰지 않는다.
 - PatientName에도 같은 문자열을 넣는다.
-- 전체 길이는 64자 이하 (DICOM 한계).
+- 전체 길이는 `PUBLIC_` 을 포함해 64자 이하 (DICOM 한계).
 
 ## 3. 데이터셋명 규칙
 
@@ -55,8 +62,8 @@
 
 | DICOM 태그 | 값 |
 | --- | --- |
-| (0010,0020) PatientID, (0010,0010) PatientName | `<데이터셋명>_<원본 케이스 ID>` |
-| (0012,0020) Clinical Trial Protocol ID | 데이터셋명 |
+| (0010,0020) PatientID, (0010,0010) PatientName | 공개 `PUBLIC_<데이터셋명>_<원본 케이스 ID>`, 사내 `<데이터셋명>_<원본 케이스 ID>` |
+| (0012,0020) Clinical Trial Protocol ID | 데이터셋명 (`PUBLIC_` 없이) |
 | (0012,0021) Clinical Trial Protocol Name | 데이터셋의 전체 제목 |
 | (0012,0010) Clinical Trial Sponsor Name | 출처 (제공 기관 또는 저장소, 예: TCIA) |
 | (0012,0040) Clinical Trial Subject ID | 원본 케이스 ID |
@@ -86,22 +93,25 @@
 
 ## 7. 예시
 
-| 데이터셋 | 데이터셋명 | 환자 ID 예 |
-| --- | --- | --- |
-| NSCLC-Radiomics (TCIA) | `NSCLC-Radiomics` | `NSCLC-Radiomics_LUNG1-233` |
-| RIDER Lung CT (TCIA) | `RIDER-Lung-CT` | `RIDER-Lung-CT_<id>` |
-| Colorectal-Liver-Metastases (TCIA) | `CRLM` | `CRLM_<id>` |
-| Decathlon Task03 Liver | `MSD-Liver` | `MSD-Liver_liver_12` |
-| UPENN-GBM | `UPENN-GBM` | `UPENN-GBM_<id>` |
-| 삼성서울 식도암 | `SMC-Esophagus` | `SMC-Esophagus_<id>` |
-| 국립암센터 자궁경부 MR | `NCC-Cervix-MR` | `NCC-Cervix-MR_<id>` |
-| TumorSynth 식도 (합성) | `TumorSynth-Esophagus` | `TumorSynth-Esophagus_<id>` |
+| 데이터셋 | 공개 / 사내 | 데이터셋명 | 환자 ID 예 |
+| --- | --- | --- | --- |
+| NSCLC-Radiomics (TCIA) | 공개 | `NSCLC-Radiomics` | `PUBLIC_NSCLC-Radiomics_LUNG1-233` |
+| RIDER Lung CT (TCIA) | 공개 | `RIDER-Lung-CT` | `PUBLIC_RIDER-Lung-CT_<id>` |
+| Colorectal-Liver-Metastases (TCIA) | 공개 | `CRLM` | `PUBLIC_CRLM_<id>` |
+| Decathlon Task03 Liver | 공개 | `MSD-Liver` | `PUBLIC_MSD-Liver_liver_12` |
+| Decathlon Task02 Heart | 공개 | `MSD-Heart` | `PUBLIC_MSD-Heart_la_003` |
+| UPENN-GBM | 공개 | `UPENN-GBM` | `PUBLIC_UPENN-GBM_<id>` |
+| 삼성서울 식도암 | 사내 | `SMC-Esophagus` | `SMC-Esophagus_<id>` |
+| 국립암센터 자궁경부 MR | 사내 | `NCC-Cervix-MR` | `NCC-Cervix-MR_<id>` |
+| TumorSynth 식도 (합성, 공개 데이터로 생성) | 공개 | `TumorSynth-Esophagus` | `PUBLIC_TumorSynth-Esophagus_<id>` |
 
 | 나쁜 예 | 이유 |
 | --- | --- |
 | `TCIA_THX_CT_LUNG1_NC_LUNG1-233` | 데이터셋명이 없어 무엇인지 알 수 없음 (이전 규칙) |
 | `NSCLC_Radiomics_LUNG1-233` | 데이터셋명에 언더스코어 |
 | `Decathlon-Task03_liver_12` | Task 번호로는 내용을 알 수 없음 |
+| `NSCLC-Radiomics_LUNG1-233` (v1.1 이후 새 반입) | 공개 데이터인데 `PUBLIC_` 이 없음 |
+| 데이터셋명 `PUBLIC-Lung` 또는 기관 코드 `PUBLIC` | `PUBLIC` 은 예약어 |
 
 ## 8. 절차와 변경 금지
 
@@ -110,7 +120,7 @@
 3. 플랫폼이 이 규칙으로 ID를 검사한다. 규칙에 맞지 않으면 반입이 시작되지 않는다.
 4. 먼저 한 케이스를 로컬 SCP로 보내 확인한 뒤, 승인하면 Central로 보낸다.
 
-- **Central로 보낸 뒤에는 데이터셋명과 환자 ID를 바꾸지 않는다.** 로컬 SCP 시험 전송 단계에서는 바꿀 수 있다.
+- **Central로 보낸 뒤에는 데이터셋명과 환자 ID를 바꾸지 않는다.** 로컬 SCP 시험 전송 단계에서는 바꿀 수 있다. v1.1도 Central에 있는 데이터는 바꾸지 않는다 (AMOS 2022는 `AMOS_ABD_MRCT_PUB_…` 그대로). 로컬 SCP로만 시험 전송한 공개 데이터셋은 `PUBLIC_` ID로 다시 보낸다.
 - 폐기·통합·분할할 때도 이름은 기록에 그대로 남긴다.
 
 이전 규칙(v0.1~v0.6, `<출처코드>_<부위>[_<modality>][_<하위종별>]`)은 2026-12-07에 폐기되었고, 기존 prefix를 해석할 때만 Notion 페이지 맨 아래 토글에서 참고한다.

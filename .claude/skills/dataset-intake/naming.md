@@ -1,19 +1,31 @@
-# Naming: dataset name, PatientID, PatientName (policy v1.0)
+# Naming: dataset name, PatientID, PatientName (policy v1.1)
 
-This is the naming policy **v1.0, in force since 2026-12-07** (CONTRACT §136, D443). The master copy is the Notion
+This is the naming policy **v1.1, in force since 2026-12-08** (CONTRACT §136 and §136.1, D443, D448). v1.1 adds the
+`PUBLIC_` prefix for public data; everything else is v1.0 of 2026-12-07. The master copy is the Notion
 page "04-1. Data prefix 규칙" (https://app.notion.com/p/36839514d38180d3a8d3e2b242549e68). The platform's copy is
 `docs/POLICY.md`, and the DataOps web shows it on the 정책 page. If this file and Notion differ, Notion is right.
 
 ## PatientID
 
 ```
-<DatasetName>_<original case ID>
+public data:    PUBLIC_<DatasetName>_<original case ID>
+in-house data:  <DatasetName>_<original case ID>
 ```
 
-- Example: `NSCLC-Radiomics_LUNG1-233`.
+- Examples: `PUBLIC_NSCLC-Radiomics_LUNG1-233`, `PUBLIC_MSD-Heart_la_003` (public); `SMC-Esophagus_0001`,
+  `YCC-HNN_0001` (in-house).
+- Why the prefix: a PACS or OncoStudio patient list is searched by PatientID only, and the database field "source"
+  is not visible there. Searching `PUBLIC_*` lists all public data; everything else is in-house.
+- **Public** = obtained from a public source (TCIA, challenges, Zenodo, figshare, Decathlon …), whatever its licence;
+  a synthetic set built from public data is public too. **In-house** = hospital or company data, whose name is
+  `<institution code>-<content>`.
+- The system decides public / in-house from the dataset name (an institution code at the front means in-house) and
+  adds `PUBLIC_` itself. **Never write `PUBLIC` into `dataset.dataset_name`.** `PUBLIC` (any case) is reserved: it is
+  neither a dataset name nor an institution code.
 - PatientName is the same string as PatientID.
-- The whole ID is at most 64 characters (DICOM LO).
-- The **first** underscore separates the dataset name from the case ID. That is why a dataset name has no underscore.
+- The whole ID, `PUBLIC_` included, is at most 64 characters (DICOM LO).
+- Reading an ID: a leading `PUBLIC_` is dropped first; then the **first** underscore separates the dataset name from
+  the case ID. That is why a dataset name has no underscore.
 - Source, region, modality and licence are **not** part of the ID. They are database fields.
 
 ## Dataset name
@@ -51,8 +63,8 @@ the user switches it on (U292).
 
 | Tag | Value |
 |---|---|
-| (0010,0020) PatientID, (0010,0010) PatientName | `<DatasetName>_<original case ID>` |
-| (0012,0020) Clinical Trial Protocol ID | the dataset name |
+| (0010,0020) PatientID, (0010,0010) PatientName | `PUBLIC_<DatasetName>_<original case ID>` (public) or `<DatasetName>_<original case ID>` (in-house) |
+| (0012,0020) Clinical Trial Protocol ID | the dataset name (no `PUBLIC_`) |
 | (0012,0021) Clinical Trial Protocol Name | the dataset's full title |
 | (0012,0010) Clinical Trial Sponsor Name | the source: the provider or repository, e.g. `TCIA` |
 | (0012,0040) Clinical Trial Subject ID | the original case ID |
@@ -74,7 +86,7 @@ Curator) confirms the name and registers it (`python -m dataops name-register`).
 
 ## Never renamed
 
-- Prefixes given before 2026-12-07, and anything already in Central, keep their IDs. For example, AMOS 2022 stays
+- Prefixes given before 2026-12-07, and anything already in Central, keep their IDs (v1.1 renames nothing in Central). For example, AMOS 2022 stays
   `AMOS_ABD_MRCT_PUB_…`.
 - A name may still change while a dataset has only been piloted to a local SCP. After a Central send it never
   changes.

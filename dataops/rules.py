@@ -1,8 +1,8 @@
 """The intake rules shared by the code and the analysis agent: the `dataset-intake` skill.
 
 The skill (.claude/skills/dataset-intake) holds the naming policy, vocabulary and layout recipes as text for the
-agent, and codes.json as data for the code, so both read one copy. The master copy of the naming policy (v1.0,
-2026-12-07: PatientID = <DatasetName>_<original case ID>, CONTRACT §136) is the Notion page "04-1. Data prefix 규칙";
+agent, and codes.json as data for the code, so both read one copy. The master copy of the naming policy (v1.1,
+2026-12-08: PatientID = [PUBLIC_]<DatasetName>_<original case ID>, CONTRACT §136 + §136.1) is the Notion page "04-1. Data prefix 규칙";
 docs/POLICY.md is the platform's copy; codes.json says which version it copies.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ SKILL_NAME = "dataset-intake"
 SKILL_DIR = Path(__file__).resolve().parents[1] / ".claude" / "skills" / SKILL_NAME
 CODES = json.loads((SKILL_DIR / "codes.json").read_text(encoding="utf-8"))
 RULES_VERSION = CODES["rules_version"]
-INSTITUTIONS = dict(CODES["institutions"])            # policy v1.0 (§136): <institution code>-<content> names
+INSTITUTIONS = dict(CODES["institutions"])            # policy v1.1 (§136): <institution code>-<content> names (in-house); "PUBLIC" reserved
 # the retired v0.x prefix rule: only to check plans made before 2026-12-07 (plan.prefix_problems)
 LEGACY = CODES["legacy_prefix_rule"]
 PREFIX_RULE = re.compile(LEGACY["prefix_pattern"])

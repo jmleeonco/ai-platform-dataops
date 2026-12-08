@@ -1,6 +1,6 @@
 ---
 name: dataset-intake
-description: Rules for reading a medical imaging dataset folder before it is ingested. Covers the naming policy v1.0 (PatientID = PatientName = `<DatasetName>_<original case ID>`, the dataset-name rules, the four Clinical Trial header tags; source / licence / region / modality are DB fields, not part of the ID), the license and ROI vocabulary, and the folder layout recipes (how each known layout maps to sources, subject keys, modalities and label pairing, and which layouts the pipeline cannot convert yet). Use it when analysing a dataset folder (the DataOps analysis agent loads it for every run), when choosing or checking a dataset name, or when someone asks how a dataset will be named or read.
+description: Rules for reading a medical imaging dataset folder before it is ingested. Covers the naming policy v1.1 (PatientID = PatientName = `PUBLIC_<DatasetName>_<original case ID>` for public data, `<DatasetName>_<original case ID>` in-house; the dataset-name rules, the four Clinical Trial header tags; source / licence / region / modality are DB fields, not part of the ID), the license and ROI vocabulary, and the folder layout recipes (how each known layout maps to sources, subject keys, modalities and label pairing, and which layouts the pipeline cannot convert yet). Use it when analysing a dataset folder (the DataOps analysis agent loads it for every run), when choosing or checking a dataset name, or when someone asks how a dataset will be named or read.
 ---
 
 # Dataset intake
@@ -9,9 +9,9 @@ This skill gives the rules. Code still checks the result: `dataops/spec.py` chec
 `dataops/plan.py` (`validate_plan`, with `dataops/naming.py`) refuses a plan that breaks a rule. So write
 proposals the code will accept rather than ones that only look plausible.
 
-The master copy of the naming policy (v1.0, 2026-12-07, CONTRACT §136) is in Notion. This skill holds a copy, and
+The master copy of the naming policy (v1.1, 2026-12-08, CONTRACT §136 + §136.1) is in Notion. This skill holds a copy, and
 the platform's copy is `docs/POLICY.md` (the 정책 page of the DataOps web):
-- "04-1. Data prefix 규칙" (v1.0; the retired v0.x prefix rule is in a toggle there):
+- "04-1. Data prefix 규칙" (v1.1; the retired v0.x prefix rule is in a toggle there):
   https://app.notion.com/p/36839514d38180d3a8d3e2b242549e68
 - Data List (every existing name and earlier prefix, legacy ones included):
   https://app.notion.com/p/oncosoft/22c39514d38180119556c5bad536aaf3
@@ -21,7 +21,7 @@ If this copy and Notion disagree, Notion is right; update `codes.json`, `naming.
 ## Two jobs
 
 1. **Name the dataset.** Read [naming.md](naming.md). It covers the dataset name, the case ID and the
-   PatientID/PatientName format `<DatasetName>_<original case ID>`.
+   PatientID/PatientName format `PUBLIC_<DatasetName>_<original case ID>` (public) or `<DatasetName>_<original case ID>` (in-house); the system adds `PUBLIC_`.
    For the license tier and the ROI category, read [vocabulary.md](vocabulary.md).
 2. **Read the folder layout.** Read [layouts.md](layouts.md). Recognise which of the known layouts the
    folder uses, then express it in the proposal fields: sources and roles, `subject_pattern`,

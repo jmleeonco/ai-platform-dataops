@@ -92,7 +92,7 @@ folders as sources and describe the naming scheme generically instead, e.g. "<ì
 
 The rules are in the dataset-intake skill: invoke it first (Skill tool), then read the files it points to
 (naming.md, layouts.md, vocabulary.md, codes.json in .claude/skills/dataset-intake/ of your working directory).
-They define the dataset name and PatientID format (policy v1.0: <DatasetName>_<original case ID>), the license, how each folder layout maps to the proposal fields
+They define the dataset name and PatientID format (policy v1.1: PUBLIC_<DatasetName>_<original case ID> for public data, <DatasetName>_<original case ID> for in-house data; the system adds PUBLIC_ from the dataset name, you never write it into dataset_name), the license, how each folder layout maps to the proposal fields
 and which layouts cannot be converted yet. Set rules_version to the value in codes.json.
 
 Output language: summary_ko (3-8 sentences), description, findings and questions in Korean; findings are short

@@ -76,8 +76,8 @@ def _s1(run: Run, plan: dict, scan: dict, counts: dict) -> dict:
         ["상업적 이용", ds.get("commercial_use")],
         ["인용", a.get("citation")],
         ["설명", ds.get("description")],
-        *([["데이터셋명 (정책 v1.0)", ds.get("dataset_name")], ["전체 제목 · 출처", f"{ds.get('title') or '-'} · {ds.get('source') or '-'}"],
-           ["데이터셋명 규칙 (정책 v1.0, §136)", _join(naming.name_problems(ds.get("dataset_name"))) or "맞음"]]
+        *([["데이터셋명 (정책 v1.1)", ds.get("dataset_name")], ["공개 / 사내 · PatientID 형식", f"{ds.get('origin') or naming.origin_of(ds.get('dataset_name'))} · {naming.patient_id(ds.get('dataset_name') or '', '<케이스 ID>', ds.get('origin'))}"], ["전체 제목 · 출처", f"{ds.get('title') or '-'} · {ds.get('source') or '-'}"],
+           ["데이터셋명 규칙 (정책 v1.1, §136)", _join(naming.name_problems(ds.get("dataset_name"))) or "맞음"]]
           if ds.get("dataset_name") else
           [["PatientID 접두어 (이전 규칙)", ds.get("patient_id_prefix")],
            ["접두어 규칙 (v0.6, 2026-12-07 이전)", _join(prefix_problems(ds.get("patient_id_prefix"), ds.get("commercial_use")))

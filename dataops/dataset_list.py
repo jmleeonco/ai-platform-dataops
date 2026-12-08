@@ -448,10 +448,10 @@ def registered_name(row: dict, names: list[dict]) -> dict | None:
 
 
 def patient_id_form(row: dict) -> str:
-    """What a PatientID of this dataset looks like: <registered name>_<case ID> (policy v1.0), else the earlier
-    prefix, else nothing yet."""
+    """What a PatientID of this dataset looks like: [PUBLIC_]<registered name>_<case ID> (policy v1.1, PUBLIC_ for
+    public data), else the earlier prefix, else nothing yet."""
     if row.get("reg"):
-        return f"{row['reg']['name']}_<원래 케이스 ID>"
+        return naming.patient_id(row["reg"]["name"], "<원래 케이스 ID>", row["reg"].get("origin"))
     if row["prefixes"]:
         return f"{row['prefixes'][0]}_<케이스> (이전 접두어)"
     return ""

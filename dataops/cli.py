@@ -192,7 +192,7 @@ def main(argv=None) -> int:
     cs.add_argument("--max-rate", type=float, default=1000.0, help="directory entries per second (default 1000)")
     cs.add_argument("--by", default="cli")
     sub.add_parser("catalog-report", help="catalogue counts and list-vs-scan differences")
-    nc = sub.add_parser("name-check", help="check a dataset name against the naming policy v1.0 (§136)")
+    nc = sub.add_parser("name-check", help="check a dataset name against the naming policy v1.1 (§136, §136.1)")
     nc.add_argument("name")
     nr = sub.add_parser("name-register", help="register a dataset name (policy v1.0) with its facts and aliases")
     nr.add_argument("name")
@@ -209,9 +209,10 @@ def main(argv=None) -> int:
     sub.add_parser("names", help="list the registered dataset names")
     args = p.parse_args(argv)
     if args.cmd == "name-check":              # format only; uniqueness is checked against the DB at registration
-        from .naming import name_problems, patient_id
+        from .naming import name_problems, origin_of, patient_id
         problems = name_problems(args.name)
-        print("\n".join(problems) if problems else f"ok: PatientID = PatientName = {patient_id(args.name, '<original case ID>')}")
+        print("\n".join(problems) if problems else f"ok: {origin_of(args.name)} data, PatientID = PatientName = "
+              f"{patient_id(args.name, '<original case ID>')}")
         return 1 if problems else 0
     if args.cmd == "prefix-check":            # needs no settings or DB
         from .plan import prefix_problems

@@ -72,11 +72,12 @@ def test_one_dataset_page_metadata_header_added_cases(view):
     assert "7FE0,0010" not in hdr and "PixelData" not in hdr                        # no pixel data
     assert "모두 같음" in hdr and "시리즈마다 같은 값" in hdr                          # the value summary
     added = section(page, "added")
-    assert "정책 v1.0" in added and "CASE-001" in added and "Syn-View_CASE-001" in added
+    assert "정책 v1.1" in added and "CASE-001" in added and "PUBLIC_Syn-View_CASE-001" in added
+    assert "PUBLIC_Syn-View_&lt;원래 케이스 ID&gt;" in meta and "공개 (public)" in meta     # PatientID 형식 (v1.1)
     assert "ClinicalTrialSponsorName" in added and "TEST-REPO" in added and "꺼짐" in added
     cases = section(page, "cases")
     assert cases.count('class="dv-case"') == 2
-    src = re.search(r'data-src="(/tables/ds/[^"]+/case\?c=Syn-View_CASE-001[^"]*)"', cases).group(1).replace("&amp;", "&")
+    src = re.search(r'data-src="(/tables/ds/[^"]+/case\?c=PUBLIC_Syn-View_CASE-001[^"]*)"', cases).group(1).replace("&amp;", "&")
     frag = client.get(src)
     assert frag.status_code == 200 and frag.text.count('class="dv-series"') == 1
     hsrc = re.search(r'data-src="(/tables/ds/[^"]+/header\?series=[^"]+)"', frag.text).group(1).replace("&amp;", "&")

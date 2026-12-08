@@ -216,6 +216,18 @@ def build_plan(inv: dict, dataset: dict, run_id: str, options: dict | None = Non
     return normalized
 
 
+def internal_root(input_root: str | None) -> bool:
+    """Is the input folder under an internal-data root (hospital / in-house data)? The roots of the environment
+    (DATAOPS_INTERNAL_ROOTS), as jobs.is_internal reads them from the settings."""
+    if not input_root:
+        return False
+    from .config import INTERNAL_ROOTS
+    import os
+    roots = [r for r in (os.environ.get("DATAOPS_INTERNAL_ROOTS") or ":".join(INTERNAL_ROOTS)).split(":") if r]
+    root = Path(input_root)
+    return any(root == Path(r) or root.is_relative_to(Path(r)) for r in roots)
+
+
 def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
     """Return (plan with derived identities recomputed, blocking errors)."""
     errors: list[str] = []
@@ -227,9 +239,14 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
         errors.append(str(e))
         return plan, errors
     v1 = naming.is_v1(plan)
-    if v1:          # policy v1.0 (§136): <DatasetName>_<original case ID>; the old prefix rule no longer applies
-        prefix = plan["dataset"]["dataset_name"]
-        errors += naming.name_problems(prefix)
+    if v1:          # policy v1.1 (§136 + §136.1): [PUBLIC_]<DatasetName>_<original case ID>; the old prefix rule no longer applies
+        name = plan["dataset"]["dataset_name"]
+        origin = plan["dataset"]["origin"] = naming.origin_of(name)    # derived from the name, never typed (§136.1)
+        prefix = naming.id_prefix(name, origin)
+        errors += naming.name_problems(name)
+        if origin == "public" and (deid.enabled(plan) or internal_root(plan.get("input_root"))):
+            errors.append(f"데이터셋명 {name!r}: 사내 데이터 (내부 폴더 또는 가명화 켜짐) 이름은 <기관 코드>-<내용> 이어야 합니다"
+                          f" ({' '.join(naming.INSTITUTIONS)}) — 기관 코드가 없으면 공개 데이터로 읽혀 PUBLIC_ 이 붙습니다")
         if not plan["dataset"].get("source"):
             errors.append("dataset.source 없음 — 헤더 (0012,0010) Sponsor Name에 쓸 출처 (예: TCIA)")
         plan["case_ids"] = {}
@@ -347,7 +364,7 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
         if not isinstance(pid, str) or not pid.strip() or len(pid) > 64:
             errors.append(f"{key}: PatientID는 1..64자여야 합니다 (LAB 호환)")
         if v1 and isinstance(pid, str) and pid not in subjects.values():
-            errors += [f"{key}: {e}" for e in naming.id_problems(*naming.split_patient_id(pid))
+            errors += [f"{key}: {e}" for e in naming.id_problems(*naming.split_patient_id(pid), plan["dataset"]["origin"])
                        if "64자" not in e]                          # the length is said once, above
         if not isinstance(s.get("modality"), str) or not 1 <= len(s["modality"]) <= 16:
             errors.append(f"{key}: modality 필요")

@@ -8,11 +8,12 @@
 {%- endmacro %}
 {% macro detail_block(row, d) -%}
 <section>
-<h2>데이터셋명 · 환자 ID (<a href="{{ root }}/policy">정책 v1.0</a>)</h2>
+<h2>데이터셋명 · 환자 ID (<a href="{{ root }}/policy">정책 v1.1</a>)</h2>
 {% if row.reg %}
 <dl class="kv">
   <dt>데이터셋명</dt><dd><code>{{ row.reg.name }}</code></dd>
-  <dt>환자 ID (PatientID = PatientName)</dt><dd><code>{{ row.reg.name }}_&lt;원래 케이스 ID&gt;</code></dd>
+  <dt>공개 / 사내</dt><dd>{{ {"public": "공개 데이터 (PUBLIC_ 붙음)", "internal": "사내 데이터"}.get(row.reg.origin, "—") }}</dd>
+  <dt>환자 ID (PatientID = PatientName)</dt><dd><code>{{ row.reg.patient_id_form }}</code></dd>
   <dt>전체 제목 (0012,0021)</dt><dd>{{ row.reg.title }}</dd>
   <dt>출처 (0012,0010)</dt><dd>{{ row.reg.source }}</dd>
   {% if row.reg.aliases %}<dt>별칭 (검색용)</dt><dd>{{ row.reg.aliases|join(' · ') }}</dd>{% endif %}

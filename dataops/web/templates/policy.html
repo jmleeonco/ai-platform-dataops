@@ -13,8 +13,8 @@
 <h2>등록된 데이터셋명</h2>
 {% if names %}
 <div class="table-wrap"><table>
-<tr><th>데이터셋명</th><th>환자 ID 형식</th><th>전체 제목</th><th>출처</th><th>별칭 (검색용)</th><th>등록</th></tr>
-{% for n in names %}<tr><td><code>{{ n.name }}</code></td><td><code>{{ n.patient_id_form }}</code></td><td>{{ n.title }}</td><td>{{ n.source }}</td><td class="small">{{ n.aliases|join(' · ') }}</td><td class="small">{{ n.registered_by or '' }} {{ (n.registered_at|string)[:10] }}</td></tr>{% endfor %}
+<tr><th>데이터셋명</th><th>공개 / 사내</th><th>환자 ID 형식</th><th>전체 제목</th><th>출처</th><th>별칭 (검색용)</th><th>등록</th></tr>
+{% for n in names %}<tr><td><code>{{ n.name }}</code></td><td>{{ {"public": "공개", "internal": "사내"}.get(n.origin, "—") }}</td><td><code>{{ n.patient_id_form }}</code></td><td>{{ n.title }}</td><td>{{ n.source }}</td><td class="small">{{ n.aliases|join(' · ') }}</td><td class="small">{{ n.registered_by or '' }} {{ (n.registered_at|string)[:10] }}</td></tr>{% endfor %}
 </table></div>
 {% elif names_error %}<p class="muted">등록 목록을 읽지 못했습니다: {{ names_error }}</p>
 {% else %}<p class="muted">아직 등록된 데이터셋명이 없습니다.</p>{% endif %}

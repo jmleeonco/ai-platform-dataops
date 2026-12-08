@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from . import naming
 from .util import RUN_ID_RE, now_iso, read_json, sha256_json, write_json
 
 # Browser flow:  ANALYZING -> PLANNED/NEEDS_INPUT -> PILOT_READY -> PILOT_SENT -> APPROVED -> PREPARED
@@ -136,8 +137,10 @@ def list_runs(runs_dir: Path) -> list[dict]:
             plan = read_json(d / "plan.json", {}) or {}
             meta["dataset_name"] = (plan.get("dataset") or {}).get("name")
             ds = plan.get("dataset") or {}
-            # policy v1.0 (§136): the registered dataset name heads the PatientID where a plan has one
-            meta["patient_id_prefix"] = ds.get("dataset_name") or ds.get("patient_id_prefix")
-            meta["naming"] = "v1.0" if ds.get("dataset_name") else ("prefix" if ds.get("patient_id_prefix") else None)
+            # policy v1.1 (§136, §136.1): [PUBLIC_]<dataset name> heads the PatientID where a plan has a name
+            meta["patient_id_prefix"] = ((naming.id_prefix(ds["dataset_name"], ds.get("origin")) if ds.get("origin")
+                                          else ds["dataset_name"]) if ds.get("dataset_name") else ds.get("patient_id_prefix"))
+            meta["naming"] = (("v1.1" if ds.get("origin") else "v1.0") if ds.get("dataset_name")
+                              else ("prefix" if ds.get("patient_id_prefix") else None))
             out.append(meta)
     return out

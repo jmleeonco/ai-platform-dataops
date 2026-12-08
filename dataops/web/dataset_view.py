@@ -365,10 +365,12 @@ def register_dataset_view(app, settings, page, db_conn, lists):
         add("전체 제목", reg.get("title") or plan_ds.get("title") or plan_ds.get("name") or row["name"])
         add("목록 이름", ", ".join(e["name"] for e in ents) if ents else None)
         add("별칭", reg.get("aliases"))
-        add("이전 접두어", sorted(set(row["prefixes"]) | {i["dataset"].get("patient_id_prefix") for i in infos
-                                                   if i["dataset"].get("patient_id_prefix")}))
-        add("PatientID 형식", dl.patient_id_form(row) or (naming.patient_id(reg["name"], "<원래 케이스 ID>")
-                                                       if reg.get("name") else None))
+        dname = reg.get("name") or plan_ds.get("dataset_name")
+        add("이전 접두어", sorted((set(row["prefixes"]) | {i["dataset"].get("patient_id_prefix") for i in infos
+                                                    if i["dataset"].get("patient_id_prefix")}) - {dname}))
+        origin = reg.get("origin") or (naming.origin_of(dname) if dname else None)
+        add("공개 / 사내", f"{naming.ORIGIN_KO[origin]} ({origin}) — 데이터셋명에서 정해짐, 정책 v1.1" if origin else None)
+        add("PatientID 형식", naming.patient_id(dname, "<원래 케이스 ID>", origin) if dname else dl.patient_id_form(row))
         add("출처", reg.get("source") or plan_ds.get("source") or dst.source_of(row))
         link = row.get("link") or plan_ds.get("source_url") or next(
             (d.get("source_url") for d in row["datasets"] if d.get("source_url")), None)
@@ -550,7 +552,9 @@ def register_dataset_view(app, settings, page, db_conn, lists):
                     replaced.append((rel, k, old))
             events = [e for e in (info["meta"].get("events") or []) if e.get("event")][-40:]
             out.append({"run": info["id"], "status": info["meta"].get("status"), "v1": v1,
-                        "naming": "정책 v1.0 — <데이터셋명>_<원래 케이스 ID>" if v1 else
+                        "naming": ("정책 v1.1 — PUBLIC_<데이터셋명>_<원래 케이스 ID> (공개 데이터)" if ds.get("origin") == "public"
+                                   else "정책 v1.1 — <데이터셋명>_<원래 케이스 ID> (사내 데이터)" if ds.get("origin")
+                                   else "정책 v1.0 — <데이터셋명>_<원래 케이스 ID>") if v1 else
                         f"이전 접두어 규칙 — {ds.get('patient_id_prefix') or '-'}_<케이스>",
                         "ids": sorted(ids)[:200], "n_ids": len(seen), "case_map": {} if deid.get("enabled") else (plan.get("case_ids") or {}),
                         "tags": tags, "deid": deid.get("enabled", False), "deid_profile": deid.get("profile"),
