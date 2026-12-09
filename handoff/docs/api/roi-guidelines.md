@@ -7,8 +7,8 @@ right — report it to the platform owner.
 ## What this is
 
 The hub keeps one contouring guideline per **ROI** (e.g. `Liver`) and **language** (`en`, `ko`). People read them at
-`https://platform.oncosoft.io/roi-catalog` (Guidelines view). Any signed-in account may edit them: in the page, or
-through this API with a personal token.
+`https://platform.oncosoft.io/roi-catalog` (Guidelines view) — reading needs no login there (CONTRACT §137). Any
+signed-in account may edit them: in the page, or through this API with a personal token (this API always needs one).
 
 A ROI page has three parts. Only the second can be changed here:
 

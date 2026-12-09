@@ -73,6 +73,14 @@
   every other <code>/ui/api</code> route answers 401 without a session (<code>tests/test_public_view_v155.py</code> walks them all). Every signed-in account, labelers
   included, sees the public set as well. The earlier public overview page (D76: project progress bars, releases, pipeline pin) is retired; its
   route <code>GET /ui/api/public/overview</code> stays one version, unused (since v1.61 its <code>releases</code> are released bundles only).</p>
+  <p id="public-137">v2.x §137 (U328, D451; S-GUIDE-PUBLIC, W-GUIDE-PUBLIC) — <b>the ROI contouring guidelines without a login</b>:
+  ROI 카탈로그's 가이드라인 / Guidelines view (<code>/roi-catalog/guidelines</code>, <code>/roi-catalog/guidelines/&lt;roi&gt;[?lang=ko]</code>)
+  joins the public set (<code>web/src/lib/publicview.js</code> <code>isPublicPath</code>) and its entry shows in the view switch for an
+  anonymous visitor. Read-only (<code>web/src/lib/roiguide.js</code> <code>guideAccess</code>): the list, a ROI's text and figures in
+  English and Korean; no Edit, History / Restore, new page or agent box, no editor name (the revision line reads <code>rev n · at</code>),
+  a "Read-only — Sign in" line that returns to the page. The read routes behind it (<code>GET /ui/api/roi-guidelines…</code>) answer an
+  anonymous caller as a labeler, without account names; every write still needs a session or a token. Everything else is as above: the
+  Catalog view and the §72 public pages stay public, every other page sends the visitor to the login.</p>
   <p id="release-flow-roles">v1.61 §77.4 (S52): the proxy's <code>releases/*</code> is open to <b>every signed-in scope</b>, labelers included,
   on every path and method (upload, analyze, create, mark released, withdraw, zips), forwarded as the person — a labeler as
   <code>X-Hub-Role: general</code> with their own username, not as <code>public</code>; without a session only the release list
