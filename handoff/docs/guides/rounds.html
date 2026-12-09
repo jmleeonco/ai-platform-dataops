@@ -428,6 +428,10 @@
 </section>
 
 <section id="record">
+  <p id="round-train-deploys"><b>S-DEPLOY-ALL (U336, §97.1):</b> a round's training job (<i>Train</i> on a round, or the
+  automatic one) deploys like every training job — <code>deploy.enabled</code> on under the project's name with the
+  version the product assigns (the last number), unless the round's policy says <code>deploy.enabled</code> false; a login
+  below lead never deploys (D330).</p>
   <h2>What is recorded, and where</h2>
   <div class="tbl"><table><thead><tr><th>Record</th><th>Key</th><th>Written by</th></tr></thead><tbody>
   <tr><td><code>labeling_round</code> (state, seed, quotas, source model, jobs, metrics)</td><td><code>(project_id, n)</code></td><td>hub</td></tr>

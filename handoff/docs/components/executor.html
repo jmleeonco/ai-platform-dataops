@@ -57,7 +57,16 @@
   that sends no <code>deploy.enabled</code> deploys (until v1.88 it deployed only when it named a model);
   <code>deploy.enabled: false</code> still strips the step. The hub sends the switch with every such body (prod jobs
   84–98 all did), so the change reaches jobs the wizard or a pipeline leaves on. Running and finished jobs keep the
-  graph they were created with; one that finished without a deploy step is not deployed retroactively. Refused at creation, not after the training: an empty name, version or memo
+  graph they were created with; one that finished without a deploy step is not deployed retroactively.
+  <span id="deploy-default-fill"><b>Filled by the executor</b> (U336, D457, E-DEPLOY-DEFAULT): with the switch on or absent,
+  <code>jobs.fill_job_deploy</code> fills an empty <code>deploy.model_name</code> (the job's project code, else
+  <code>cohort.base.name</code>; only a name <code>deploy_model.sh</code> takes, <code>[A-Za-z0-9_]</code>), an empty
+  <code>deploy.version</code> (<code>next_deploy_version</code>: the highest <code>A.B.C</code> folder under
+  <code>&lt;deploy root&gt;/models/&lt;name&gt;</code> and the targets of this executor's live jobs, with C + 1;
+  <code>0.0.0</code> when none) and an empty memo; the run's <code>params.deploy_filled</code> lists what it filled. What a
+  body sends is kept, so the hub's own fill wins; versions the hub reserves but has not yet sent are not seen here.
+  Test: <code>tests/test_deploy_default.py::test_a_submit_without_the_deploy_parameter_resolves_to_deploy_on</code>.</span>
+  Refused at creation, not after the training: an empty name, version or memo
   (<code>422</code>), a version that exists (<code>409 deploy_version_exists</code>), a person's own token without the
   deploy role (<code>403</code>; the hub's <code>app:hub</code> decides for its presser). The stage runs only when every
   earlier stage succeeded — the evaluation included — does what <code>POST /jobs/{id}/deploy</code> does (the same

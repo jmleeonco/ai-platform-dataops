@@ -657,7 +657,26 @@
   <tr><td><code>latest_package</code></td><td>the newest <b>released</b> standard package that contains the ROI — state
   <code>released</code>, or <code>superseded</code> (it shipped: an ROI last shipped in 1.5.0 shows 1.5.0); candidates, withdrawn
   and customer builds do not count; <code>versions</code> keeps the full list and <code>latest</code> the newest folder of any state</td></tr>
+  <tr><td><code>metrics_source</code>, <code>held_out</code> (U333 A-METRIC-GAPS, 2026-12-09)</td><td><code>deployed</code> = the numbers
+  come from the package profile's deployed data; <code>held_out</code> = the deployed data has no reference for the ROI (N 0) and
+  the numbers come from the model's own held-out reference set (<code>metrics_data_version</code> = the set name);
+  <code>held_out{set, n, dsc_mean, dsc_sd, hd95_mean, hd95_sd, cases, patients, source}</code> is on every row whose model has
+  such a set. A value from the deployed data is never replaced. Same fields on <code>deployed_models[]</code> entries</td></tr>
   </tbody></table></div>
+  <p id="held-out-sets"><b>Held-out reference sets (U333, orchestrator decision (a)).</b> <code>app/spec/held_out.py</code> reads
+  the standard <code>calculate.py</code> results in <code>RA_RESEARCH_DIR/&lt;model&gt;/&lt;mv&gt;/&lt;set&gt;/out/VALID</code>
+  (+ <code>selection.json</code>: split, cases, patients) and applies them to the rows of every profile reply
+  (<code>spec/profile/*</code> JSON and page, through <code>profile_body_context</code>) and to the catalogue numbers: a row with N 0
+  or no DSC takes <code>dsc_mean</code>/<code>dsc_sd</code>/<code>hd95_mean</code>/<code>hd95_sd</code>/<code>n</code> from the set,
+  <code>metrics_source: held_out</code>, <code>deployed_n: 0</code>; the page marks it (badge <i>held-out n=…</i>). The CSV keeps
+  the raw profile.
+  Sets on prod: CrossRegional 2.1.2 × <code>bm-research-v2</code> (Bone_Marrow, 6 CT series of 2 patients, the experiment's own
+  valid split), Prostate 2.0.0 × <code>pb-research-total</code> (PenileBulb, 20 items of the experiment Prostate_Total's valid
+  split) and TotalVessels 2.0.0 × <code>tv-inhouse-valid14</code> (V_Venacava_S, the TotalVessels project's 14 in-house
+  validation series of 12 patients, A-TV-EVAL2's stored results, V_Venacava_S rows only; U340): TotalVessels data 2.0.0's own
+  validation masks lack the channel (18 of the research run's 20 channels, Atrial_Appendage_L and V_Venacava_S missing), a
+  defect of that data version for its producer. The RA / Certification workbooks read the same sets through their own
+  research path (<code>ra_template.topup_cases</code>). Report <code>/mnt/ljm/reports/metric_gaps_u333/REPORT.md</code>.</p>
   <p>Nothing existed under other names: <code>roi/best-metrics</code> is the <i>best</i> evaluation of any model, not the deployed
   model's. The <code>/roi</code> reply stays a kept snapshot (A24) and follows the profile's cache; published in
   <code>openapi.json</code> (<code>/roi</code> schema <code>catalog.rows[]</code>, block <code>x-catalog-numbers</code>).</p>

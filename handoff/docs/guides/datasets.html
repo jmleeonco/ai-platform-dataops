@@ -253,6 +253,12 @@
 </section>
 
 <section id="gotchas">
+  <p id="model-names"><b>Model names (S-NAMES, U338, §97.1).</b> A model reads by its name — the official model name of the
+  model store, else the project's name it was trained for (<i>Thoracic_LN</i>) — never by the executor's key made of its
+  class names (<i>1R_1L_2R_2L_3A_3P_4R_4L_5_6_7_8_9R_9L_10</i>). The model lists (<code>GET /ui/api/registry/models</code>,
+  <code>GET /api/v1/models</code>) carry the name in <code>family</code> and the key, when the executor sent one, in
+  <code>model_key</code> — a technical id for a tooltip; evaluations and dataset versions likewise
+  (<code>model_family</code> / <code>model_key</code>). See <a href="../components/hub.html#s-names">hub S-NAMES</a>.</p>
   <h2>What can go wrong</h2>
   <div class="note warn"><b>Many unresolved samples</b><span>Deployed splits name patients, not series; they resolve once the series is known to the hub (C-FIND/header sync) or ai-pipeline sends per-sample meta.</span></div>
   <div class="note warn"><b>A version is not deployable</b><span>ai-pipeline's bundle validation failed (e.g. an image read error); see its validation page.</span></div>

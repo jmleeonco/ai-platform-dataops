@@ -254,10 +254,20 @@
   20 or more samples in 90 days, else the platform median) summed over the project's target ROIs — more ROIs, more time — times
   an overhead factor (the review / open / save time measured around the drawing); divided by a labeler's measured active
   seconds per working day times the labelers who delivered on the project in the last 14 days; the result in working days
-  (Mon–Fri) is the labeling end; <b>training + validation + deploy is counted as one week</b> after it. Rows without a goal
+  (Mon–Fri) is the labeling end; <b>Training is counted as 7 calendar days after it, then Validation 7 more</b> (the release
+  two weeks after the labeling end — S-ROADMAP-2W, <a href="#roadmap-two-weeks">below</a>; was one week for both). Rows without a goal
   have no estimate and say so. The estimate is drawn dotted where no plan exists and never overwrites a plan; a lead's
   <i>Adopt estimate</i> turns it into one (a logged plan change). <code>GET /ui/api/roi-board/estimate-basis</code> shows the
   live figures; hub S55 (route), web W44 (views, bars, popup).</p>
+  <p id="roadmap-two-weeks"><b>S-ROADMAP-2W (U337, D458; amends §81.1's one week).</b> The estimate's dates per row:
+  <code>training_end_est</code> = <code>labeling_end_est</code> + 7 calendar days (Training), <code>release_est</code> =
+  <code>training_end_est</code> + 7 calendar days (Validation). A row in <b>Training</b> counts both weeks from its running
+  job's start (else today). A row in <b>Validating</b> keeps what was measured — <code>labeling_end_est</code> = the day the
+  goal was reached (<code>dates.training_started</code>), <code>training_end_est</code> = the day validation started
+  (<code>dates.validating_started</code>, else today) — and is released 7 days after the training end, never before today. A
+  released row's next version estimates like Labeling. The measured <code>dates</code> are never rewritten. The timeline
+  draws Training from the labeling end to <code>training_end_est</code> and Validating from there to <code>release_est</code>
+  (labeling-web W-ROADMAP-2W); no new field.</p>
   <p id="roadmap-estimates-hub"><b>Hub (S55).</b> The drawing seconds come from the app's per-ROI record of each saved
   label (<code>roi_stats</code>); an ROI the labeler did not touch records none and is counted at its median when the
   overhead is measured, so the overhead is the time around the drawing of every ROI a label holds (2.7× on 2026-11-09).
@@ -277,8 +287,14 @@
   in progress (labeling, training, validating) · released; <i>Sort</i> release date (the plan's, else ≈ the estimate's) ·
   progress · name · stage; <i>Density</i> comfortable · compact; Week | Month as before. The choices stay in the address
   (<code>?group=project&amp;show=progress&amp;sort=name&amp;density=compact</code>) and in this browser. Where a row has no plan
-  dates the timeline draws the estimate dotted — Labeling to the expected labeling end, then one week <i>Training ·
-  Validating · Deploy</i> — and an outlined diamond at the expected release; hovering it reads <i>estimated: n items left ×
+  dates the timeline draws the estimate dotted — Labeling to the expected labeling end, then (§141, W-ROADMAP-2W) a
+  <i>Training</i> week to <code>training_end_est</code> and a <i>Validating</i> week to <code>release_est</code>, each in its
+  stage colour (the former single <i>Training · Validating · Deploy</i> segment and its legend swatch are gone) — and an
+  outlined diamond at the expected release; a stage already behind today draws nothing estimated. The plan dialog reads
+  <i>labeling ends ≈ · training ends ≈ · release ≈</i>; <i>Adopt estimate</i> sets the Training milestone to the Training
+  week's end (validating and the release to <code>release_est</code>). The Stages help (?) states the policy — <i>After
+  labeling: 1 week Training, then 1 week Validation</i> — also for a visitor without a login, who cannot read the live
+  figures; hovering it reads <i>estimated: n items left ×
   r ROIs ≈ h h of drawing ÷ l labeler(s) · basis project | platform</i>, then the goal it rests on (W44b) — <i>goal:
   plan target n</i>, <i>project goal n</i> or <i>all n project items</i> (also under the table's ≈ date). A released ROI whose project still labels
   (W44c, <code>next_version</code>) keeps its green diamond and draws the next version's estimate after today, its tooltip
@@ -385,6 +401,21 @@
   BileDuct_Common (20 rows). The stage counts, percentages and the timeline's weeks follow the rows that remain; the line
   under the board counts the others and links the ROI 카탈로그. Hidden projects are still on <b>프로젝트</b>; the
   <b>요청</b> tab and the ROI 카탈로그 are unchanged.</p>
+  <p id="roadmap-unreleased"><b>Every model not yet released (W-ROADMAP-UNREL, U331, CONTRACT §139, D454, 2026-12-09;
+  amends the paragraph above).</b> Work on an ROI that already has a packaged model is still unreleased work when an open
+  project does it — a modification, a relabel or a next version. So a row stays on the roadmap when its ROI × modality
+  has no packaged model <b>or</b> an open project (ongoing / future, not finished) works on it, and every open project's
+  card shows all its ROIs. PELVIC_P, CT-A(BagBowel), CT-P(BagBowel), NCABD_P, Sacrum_New and TotalVessels_New are listed
+  again, each row with the stage the hub gives it. Finished and released work stays off (§133); an ROI with a packaged
+  model and no open project stays in the ROI 카탈로그 only.</p>
+  <p id="roadmap-progress"><b>Only work under way (W-ROADMAP-PROG, U339, CONTRACT §139.1, 2026-12-09; amends the paragraph
+  above).</b> A row whose stage is <i>Released</i> is drawn in no view — table, timeline, groups, cards — also inside an
+  open project (on 2026-12-09 that took 11 rows off: Inner_Bladder, Prostate and seven more in PELVIC_P, Clavicle_L / _R in
+  TotalVessels_New). A ROI × modality with a packaged model is drawn only while an open project works on it <b>and</b> its
+  stage is Labeling, Training or Validating — so a packaged ROI an open project has not started (e.g. Liver in NCABD_P) is
+  off too; ROIs without a packaged model show as before (planned, not started, on hold). The stage is the hub's: a released
+  ROI whose next version is under way gets Labeling / Training / Validating from the hub and is drawn. A project left
+  with no row has no group and no card; a card's ROI chips are the rows drawn. On prod that is 46 rows instead of 66.</p>
 </section>
 
 <section id="release-notes-customers">

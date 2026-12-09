@@ -961,6 +961,29 @@
   <a href="releases.html#model-versions">releases</a>) — see
   <a href="../components/hub.html#s89-deploy-always">hub S89</a>.</p>
   <p id="deploy-always-web"><b>W78 (labeling-web).</b> The wizard shows the switch <b>on</b> in every mode (project, <i>From items anywhere</i>, from a model), the model name the hub proposes and the version it assigns; a kept family shows <i>Deploys to the existing model &lt;F&gt; until it is renamed</i> with a link to 배포 › 개별 모델 릴리즈, where an admin renames it (a dry run first) — see <a href="../components/hub.html#web-model-release-w78">hub W78</a>.</p>
+  <p id="deploy-all-s336"><b>S-DEPLOY-ALL (U336, D457; §97.1) — every model on deploy, by default.</b> The user: <i>All models
+  should be on deploy (last number). Let's make that default.</i> <b>Every submission path now defaults to deploy on</b>
+  under the project's name with the version the product assigns (the last number, §97.2): the wizard, <i>From items
+  anywhere</i>, from a model, rerun (the job's own switch) and the loop as before, and now also the OncoStudio route
+  <code>POST /api/v1/training/jobs</code>, a policy's push and a round's training (<code>training.deploy_default_on</code>) —
+  a body that says <code>deploy.enabled</code> keeps it, a login below lead never deploys (D330). Jobs submitted at the
+  executor itself (as jobs 107–109 were) take the executor template's default — ai-training-web's side.
+  <b>Deploy when finished</b>: a running job that was submitted with deploy off has no deploy stage and the executor cannot
+  change its parameters, so a lead / admin switches it on the hub — <code>POST /ui/api/training/jobs/{id}/deploy-when-finished</code>
+  <code>{model_name?, modality?, memo?}</code> (absent = the deploy dialog's defaults; 409 <code>finished</code> /
+  <code>already_on</code>): the job's record then says deploy on with the version assigned now (reserved, so other jobs take
+  the next one) and <code>deploy.after_finish</code> {status <i>waiting</i>, by, at}; once the job succeeded with its exported
+  model the hub deploys it by app:hub (<i>deploying</i>, with the executor's stage) and follows that stage to <i>deployed</i> /
+  <i>failed</i>; a job that failed or was cancelled reads <i>none</i>. The jobs list's <code>deploy</code> carries
+  <code>after_finish</code> when set — see <a href="../components/hub.html#s-deploy-all">hub S-DEPLOY-ALL</a>.</p>
+  <p id="job-names-s338"><b>S-NAMES (U338) — job names and the deploy default.</b> A job submitted through a hub route
+  without a name, or with free text instead of a name (spaces, more than 80 characters), is named as the wizard names it —
+  <code>&lt;initials&gt;_&lt;what&gt;_&lt;yymmdd&gt;</code>: the account's initials (<i>LJM</i>, <i>A</i> for admin), the model
+  it starts from, else the model it deploys to, else the project, the UTC day — and the text stays the job's memo
+  (<code>POST /ui/api/training/jobs</code> with a project or with items, <code>POST /api/v1/training/jobs</code>). Jobs since
+  job 60 named otherwise were renamed on the hub's record (the run untouched, the old text kept as the memo). The deploy
+  dialog's default model name never falls back to the executor's class key: the job's model name, else the project's
+  name.</p>
   <p id="deploy-rename"><b>v1.88 §97.3 (U212, S90) — after a rename.</b> When an admin renames a model in 배포 › 개별 모델
   릴리즈 (ai-pipeline renames its folders, the hub its records), a project that deployed to the old name deploys to the
   new one: the wizard and the job page then say <i>deploys to the existing model &lt;new name&gt; until it is renamed
@@ -1479,7 +1502,13 @@
       <code>once</code>, the example), and a job submitted without it gets the Deploy step after Evaluate and Report.
       Switching it off still removes the step. The job is refused at creation, as before, when the model name, version
       or memo is still empty after the hub fills them, or when the version already exists. Jobs already running or
-      finished are not changed (<a href="../components/executor.html#job-deploy">executor</a>).</li>
+      finished are not changed (<a href="../components/executor.html#job-deploy">executor</a>).
+      <b>Also when no hub fills it</b> (U336, D457, E-DEPLOY-DEFAULT): a job sent to the executor itself (as hub jobs
+      107–109 were) deploys by default too — the executor fills what the body left empty: the model name after the job's
+      project (else the model whose dataset is the base), the version by the last number (§97.2: the model's highest
+      version + 1 in the last place, counting the versions its own running jobs will deploy; <code>0.0.0</code> for a new
+      model) and a memo that says so. Only the model store (<code>deploy_model</code>); <code>deploy.enabled: false</code>
+      still means no deploy.</li>
     <li id="executor-release-data"><b>A release deploys the model's dataset</b> (v1.89 §98.1, E-RELDATA): when a model is
       released, the hub asks the executor to deploy the dataset of the job that trained it, as the bundle
       <code>/mnt/deploy/data/&lt;family&gt;/&lt;version&gt;/</code>. The bundle holds the train/valid lists, the classes,

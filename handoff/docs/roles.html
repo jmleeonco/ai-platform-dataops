@@ -81,6 +81,12 @@
   a "Read-only — Sign in" line that returns to the page. The read routes behind it (<code>GET /ui/api/roi-guidelines…</code>) answer an
   anonymous caller as a labeler, without account names; every write still needs a session or a token. Everything else is as above: the
   Catalog view and the §72 public pages stay public, every other page sends the visitor to the login.</p>
+  <p id="public-140">v2.x §140 (U332, D455; S-PUBLIC-DL, S-UPCOMING, W-PUBLIC-DL) — <b>model zips and the upcoming release without a login</b>:
+  on 배포 › 모델 다운로드 (<code>/deploy/downloads</code>) every download button downloads for a visitor without a login (the zips of
+  <code>downloads/*.zip</code>, <code>packaging/model-download/…</code>, <code>packaging/download</code>, GET); building a package, every write and
+  모델 패키징 stay behind the login. 릴리즈 노트 shows the upcoming release first to everyone (<code>web/src/lib/upcoming.js</code>
+  <code>upcomingFor</code>); its reads (<code>release-reports/upcoming</code>, its PDF, <code>releases/upcoming</code>, the stack with
+  <code>to=upcoming</code>) join the public set without account names; generating or re-running the report stays admin-only.</p>
   <p id="release-flow-roles">v1.61 §77.4 (S52): the proxy's <code>releases/*</code> is open to <b>every signed-in scope</b>, labelers included,
   on every path and method (upload, analyze, create, mark released, withdraw, zips), forwarded as the person — a labeler as
   <code>X-Hub-Role: general</code> with their own username, not as <code>public</code>; without a session only the release list
