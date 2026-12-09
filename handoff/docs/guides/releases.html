@@ -99,6 +99,15 @@
   the per-patient results, its data version and the full spec — with no other section, version or candidate; the same
   page without <code>?modality=</code> is unchanged. The CSV is the tab's, with <code>packaged_model, train_n, valid_n,
   guideline_url</code> added.</p>
+  <p id="roi-catalog-heldout"><b>Held-out values (W-HELDOUT, U333, D456, 2026-12-09).</b> Where the deployed validation data
+  holds no reference contour for a ROI, ai-pipeline fills its DSC / HD95 from the model's own held-out set and marks it
+  (<code>metrics_source: held_out</code>, <code>metrics_data_version</code> = the set, <code>held_out {n, patients, source}</code>) —
+  on 2026-12-09 Bone_Marrow (CrossRegional 2.1.2, 0.9105 / 3.79 mm), PenileBulb (Prostate 2.0.0, 0.8098 / 3.04 mm) and
+  V_Venacava_S (TotalVessels 2.0.0, 0.9313 / 2.54 mm). Beside such a value the page reads <i>held-out set &lt;set&gt;, n=&lt;n&gt;
+  (&lt;p&gt; patients)</i> (ko <i>held-out 세트 &lt;set&gt;, n=&lt;n&gt; (환자 &lt;p&gt;명)</i>; the tooltip names the set's source) so it is not read
+  as the deployed validation set: 인허가 프로파일's ROI tables (<code>/cert</code>, <code>/cert/profile/&lt;package&gt;</code>), and the
+  ROI 카탈로그's Catalog (Best DSC) and Registry views — those two take the held-out value only where
+  <code>roi/best-metrics</code> has none for the ROI and modality. Every other value is shown as before.</p>
   <p id="immutable"><b>Since 2026-11-05 a package never changes</b> (two exceptions, both 1.7.0.3: the text of its notes, D349 — <a href="release-flow.html#amended-notes">amended notes</a>; its ROI names repaired in place to the registry's official names on 2026-11-16, weights untouched, D361 — <a href="release-flow.html#repaired">repaired names</a>) (CONTRACT v1.61 §77, D331–D333). A config, model or
   OD change becomes a <b>new folder</b> made with the hub's 배포 › 새 릴리즈 wizard. It is written by ai-pipeline's
   release writer, with <code>RELEASE.json</code> (state candidate → released → superseded, or withdrawn),
