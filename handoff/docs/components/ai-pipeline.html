@@ -810,6 +810,63 @@
     <code>…/releases/detected/{family}/{version}/files/{name}</code>; both are for signed-in roles, and the public principal gets 401.
     The <code>dashboard</code> reply carries <code>detected_releases[]</code>.</li>
   </ul>
+
+  <h2 id="a-unnamed-check">Un-named classes check: a class some training items leave out, on the scans they come from (U347, D464 — A-UNNAMED-CHECK, 2026-12-10)</h2>
+  <p>In relevant-classes training an item gives no gradient to a class it does not name. When the items that leave a class out
+  all come from one kind of scan (the hub's in-house partial labels), that class is never trained on those scans and its output
+  there can drift. Every number that scores against a reference misses this, because those references do not hold the class.
+  A-RELEVANT-VERIFY found it in TotalBone 2.0.1: on an in-house scan it kept 101 of 2.0.0's 303 ml of thoracic vertebrae. This check
+  needs no reference. It compares the new version with the previous release on those scans. Code: <code>app/spec/unnamed_check.py</code>,
+  routes <code>app/api/deploy_unnamed_check.py</code>.</p>
+  <ul>
+    <li><b>What is checked.</b> The model's fingerprint <code>experiment_name</code> = <code>&lt;experiment&gt;_&lt;run&gt;</code> names the
+    executor's training split, <code>&lt;EXECUTOR_DATA_ROOT&gt;/&lt;experiment&gt;/&lt;run&gt;/train_valid_dict.json</code> (default root
+    <code>/mnt/ljm/oncostudio/data</code>, read only). From it come two things:
+    <ul>
+      <li>the <b>classes some training items do not name</b> (<code>relevant-classes</code>; background left out);</li>
+      <li>the <b>in-house validation scans</b>: the validation items labelled from one of our RT structure sets
+      (<code>rtss_series_instance_uid</code>, the hub's items; <code>case_rule: "rtss"</code>). A bundle's NIfTI items, such as
+      TotalSegmentator cases, have none. A split without any falls back to the items that do not name every class
+      (<code>"partial"</code>). At most <code>UNNAMED_CHECK_MAX_CASES</code> (10) are taken, spread evenly over the sorted sample ids.</li>
+    </ul>
+    The previous release is the newest released version below the checked one (§97.2), unless <code>previous</code> names another.</li>
+    <li><b>How it runs.</b> Both versions run production <code>inference/calculate.py</code> on those scans. That is the export's own
+    whole-volume forward, so the product's sliding window. They run on the normal queue (origin <code>check</code>; GPU flock, memory cap,
+    leak guard), DSC only (<code>OS_DSC_ONLY=1</code>, no surface distances), and each prediction is kept (<code>OS_SAVE_PRED_DIR</code>). The previous release's run is shared by every
+    version trained on the same split, so it is never computed twice.</li>
+    <li><b>What is measured.</b> Classes are matched by name, per class and scan: the volume of each prediction, the volume ratio
+    new ÷ previous, and the DSC of the new prediction against the previous one. A class counts on a scan where the previous release
+    finds at least <code>UNNAMED_CHECK_MIN_ML</code> (1 ml).
+    <ul>
+      <li>Flags: <code>volume_drop</code> (median ratio &lt; <code>UNNAMED_CHECK_MIN_RATIO</code>, 0.7) and <code>low_agreement</code>
+      (mean DSC &lt; <code>UNNAMED_CHECK_MIN_DSC</code>, 0.7).</li>
+      <li><code>control</code> = the same numbers for the classes every training item names, the agreement to expect.</li>
+    </ul></li>
+    <li><b>Routes</b> (<code>/api/v1/deploy/…</code>):
+    <ul>
+      <li><code>POST models/{family}/{version}/unnamed-check {previous?}</code> (admin): queues what is missing. Answers 201, or 200 +
+      <code>reused</code>.</li>
+      <li><code>GET …/unnamed-check[?previous=&amp;per_case=1]</code> (every role) → <code>{family, version, previous, run,
+      training_split, n_train, cases[], case_rule, thresholds, state, runs[{version, state, queue_job_id, cases_done, predictions, output_dir}],
+      unnamed_count, named_count, result}</code>.
+        <ul>
+          <li><code>state</code> is <code>not_needed</code> | <code>not_checked</code> | <code>queued</code> | <code>running</code> |
+          <code>failed</code> | <code>succeeded</code>.</li>
+          <li><code>result</code> is answered only when succeeded: <code>{classes[{class, unnamed_by, n, new_ml, prev_ml, ratio_median,
+          ratio_min, dsc_mean, dsc_min, appears_new_only, flags[]}], flagged[], flag, control{classes, dsc_mean, ratio_median, rows[]},
+          cases[], unpaired[]}</code>.</li>
+        </ul></li>
+      <li>Refusals: 400 <code>bad_name</code> / <code>bad_previous</code>; 404 <code>no_such_model</code> /
+      <code>no_training_split</code> / <code>no_previous_release</code> / <code>no_such_previous</code>; 409
+      <code>no_inhouse_cases</code>.</li>
+    </ul></li>
+    <li><b>Files.</b> <code>&lt;UNNAMED_CHECK_ROOT&gt;/&lt;family&gt;/&lt;run&gt;/</code> holds <code>input/</code> (the scans),
+    <code>&lt;version&gt;/{VALID,PRED}</code> and <code>result_&lt;version&gt;_vs_&lt;previous&gt;.json</code>. The default root sits next to
+    the queue database: production <code>instance/unnamed_checks</code>, the dev instance <code>instance/dev/unnamed_checks</code>.</li>
+    <li><b>In the release draft.</b> The minor-release detector queues the check for a detected version against the shipped one
+    (origin <code>auto</code>; a failed run is never retried by automation). <code>RELEASE_NOTES_DRAFT.md</code> gets the section
+    “이름 없는 클래스 점검”, listing the flagged classes or “하락 없음”, with the control's DSC.</li>
+  </ul>
   <p>First run (2026-12-03, product 1.7.0.4): <b>MR_AbdChest 1.1.0</b> (ships 1.0.0), <b>MR_HNN 2.2.0</b> (ships 2.1.0) and
   <b>Kidney 2.1.1</b> (ships 2.0.0, documents only). Tests: <code>test_releases</code> <code>MinorReleaseTests</code>.</p>
   <p><b>Found on the way (2026-12-03).</b> (1) :5000 was down from 03:02 to the restart: it had been started from an agent's ORCA

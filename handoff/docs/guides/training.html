@@ -96,6 +96,52 @@
     Parameters step reaches the generated <code>training_config.py</code>; an unchanged one is Research's. Before
     (job 61), the executor's own 200 epochs, Adam, batch 2 and 4 workers ran, and until U68 a full validation after
     every epoch.</li>
+    <li id="pseudo-fill"><b>Fill the classes a partial item does not name</b> (E-PSEUDO-FILL, U347, D464, 2026-12-10;
+    the fix of A-RELEVANT-VERIFY §5.1): two optional parameters of the preprocess block —
+    <code>preprocess.fill_model</code> and <code>preprocess.fill_version</code> (strings, default empty = off), a deployed
+    model <code>/mnt/deploy/models/&lt;fill_model&gt;/&lt;fill_version&gt;/3d_final_model.pt</code> (e.g. TotalBone /
+    2.0.0). Off, the job is the one it was: no extra stage, and preprocess reads <code>train_valid_dict.json</code>. On, a
+    <b>Fill un-named classes</b> stage (<code>pseudo_fill</code>, GPU lane, in the person's workspace under the GPU
+    admission lock) runs between the split and preprocess: for every entry with <code>relevant-classes</code> that names
+    fewer than the job's classes, the source model predicts it through the evaluate entry point (the export path, 4
+    cases per process, one by one if a group fails), and each class the entry does not name and the model has becomes a
+    new label channel — the model's voxels of that class <b>outside every class the entry names</b>; the entry's own
+    channels are copied unchanged. When every job class is then named, a background channel is added and named too; a
+    class the model does not have stays un-named, and so does background. The new masks go to
+    <code>&lt;data&gt;/pseudo_fill/masks/</code> (the converter's files are not touched), one record per entry to
+    <code>pseudo_fill/records/&lt;sample&gt;.json</code> (classes named before, filled with voxels and ml, left un-named,
+    the source model's name, version, path and md5), and the stage writes <code>train_valid_dict.filled.json</code>,
+    which only preprocess reads — the split the evaluation, the viewer and the registrations read stays the labels.
+    Resumable: an entry with a record is not predicted again. Version-1 entries (a bundle's, every channel named) are
+    left as they are. ~2–5 min per entry on the RTX A6000 (TotalBone). A model that is not deployed, has no class list
+    or is not readable is refused at creation (422). Tests: <code>test_pseudo_fill.py</code>.</li>
+    <li id="pseudo-fill-hub"><b>In the hub's wizards</b> (S-TB-FILL, U347, D464, 2026-12-10): the two keys are on the
+    Parameters step of the project wizard (group <i>Preprocess (NPZ)</i>), in the items and From-a-model wizards'
+    parameter form and in 관리 › Pipelines, as the executor lists them — text fields, empty = off. The hub checks they
+    are strings and sends them as typed; the executor's own rules (one without the other, a model the store does not
+    hold) come back as its sentence. A job that leaves them empty sends neither and trains as before. Tests:
+    <code>tests/test_pseudo_fill_s_tb_fill.py</code>.</li>
+    <li id="lr-schedule"><b>Learning rate and warm-up + cosine</b> (E-LR-SCHED, U343, D461, 2026-12-09): two optional
+    parameters of every template with a train block — <code>train.learning_rate</code> (float, default empty = the
+    optimizer class's own, 1e-4 at the pin; it becomes <code>optimizer_config = AdamWConfig(lr=…)</code>, the peak rate)
+    and <code>train.warmup_epochs</code> (int ≥ 0, default empty = the scheduler class's own, 50) — and
+    <code>train.scheduler</code> is now an enum: <code>LinearDecayLRConfig</code> (default, starts at the optimizer's
+    rate), <code>DSWarmupCosineLRConfig</code> (DeepSpeed WarmupCosineLR: from 1% of the rate up to it over the warm-up,
+    then cosine down to 1% at <code>num_train_epochs</code>) and <code>DSWarmupCosineExtendMinLRConfig</code> (the same,
+    holding the minimum after). The writer reads the scheduler's fields from the pin's <code>configs/schedulers</code>
+    and passes each value only to a class that has the field: <code>start_lr</code> to LinearDecayLR,
+    <code>total_num_steps = num_train_epochs</code> and <code>warmup_num_steps</code> to the warm-up + cosine classes
+    (before, <code>start_lr</code> went to every class — a TypeError for those). A job without the two parameters on
+    LinearDecayLR renders the same <code>training_config.py</code> and the same stage params as before. A warm-up on a
+    scheduler without one is refused at creation (422). The recipe 4e-4 + DSWarmupCosineLRConfig + 50 warm-up epochs
+    over 1000 runs in the trainer as 0 → 4.0e-4 at epoch 50 → 4e-6 at epoch 999. Tests: <code>test_lr_schedule.py</code>.</li>
+    <li id="lr-schedule-hub"><b>In the hub's wizards</b> (S-HNN-LR, U343, D461, 2026-12-09): the three keys are on the
+    Parameters step of the project wizard, in the items and From-a-model wizards' parameter form and in 관리 › Pipelines,
+    as the executor lists them — <i>Learning rate</i> (empty = 1e-4), <i>Warm-up epochs</i> (empty = 50) and the scheduler
+    as a choice of the three classes (LinearDecayLRConfig preselected). The hub checks the type, the choice and the
+    bound (warm-up ≥ 0) before anything is submitted; the executor's own rules (a warm-up on LinearDecayLRConfig, a
+    warm-up not below the epochs, a rate outside (0, 1)) come back as its sentence. A job that leaves them alone sends
+    none of them and trains as before. Tests: <code>tests/test_lr_schedule_s_hnn_lr.py</code>.</li>
     <li id="train-mode"><b>3D or 2D</b> (v1.47 §63, U128, D292, 2026-10-27): <code>train.mode</code> (enum, options <code>2d</code>, <code>3d</code> in that order on every template, default <code>3d</code>) is a parameter of <code>hub_loop</code>, <code>hub_checkpoint</code>, <code>once</code> and <code>example</code>. <code>2d</code> runs the pinned pipeline's own 2d training — <code>TrainingConfig(mode='2d')</code> picks the Auto2DDefault network, the 2d loss and 512 × 512 slice patches (32 per volume) — and the batch size becomes the 2d default, <b>16</b> since v1.48 (§68; 32, the pipeline's own 2d value, under v1.47), unless the request sets one (3d stays at the cluster's 2, §53.3; a CUDA out-of-memory still halves it, §48.2). On <code>hub_checkpoint</code>, which trains nothing, it names the type of the checkpoint being evaluated. A mode the pinned pipeline cannot train is refused when the job is created (<code>422 mode_unsupported</code>, <i>train.mode 2d: the pinned pipeline (…) cannot train 2d models</i>), never mid-run. The job's <code>model_type</code> travels to the hub (events, model and deploy registrations), which names the family <code>&lt;CODE&gt;_&lt;type&gt;</code>.</li>
     <li id="default-by-mode"><b>2d defaults load with the model type</b> (v1.48 §68, U130-3, D300, E18): a parameter whose default depends on the mode carries <code>default_by_mode: {"2d": …, "3d": …}</code> in <code>GET /exec/v1/templates</code> (keys = the template's <code>train.mode</code> options; <code>default</code> stays the default mode's value). Today that is <code>train.batch_size</code>: <b>3d 2 / 2d 16</b>, both executor values for this cluster (<code>source: executor</code>). The 16 is the user's value; it overrides Research's 2d rule of 32 as §53.3's 2 overrides its 3d 8. Nothing else in the pin's parameters depends on the mode: the 2d network, loss and 512 × 512 patch follow from <code>mode='2d'</code> inside <code>TrainingConfig</code> and are not parameters. A request that sets <code>train.mode</code> and leaves the parameter out gets the mode's value. <code>GET /exec/v1/jobs/{id}</code> then says so in <code>params_changed: {"train.batch_size": {value: 16, reason: "mode_default", mode: "2d"}}</code> (an out-of-memory retry, §48.2, replaces it with <code>reason: "cuda_oom"</code>). A batch size the request sets always wins.</li>
     <li id="default-by-mode-hub"><b>The hub applies the model type's defaults</b> (v1.48 §68, S36, D300): the
@@ -1597,6 +1643,11 @@
     and affine (<code>/mnt/deploy/metrics/&lt;family&gt;/&lt;mv&gt;/&lt;dv&gt;/PRED/&lt;case&gt;.nii.gz</code>). The GTV models were rerun
     this way into a scratch folder; <code>lesion_metrics.py merge</code> compared each case's DSC with the stored one and added
     only the lesion fields to the stored results (<a href="../components/ai-pipeline.html#gtv-profile">ai-pipeline › GTV</a>).</li>
+    <li id="dsc-only"><b>DSC only (A-UNNAMED-CHECK, D464).</b> A third per-job option, <code>OS_DSC_ONLY=1</code>, leaves out the
+    surface distances: <code>hd95_mm</code> and <code>asd_mm</code> are null. They take about 37 s per class on a 512×512×236 scan,
+    about 90 % of a case, so for TotalBone's classes a scan takes about 10 min with them. The un-named classes check sets it
+    (<a href="../components/ai-pipeline.html#a-unnamed-check">ai-pipeline › un-named classes check</a>). Standard evaluations keep both
+    distances.</li>
     <li><b>Leaked cases are left out.</b> Validation cases the model trained on (same DICOM series, or identical image
     content) are skipped and listed as excluded; the training split comes from the hub's record of the job that produced
     the weights. Label states (§6.12) do not change what is scored.</li>
