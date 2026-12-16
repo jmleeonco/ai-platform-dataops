@@ -257,6 +257,11 @@
   Since S-LR7 (2026-12-15) only in the project you saved for: a save that names its row never creates a row in another
   project, and a save that names none creates one only in a project whose Structure Set name (name or code) the save
   carries — another project whose ROI set the save happens to cover gets no row. Rows created earlier stay.</span></div>
+  <div class="note"><b>A save without contours</b><span>Since v2.19 (§143, 2026-12-16) a save whose structure set names none
+  of the project's target ROIs (for example only an empty <i>New ROI 1</i>) is not a label: the row's ROIs read 0/n (not
+  n/n), it has no label state and is not trained on; your file is kept and still opens. A target ROI you keep in the set
+  without drawing it is a label (§89: "not in this image"). Auto-contour is not refused on such a row; on a row with a
+  real saved label the app asks first and your label stays until you save again.</span></div>
 </section>
 
 <section id="review">
