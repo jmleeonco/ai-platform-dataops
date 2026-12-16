@@ -43,7 +43,9 @@
     are on hover and in the drawer's revisions. Below 900 px the rows are cards. Since v1.19 (§26, D159) a <i>검사</i>
     column shows the hub's automatic label checks for the row (errors / warnings as icon + count, <i>미검사</i> while not
     checked yet); the drawer's <i>라벨 검사</i> section lists the findings — ROI, slice z, expected range — to look at
-    before the verdict. They never block approval.</li>
+    before the verdict. They never block approval. A row whose labeler saved a file with no contour of a project ROI
+    (v2.19 §143.1) carries the grey note <i>saved without contours</i> next to its ROI check: there is nothing to
+    approve yet — ask for a real save.</li>
     <li>Opening a row (or its 검수 button) starts the review (<code>in_review</code>) in the side drawer — beside the
     list on a wide screen —: what to do next, patient, series, delivered RTSTRUCT, revisions, earlier comments. Open the
     same series in OncoStudio to look at the contours.</li>
