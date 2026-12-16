@@ -75,6 +75,37 @@
   earlier stage succeeded — the evaluation included — does what <code>POST /jobs/{id}/deploy</code> does (the same
   <code>deploy_model.sh</code> call, the same §3 <code>deploys</code> registration with the job's account) and is titled
   <i>Deploy &lt;name&gt; &lt;version&gt;</i> on the job page. The route itself is unchanged (D68).</p>
+  <p id="dead-class-gate"><b>The dead-class gate before a job's deploy</b> (E-DEADCLASS-GATE, D478, 2026-12-16).
+  TotalBone 2.0.2 (hub job 128, exec 54831075) was deployed although Rib01_L/R, Rib02_L/R and Rib12_L/R had train and
+  validation Dice 0.000–0.002 for all 1000 epochs and 0 predicted voxels on all 131 evaluation cases. Now, when a
+  <code>deploy_model</code> stage of a job starts, <code>backend/app/deadclass.py</code> reads the run's last successful
+  evaluate (not a predict) before anything is written. A class of the split's <code>classes.json</code> is <b>dead</b> when
+  the model predicts no voxel of it on every evaluation case whose label has it. Then the stage fails with
+  <i>dead classes (E-DEADCLASS-GATE, D478): &lt;classes&gt; — &lt;class&gt;: 0 predicted voxels on all N labelled
+  evaluation case(s); … Not deployed; the export stays. deploy.allow_dead_classes=true deploys anyway.</i> The job
+  ends failed with that error (the hub's job event carries it); <code>report</code> comes before the deploy in every
+  template and has run, and the export is untouched.</p>
+  <ul>
+    <li><b>The numbers.</b> First the evaluation's <code>predictions.json</code>: per case <code>dsc_per_classes</code>
+    and <code>reference_voxels_per_class</code> (Research since 0dbd346). Research's Dice is smoothed,
+    (2·I + ε)/(R + P + ε) with ε = 1e-5 (<code>utils/common.py:249</code>), and records no prediction count; with no
+    overlap the predicted voxels are read back as ε/DSC − R − ε, which is 0 only when the model drew nothing. If no
+    case records reference voxels (an older Research, such as the lock's 767b753), the trainer's own numbers decide:
+    the class's <code>final.final_dice_per_class</code> in <code>final_results.json</code> and its train Dice in the last
+    row of <code>training_log.json</code>, both ≤ 0.01. A run with neither (a person's <i>Deploy</i> of a finished
+    job, §98.1, which runs in a run of its own) is not checked, and the log says so.</li>
+    <li><b>Warnings.</b> A trained class that no evaluation case labels (or with no validation Dice) cannot be
+    judged: a warning line in the stage log, never a refusal.</li>
+    <li><b>Override.</b> <code>deploy.allow_dead_classes</code> (bool, default false; in every template with the
+    deploy step; only a literal <code>true</code> counts) deploys anyway, and the log names the dead classes it
+    deployed with. The stage's argv is unchanged (the snapshot gained the parameter only).</li>
+    <li><b>Checked on real runs</b> (dry run 2026-12-16 on a copy of the prod DB): job 128 refused, naming exactly the
+    six ribs (0 voxels on 66, 65, 65, 66, 95 and 99 labelled cases); jobs 127 (Abdomen), 126 (TotalVessels) and 125
+    pass; job 96, whose evaluation has no reference voxels, passes on the trainer's numbers. Jobs created before the
+    change get the gate too: it runs inside their queued <code>deploy_model</code> stage, so no stage list changed.
+    Tests: <code>tests/test_deadclass.py</code> (job 128 / 127 / 126's real per-case numbers in
+    <code>tests/fixtures/deadclass_jobs_126_127_128.json.gz</code>, no case ids).</li>
+  </ul>
   <p id="release-data-deploy"><b>A model release deploys its dataset</b> (v1.89 §98.1 step 1, U213, E-RELDATA,
   2026-11-20; capability <code>release_data_deploy</code>). After a release the hub calls
   <code>POST /exec/v1/jobs/{id}/deploy</code> for the job that trained the released model, even a job that finished

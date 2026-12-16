@@ -294,6 +294,14 @@
     shows the executor's reason as it is, e.g. <i>zero_voxel_target: CTVn_LN_Ax_L2_L (requested as CTVn_L2_L)</i> —
     the registry's official name, then the project's spelling. Label that ROI or leave it out of the Target ROIs step
     and start again.</li>
+    <li id="dead-class-gate">A trained class the model never learned stops the deploy (E-DEADCLASS-GATE, D478,
+    2026-12-16): when the model predicts no voxel of a class on every evaluation case whose label has it, the
+    <code>deploy_model</code> step does not deploy and the job fails with <i>dead classes (E-DEADCLASS-GATE, D478):
+    Rib01_L, … — Rib01_L: 0 predicted voxels on all 66 labelled evaluation case(s); …</i>. The report has already been
+    made and the exported model stays. TotalBone 2.0.2 (hub job 128) was deployed with six such ribs. A class no
+    evaluation case labels is a warning in the step's log, not a refusal. The job parameter
+    <code>deploy.allow_dead_classes</code> (bool, default <b>false</b>, every template with the deploy step) deploys
+    anyway and the log names what it overrode. Details: <a href="../components/executor.html#dead-class-gate">executor</a>.</li>
     <li id="roadmap-live">While a job runs or waits in the queue, the <a href="releases.html#roadmap">ROI roadmap</a>
     shows its ROIs as <i>training</i> — also an ROI that is already released — and its project under <i>Projects in
     progress</i>, with the current stage; each new stage reaches the page within seconds (v1.36 §49).</li>
