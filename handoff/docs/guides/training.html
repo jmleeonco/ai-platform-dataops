@@ -142,6 +142,37 @@
     bound (warm-up ≥ 0) before anything is submitted; the executor's own rules (a warm-up on LinearDecayLRConfig, a
     warm-up not below the epochs, a rate outside (0, 1)) come back as its sentence. A job that leaves them alone sends
     none of them and trains as before. Tests: <code>tests/test_lr_schedule_s_hnn_lr.py</code>.</li>
+    <li id="research-commit"><b>Which research commit; nnPostProcessing; volumes per epoch</b> (E-MAIN-RUN, U351, U352,
+    D465/D466, CONTRACT §142, 2026-12-10): three optional parameters of every template with a train block.
+    <ul>
+      <li><code>pipeline.research_commit</code> (string). <b>Its default follows origin/main</b> (E-FOLLOW-MAIN, §142, <a
+      href="../components/executor.html#follow-main">how</a>): the newest origin/main commit that passed verify, which is
+      also what <code>/api/health</code> names under <code>research.default</code>. A job that sends nothing runs that commit
+      and carries it on every stage, so a later default never moves it. If a newer origin/main fails verify, the previous
+      default stays and <code>follow</code> on this parameter says which check failed. The lock's own commit (767b753) can
+      still be named. Before E-FOLLOW-MAIN the default was the lock's commit. Any other value must be a
+      commit the adapter verified on its own image: <code>options_verified</code> lists them (0dbd346f = Research main
+      2adcc4f1 + the vectorised Dice and <code>samples_per_epoch</code>). Anything else is <code>422 research_unverified</code>
+      naming what can run. A job on a verified commit runs every stage on it: host stages from its own clone, workspace
+      stages in <code>ws-&lt;user&gt;-r&lt;short&gt;</code> (a container of its image beside <code>ws-&lt;user&gt;</code>), the trainer
+      from an image built from that clone. The job records the commit in <code>params.pipeline.research_commit</code>; its run
+      records <code>pipeline_sha</code>, <code>pipeline_image</code> and <code>research</code>. A job submitted before the
+      default moved runs what it ran.</li>
+      <li><code>train.post_processing</code> (bool, default false). Research main runs nnPostProcessing at the end of every
+      training unless told not to. On a commit that has it (contract 3) the writer always names it:
+      <code>post_processing=PostProcessingConfig(enabled=False)</code> unless this is true, so runs stay comparable with
+      those before. True on the lock's commit is a 422. When on, the training's final step is longer, and a finish from
+      the checkpoints (E-J107) derives the plan as well.</li>
+      <li><code>data.samples_per_epoch</code> (int 1–100000, default empty = every training volume once per epoch). Each epoch
+      draws that many training volumes at random, a different set each epoch, with replacement only above the list's
+      length (oversample factors act as weights). It goes into <code>OncoStudioDatasetConfig(samples_per_epoch=…)</code>, needs a
+      commit that has it (0dbd346f; on the lock it is <code>422 data_param_invalid</code>, rule <code>research</code>), is never
+      inherited by a job on the model, and is recorded in <code>data_params</code> only when typed. With short epochs set
+      <code>train.eval_interval</code> to about 5.</li>
+    </ul>
+    A job that sends none of the three is byte-identical to before: the same stage params, argv,
+    <code>training_config.py</code> and <code>export_config.py</code>, checked against the previous commit. Tests:
+    <code>tests/test_main_run.py</code>.</li>
     <li id="train-mode"><b>3D or 2D</b> (v1.47 §63, U128, D292, 2026-10-27): <code>train.mode</code> (enum, options <code>2d</code>, <code>3d</code> in that order on every template, default <code>3d</code>) is a parameter of <code>hub_loop</code>, <code>hub_checkpoint</code>, <code>once</code> and <code>example</code>. <code>2d</code> runs the pinned pipeline's own 2d training — <code>TrainingConfig(mode='2d')</code> picks the Auto2DDefault network, the 2d loss and 512 × 512 slice patches (32 per volume) — and the batch size becomes the 2d default, <b>16</b> since v1.48 (§68; 32, the pipeline's own 2d value, under v1.47), unless the request sets one (3d stays at the cluster's 2, §53.3; a CUDA out-of-memory still halves it, §48.2). On <code>hub_checkpoint</code>, which trains nothing, it names the type of the checkpoint being evaluated. A mode the pinned pipeline cannot train is refused when the job is created (<code>422 mode_unsupported</code>, <i>train.mode 2d: the pinned pipeline (…) cannot train 2d models</i>), never mid-run. The job's <code>model_type</code> travels to the hub (events, model and deploy registrations), which names the family <code>&lt;CODE&gt;_&lt;type&gt;</code>.</li>
     <li id="default-by-mode"><b>2d defaults load with the model type</b> (v1.48 §68, U130-3, D300, E18): a parameter whose default depends on the mode carries <code>default_by_mode: {"2d": …, "3d": …}</code> in <code>GET /exec/v1/templates</code> (keys = the template's <code>train.mode</code> options; <code>default</code> stays the default mode's value). Today that is <code>train.batch_size</code>: <b>3d 2 / 2d 16</b>, both executor values for this cluster (<code>source: executor</code>). The 16 is the user's value; it overrides Research's 2d rule of 32 as §53.3's 2 overrides its 3d 8. Nothing else in the pin's parameters depends on the mode: the 2d network, loss and 512 × 512 patch follow from <code>mode='2d'</code> inside <code>TrainingConfig</code> and are not parameters. A request that sets <code>train.mode</code> and leaves the parameter out gets the mode's value. <code>GET /exec/v1/jobs/{id}</code> then says so in <code>params_changed: {"train.batch_size": {value: 16, reason: "mode_default", mode: "2d"}}</code> (an out-of-memory retry, §48.2, replaces it with <code>reason: "cuda_oom"</code>). A batch size the request sets always wins.</li>
     <li id="default-by-mode-hub"><b>The hub applies the model type's defaults</b> (v1.48 §68, S36, D300): the
@@ -1329,6 +1360,7 @@
   <tr><td>Download DICOM</td><td>the cohort's patients from the PACS share</td><td><code>scp/dicom/</code> — one store per account, shared by its jobs</td></tr>
   <tr><td>Choose RTSTRUCT</td><td>the chosen label of each series (its state does not matter)</td><td>hides every other structure set from the converter; nothing is deleted</td></tr>
   <tr><td>DICOM → NIfTI</td><td>images + the chosen RTSTRUCTs, the ROI name table</td><td><code>oncostudio/data/&lt;experiment&gt;/nifti/</code>, <code>dataset.json</code>; the classes are the ROI registry's <b>official names</b> (v1.34 §48): a target asked for by an alternative name (<code>CTVn_L2_L</code>) trains, and comes back in the model, its DSC per ROI and its pre-labels, as the official one (<code>CTVn_LN_Ax_L2_L</code>)</td></tr>
+  <tr><td>Check dataset</td><td>every converted image and label</td><td><code>validation_report.md</code> and <code>cases.csv</code> in the job's run folder (listed with the job's artifacts). A case that cannot train — image or label missing or unreadable, label off its image's grid, no voxel of the job's classes, the same series twice, too large to convert in the workspace even alone — is left out by name and the job goes on; the job stops with one message when more than <code>validate.max_excluded_pct</code> % (10) are left out, a class or the validation set has no case left, or the full validation cannot fit at the target spacing Research will choose (the message names a <code>data.target_spacing</code> that fits). <a href="../components/executor.html#dataset-check">Details</a></td></tr>
   <tr><td>Split train/valid</td><td><code>dataset.json</code></td><td><code>train_valid_dict.json</code> (by patient; valid never more than half the cohort)</td></tr>
   <tr><td>Preprocess</td><td>the split</td><td><code>oncostudio/preprocessed/&lt;experiment&gt;/</code></td></tr>
   <tr><td>Submit / wait for training</td><td>the preprocessed data</td><td>first a check: a target class with no drawn voxel in the whole cohort fails the job here, before any cluster time (<code>zero_voxel_target</code>, below); a full cluster is a wait, not a failure — a one-GPU training (the default) goes to the Ray cluster at once and <b>pends in Ray's queue</b> until a node is free, in cluster order: the stage stays running with <code>pending on the cluster: &lt;ray id&gt;</code> and <code>pending: true</code>, and succeeds when Ray starts it (v1.38, §48.1, D238; a request over one GPU still retries on the executor's side and gives up after 6 h, v1.35; a job failed here resumes here); then a trainer image built for the run and <b>always pushed</b> to the registry before the submit — the Ray node pulls it from there (<code>train.push=false</code> is ignored; it never meant the pre-label hand-off); a Ray job; checkpoint and <code>training_log.json</code> under <code>oncostudio/models/</code>. A training that runs out of GPU memory (<code>CUDA out of memory</code>) is sent again by the executor at half the batch size, up to three times (8 → 4 → 2 → 1; from the default 2 only 2 → 1, §53.3), on the same job with the same data and split; the job lists each retry (<code>oom_retries</code>) and the size it last ran at, and only the fourth out-of-memory fails it (v1.39 §48.2, D249)</td></tr>
@@ -1540,7 +1572,8 @@
       validation holds whole cases with one channel per class in memory, so a model of many classes (62 bones, for
       example) could fill the training container's memory and be killed. The executor now sizes the number of
       full-validation loader workers to the container's memory from your dataset (classes × the largest validation
-      case) and says so in the Submit log. A model of a few classes is unchanged. If a training is still killed, the
+      case, at the target spacing the training resamples to — since E-DATASET-CHECK, not at its native size) and
+      says so in the Submit log; the Check dataset stage stops a job whose full validation cannot fit at all. A model of a few classes is unchanged. If a training is still killed, the
       stage error says where (<i>during full validation, batch k/n</i>) and what the node's memory showed
       (<a href="../components/executor.html#e-fullval-full-eval-workers">executor</a>).</li>
     <li id="executor-deploy-default"><b>Every training job deploys</b> (v1.88 §97.1, E-DEPLOY): the deploy switch

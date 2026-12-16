@@ -220,7 +220,7 @@
   <tr><td>Package build (admin)</td><td>copies a release, filters by modality and model, rewrites each model's <code>usage</code> against the country permit, zips</td><td><code>instance/packaging_workspace/</code>, published zips in <code>/mnt/deploy/packaged</code></td></tr>
   <tr><td>Per-model download</td><td>one model version as a release-format zip for a country</td><td><code>instance/packaging_workspace/individual/</code></td></tr>
   <tr><td>Permit 동기화 (admin)</td><td>country ROI permits from the certification sheet</td><td><code>data/permits/permit_&lt;KR|JP|US&gt;.csv</code> (git)</td></tr>
-  <tr><td>Bundle validation (D37)</td><td>checks every data version after deploy: validation cases exist, class lists, GT channel count, empty channels, valid/valid_gt order; masks are streamed</td><td>result at <code>/spec/validation/&lt;model&gt;/&lt;dv&gt;</code>, reported to the hub (§7.6)</td></tr>
+  <tr><td>Bundle validation (D37)</td><td>checks every data version after deploy: validation cases exist, class lists, GT channel count, empty channels, valid/valid_gt order; masks are streamed. A partial-label row whose <code>relevant-classes</code> keys are GT channel indices naming only the labelled subset (<code>{"3": "Glnd_Adrenal_L", "9": "Liver"}</code> in a mask with one channel per <code>classes.json</code> entry — the CT2MR bundles of 2026-12-10) is read by its keys, as <code>calculate.py</code> reads it, when <code>classes.json</code> has one entry per channel and every key names the class <code>classes.json</code> has at that index; otherwise it still fails <code>gt_channel_count</code> (A-MR-CT2MR, <code>test_phase2</code> <code>test_partial_label_rows_keyed_by_channel_pass</code>)</td><td>result at <code>/spec/validation/&lt;model&gt;/&lt;dv&gt;</code>, reported to the hub (§7.6)</td></tr>
   <tr><td>Model flags (D38)</td><td>daily after 03:00 KST: duplicate weights (one md5 in several folders) and channel-swap suspects; the evidence names each family's <code>model_type</code></td><td>raised/cleared in the hub (§7.6)</td></tr>
   </tbody></table></div>
   <p id="model-type"><b>Family names and model type (§63, v1.47).</b> A family is the folder name under
@@ -369,6 +369,7 @@
   <p>The hub's 배포 › Model release (W48) calls these through the §70.3 proxy as the signed-in person; the hub (S60) checks the §84.1 rules first and records the result in <code>model_release</code>. Guide: <a href="../guides/release-flow.html#model-release">release flow › model versions</a>.</p>
   <div class="tbl"><table><thead><tr><th>Endpoint (<code>/api/v1/deploy/…</code>)</th><th>Who</th><th>Reply</th></tr></thead><tbody>
   <tr><td><code>POST models/{family}/release {from_version, version, note?}</code></td><td>admin only since v1.72 (§86.1, A17: research, data, general → 403 <code>role</code>; the hub checks too)</td><td>the source folder <code>&lt;root&gt;/models/&lt;family&gt;/&lt;from_version&gt;/</code> exists with <code>3d_final_model.pt</code> and carries no <code>RELEASED.json</code>, the target folder does not exist, <code>version</code> is <code>M.m.p</code> with M ≥ 1 → the folder <code>&lt;family&gt;/&lt;version&gt;/</code> of <b>hard links</b> of every source file (a copy when linking fails) + <code>RELEASED.json {family, version, from_version, md5, released_by, released_at, note}</code>, built in a hidden sibling <code>.&lt;version&gt;.partial-&lt;hex&gt;</code> and renamed into place (a failed build removes only its own links); 201 the record plus <code>linked</code> / <code>copied</code> file counts; 400 <code>bad_version</code> / <code>source_is_release</code>, 404 <code>no_such_model</code>, 409 <code>version_exists</code></td></tr>
+  <tr><td><code>POST models/{family}/release {in_place: true, version, note?}</code> · CLI <code>scripts/model_release_in_place.py &lt;families…&gt; --version --by [--note] [--apply]</code> (A-MR-CT2MR, U359, 2026-12-11)</td><td>admin</td><td>for a folder its author wrote straight at a release number (no hub deploy, no development <code>0.y.z</code> before it — the eight <code>*_CT2MR</code> 1.0.0 of 2026-12-10): released <b>where it is</b>, only <code>RELEASED.json {…, from_version = version, in_place: true}</code> is written into <code>&lt;family&gt;/&lt;version&gt;/</code> — nothing linked, renamed or rewritten; checks: <code>version</code> is <code>M.m.p</code> (400 <code>bad_version</code>), the folder has <code>3d_final_model.pt</code> (404 <code>no_such_model</code>), no <code>RELEASED.json</code> yet (409 <code>already_released</code>), its <code>global_fingerprint.json</code> names that version (409 <code>version_mismatch</code> + <code>fingerprint_version</code>), above the highest released version (409 <code>version_not_above_release</code>); 201 the record with <code>linked</code> / <code>copied</code> 0. The CLI does the same checks (dry run by default) and writes one <code>model_release_in_place</code> audit row per write. Withdraw works as for any release. Tests: <code>scripts/test_model_release.py</code> <code>InPlaceTests</code></td></tr>
   <tr><td><code>POST models/{family}/{version}/withdraw {note}</code></td><td>admin</td><td><code>withdrawn_by</code>, <code>withdrawn_at</code>, <code>withdraw_note</code> written into the file (a new <code>RELEASED.json</code> replaces it; the linked model files are never written); the folder stays; 200 the record; 404 <code>no_release</code>, 409 <code>already_withdrawn</code></td></tr>
   <tr><td><code>GET models</code> (and the dashboard's model list)</td><td>as today</td><td>each version adds <code>development</code> (true for <code>0.y.z</code>) and <code>released_from</code>, <code>released_at</code>, <code>withdrawn_at</code> from the file (null without one); the dashboard's <code>families[]</code> add <code>development_versions</code> and <code>released_versions [{version, released_from, released_at, withdrawn_at}]</code></td></tr>
   </tbody></table></div>
@@ -583,7 +584,10 @@
   position, started_at, finished_at, note, error, metrics_path, cases (validation cases of the bundle), cases_done (per-case files
   written), n (cases with metrics), rois[], roi_count, roi_stats[{roi, n, dsc_mean, hd95_mean}], dsc_mean, hd95_mean}</code> — the
   means are the mean over ROIs of the site's own per-ROI aggregation, and only when succeeded; without <code>data_version</code> the
-  newest evaluation of the model version; 404 <code>no_such_model</code> / <code>not_evaluated</code></td></tr>
+  newest evaluation of the model version; 404 <code>no_such_model</code> / <code>not_evaluated</code>. A-MR-CT2MR: when the
+  newest job was cancelled or failed but every validation case has a result written after its end (the pair run to the end
+  elsewhere, e.g. a plain Ray run under U357), the state is <code>succeeded</code> with <code>origin: metrics</code> and the
+  numbers, and a POST reuses them (200 <code>reused</code>)</td></tr>
   </tbody></table></div>
   <ul>
     <li><b>The metrics folder is named by the release version.</b> A release copy shares its files with the source, so its
@@ -811,6 +815,41 @@
     The <code>dashboard</code> reply carries <code>detected_releases[]</code>.</li>
   </ul>
 
+  <h2 id="a-withdraw">A version taken out of the model store (U367, D473 — A-WITHDRAW-3, 2026-12-14)</h2>
+  <p>A development version that should no longer be served or be OncoStudio's default is <b>moved</b>, not deleted or copied:
+  <code>/mnt/deploy/models/&lt;model&gt;/&lt;version&gt;/</code> → <code>/mnt/deploy/models_withdrawn/&lt;model&gt;/&lt;version&gt;/</code>
+  (one rename on the same share). The move is done by <code>scripts/model_withdraw.py &lt;model&gt; &lt;version&gt; --reason … --order …
+  --hub-job … --by …</code>, which only checks unless given <code>--apply</code> (<code>app/model_withdrawn.py</code>).</p>
+  <ul>
+    <li><b>Refused before anything moves:</b> a model release (it has RELEASED.json; use <code>…/{version}/withdraw</code>, §84.2), weights
+    that a release package's RELEASE.json names, a queued or running evaluation of the version, and a version already under
+    <code>models_withdrawn</code>.</li>
+    <li><b>Written:</b> <code>WITHDRAWN.json</code> next to the moved files: <code>{model, version, withdrawn_at, withdrawn_by, reason, order,
+    hub_job, moved_from, moved_to, files{name: md5}}</code>. Every file's md5 is checked unchanged after the move.</li>
+    <li><b>Hidden too.</b> The version also goes into <code>hidden_models.json</code> through the 관리 › 모델 path (caches, audit row, the
+    hub's §6.3 withdrawal). The hub keeps a registry row for every folder it ever saw and reads that file to rank a family's latest
+    version, so the withdrawn number is never ranked latest again.</li>
+    <li><b>Shown as withdrawn, not missing:</b>
+      <ul>
+        <li><code>GET /api/v1/deploy/models</code> adds a <code>withdrawn</code> list and, per model, <code>withdrawn_versions</code>.</li>
+        <li><code>…/{version}/evaluate</code>, <code>…/unnamed-check</code> and the model release answer <b>410 <code>withdrawn</code></b>
+        with the record, instead of 404 <code>no_such_model</code>.</li>
+        <li>관리 › 모델 has a 회수됨 table. A withdrawn version is labelled 회수됨 in the hidden list and has no 해제 button.</li>
+        <li>The version's own pages (<code>/spec/inference/metrics/…</code>, <code>/spec/profile/model/…</code>) still show its stored numbers, under a 회수됨 banner with the reason, order and new folder.</li>
+      </ul></li>
+    <li>Its metrics stay under <code>/mnt/deploy/metrics</code>, left out of every aggregate as a hidden version's are.</li>
+  </ul>
+  <p>First use (2026-12-14):
+    <ul>
+      <li>TotalVessels 2.0.5 (hub job 124) and Abdomen 2.0.7 (hub job 125): “short test”.</li>
+      <li>TotalBone 2.0.1 (hub job 96): “loses thoracic vertebrae on in-house scans”.</li>
+    </ul>
+  <b>Version numbers.</b> The executor names a deploy version when the job is submitted: the highest <code>A.B.C</code> folder under
+  <code>models/&lt;name&gt;</code>, or of a live job's deploy target, with C + 1. It does not look under <code>models_withdrawn</code>.
+  Running jobs keep the number they were given (127 → Abdomen 2.0.8, 128 → TotalBone 2.0.2). A withdrawn number would be handed out
+  again only if no higher version is in the store or in a live job. Tests: <code>test_model_release</code>
+  <code>StoreWithdrawTests</code>.</p>
+
   <h2 id="a-unnamed-check">Un-named classes check: a class some training items leave out, on the scans they come from (U347, D464 — A-UNNAMED-CHECK, 2026-12-10)</h2>
   <p>In relevant-classes training an item gives no gradient to a class it does not name. When the items that leave a class out
   all come from one kind of scan (the hub's in-house partial labels), that class is never trained on those scans and its output
@@ -961,9 +1000,19 @@
     <li><b>A share outage is not a failure.</b> When <code>calculate.py</code> exits 75 (configuration on the share still
     unreadable after its retries, nothing scored), the job goes back to the queue with the note "공유 저장소 대기". The
     queue then starts nothing for 2 minutes (<code>storage_pause_until</code>). After 30 such tries the job is marked failed.</li>
+    <li><b>Another app waiting for the GPU (A-GPU-YIELD, U351, 2026-12-11).</b> The executor's export stage 891 waited 5 h 42 min
+    for the GPU lock behind one auto CT2MR evaluation. Other apps take <code>~/.cache/onco-gpu/admission.lock</code> with a blocking
+    <code>flock</code>, and a blocked flock shows in <code>/proc/locks</code> as a <code>-&gt;</code> line on the lock file's inode.
+    This queue only ever tries the lock non-blocking, so every such waiter is someone else's. <code>gpu_lock_waiters()</code>
+    counts them at every worker step (5 s). While one waits, a running <code>origin=auto</code> job is stopped the same way
+    (back to the queue, finished cases kept, log line "A-GPU-YIELD"), and no auto job starts (note "GPU 양보"). The waiter gets
+    the GPU within seconds; the auto job runs again once the lock is free. Non-auto jobs never yield to a waiter. An app that
+    only polls the lock non-blocking does not show as waiting.</li>
   </ul>
   <p>Tests: <code>test_inference_queue</code> PriorityTests (a manual job passes older queued auto jobs; a running auto job is
-  stopped and requeued, then runs after; a running manual job is never stopped; exit 75 requeues and pauses).</p>
+  stopped and requeued, then runs after; a running manual job is never stopped; exit 75 requeues and pauses; A-GPU-YIELD: a
+  real process blocked in <code>flock</code> on the lock gets it within seconds of a running auto job, which is requeued and
+  runs after it; no auto job starts while one waits, a manual job does; <code>/proc/locks</code> parsing).</p>
 
   <h2 id="a-gtv4-storage-guard">A share outage never answers zeros (U266 — A-GTV4, 2026-12-02)</h2>
   <p>On 2026-12-02, 13:25–16:13 KST, the NAS behind <code>/mnt/deploy</code> failed on 183 (<code>[Errno 107] Transport endpoint is not
