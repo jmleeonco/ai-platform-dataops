@@ -401,6 +401,13 @@
   the latest DSC), a card per running or queued job with its stage bar, and the finished jobs. You can filter them by
   state, search by project, template, person or number, and tick <i>Mine only</i>; each row has its DSC and model.
   <i>New training</i> opens the wizard. Every project name is a link to the project's progress view (v1.49 §67.1, <a href="#progress-dashboard">below</a>).</p>
+  <p id="queue-order"><b>How queued jobs move</b> (E-NO-HUB-QUEUE, U389, 2026-12-19). Several jobs of one person no
+  longer wait for each other: their checks, splits and previews run side by side, and each job is submitted to the
+  cluster as soon as its own preprocessing is done, to wait there first come, first served. Preprocessing, conversion,
+  pseudo-fill and evaluation each use a whole workspace on the training host, so jobs on the same Research version
+  run them one after another, oldest first, and a second one runs beside them only while the host has the memory for
+  it (<a href="../components/executor.html#no-user-cap">the executor</a>). A job held back by this shows as queued,
+  with the reason in "why is it waiting".</p>
   <p id="refresh"><b>How the Training pages stay current</b> (v1.39 §57). Each page fetches on its own schedule, and
   only while something on it is live. The Dashboard asks for the job list every 15 s while a job runs or waits; with
   nothing live it asks for nothing. A job page asks every 10 s while its job is live. A live event never adds a fetch:
@@ -1518,6 +1525,7 @@
       the image's mask; the bundle is never changed). At least one of the bundle's classes must stay. The job page's
       <code>cohort_resolved.base.classes_left_out</code> names them
       (<a href="../components/executor.html#e-basesub-class-subset">executor</a>).</li>
+    <li id="executor-map-fix"><b>Correcting a bundle's per-case map</b> (E-BUNDLE-MAPFIX, U385, D483): a job on the bundle route may send <code>cohort.base.map_fix: [{"from": {"1": "Prostate", "2": "SV"}, "to": {"1": "SV", "2": "Prostate"}}]</code>. The names are as the bundle writes them, and the default is none. The entries whose map holds <code>from</code> train with <code>to</code> instead; the bundle itself is never edited. A fix that matches no entry is refused with a 422. The validation report names the fix and how many entries it changed. The hub checks only the fix's shape and passes it on as given; the same job may also leave out a class of the model itself that its bundle labels in no case (Prostate 2.0.0's <i>PenileBulb</i>): list the classes to keep in the target ROIs, and the others are left out like the bundle classes above. Details: <a href="../components/executor.html#bundle-map-fix">executor</a>, <a href="../components/hub.html#s-retrain-prostate2-bundle-classes-mapfix">hub</a>.</li>
     <li id="executor-data-params"><b>Target spacing, patch size, patches per volume</b> (v1.97 §106, E-DATAPARAMS):
       three optional parameters under <i>Data</i> in Parameters &amp; Submit. Left empty they are automatic, as
       before: the training set's own spacing and patch from its fingerprint, and 2 patches per volume in 3d or 32 in 2d.
