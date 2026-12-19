@@ -73,6 +73,7 @@ ai-training-web backend/app/training.py          guides/training.html
 ai-training-web backend/app/jobs.py              components/executor.html
 ai-training-web backend/app/scheduler.py         components/executor.html
 ai-training-web backend/app/prepguard.py         components/executor.html
+ai-training-web backend/app/preprocray.py        components/executor.html
 ai-training-web backend/app/datacheck.py         components/executor.html
 ai-training-web backend/app/lineage.py           guides/datasets.html
 ai-training-web backend/app/prelabel.py          guides/labeling.html
