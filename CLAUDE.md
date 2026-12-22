@@ -46,7 +46,7 @@ publication adapter consuming reviewed immutable artifacts.
 | `deploy/`, `ops/` | `web.sh`, `db.sh`; nightly backup + restore check, `catalogue_nightly.sh` (02:30 catalogue refresh) | ours |
 | `tests/` | pytest; DB tests use `dataops_test_*` schemas | ours |
 | `docs/`, `AGENTS.md`, `README.md` | the owner's documents (`docs/HANDOVER.md` = current state; `docs/POLICY.md` = the naming policy v1.0, a verbatim copy of Notion "04-1", rendered at `/policy`) | keep them true; the owner's rules are not relaxed |
-| `.claude/skills/` | `public-dataops`, `dataset-intake`, `send-local-scp` | ours; keep the local-host guard |
+| `.claude/skills/` | `public-dataops`, `dataset-intake`, `central-intake` (one public dataset to Central, with a read-only preflight), `send-local-scp` | ours; keep the local-host guard |
 | `runtime/` | runs, jobs, deploy scans (git-ignored) | written by the system |
 | `handoff/` | `STATUS.md` (append-only, tracked), `docs/` (snapshot of `onco-mlops/docs`, tracked), snapshots CONTRACT/DECISIONS/WORKSPACES/COLLABORATION/ARCHITECTURE (git-ignored) | STATUS: append only; docs: edit the master, never the snapshot |
 | not here | secrets: `~/.config/ai-platform-dataops/env` (600) · DB data: docker volume of `ai-platform-dataops-db` · backups: `/mnt/ai-pipeline/backups/ai-platform-dataops*` | never copy secrets into the repo, `/drive` or a backup |
