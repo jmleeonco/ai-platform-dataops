@@ -108,7 +108,7 @@
       <text x="95" y="44" text-anchor="middle" font-weight="600" font-size="14">User</text>
       <text x="95" y="62" text-anchor="middle" class="sub">talks to the orchestrator</text>
       <rect class="hot" x="260" y="14" width="300" height="70" rx="10"/>
-      <text x="410" y="40" text-anchor="middle" font-weight="600" font-size="15">orchestrator · Fable 5.2</text>
+      <text x="410" y="40" text-anchor="middle" font-weight="600" font-size="15">orchestrator · Opus 5.6</text>
       <text x="410" y="58" text-anchor="middle" class="sub">C:\onco-mlops · plans, contract, decisions, acceptance</text>
       <text x="410" y="74" text-anchor="middle" class="sub">inbox = ORCA Run · architecture page</text>
       <line class="edge" marker-end="url(#ah)" x1="170" y1="48" x2="258" y2="48"/>
@@ -119,27 +119,27 @@
       <rect class="box" x="20" y="170" width="150" height="70" rx="10"/>
       <text x="95" y="196" text-anchor="middle" font-weight="600" font-size="13">oncostudio</text>
       <text x="95" y="214" text-anchor="middle" class="sub">C:\op · C++ app</text>
-      <text x="95" y="230" text-anchor="middle" class="sub">Windows PC · Opus 5.5</text>
+      <text x="95" y="230" text-anchor="middle" class="sub">Windows PC · Opus 5.6</text>
       <rect class="box" x="180" y="170" width="150" height="70" rx="10"/>
       <text x="255" y="196" text-anchor="middle" font-weight="600" font-size="13">ai-pipeline</text>
       <text x="255" y="214" text-anchor="middle" class="sub">:5000 · metrics, releases</text>
-      <text x="255" y="230" text-anchor="middle" class="sub">183 · Opus 5.5</text>
+      <text x="255" y="230" text-anchor="middle" class="sub">183 · Opus 5.6</text>
       <rect class="box" x="340" y="170" width="150" height="70" rx="10"/>
       <text x="415" y="196" text-anchor="middle" font-weight="600" font-size="13">labeling-server</text>
       <text x="415" y="214" text-anchor="middle" class="sub">hub backend · deploys</text>
-      <text x="415" y="230" text-anchor="middle" class="sub">183 · Opus 5.5</text>
+      <text x="415" y="230" text-anchor="middle" class="sub">183 · Opus 5.6</text>
       <rect class="box" x="500" y="170" width="150" height="70" rx="10"/>
       <text x="575" y="196" text-anchor="middle" font-weight="600" font-size="13">labeling-web</text>
       <text x="575" y="214" text-anchor="middle" class="sub">hub web/ · branch merged</text>
-      <text x="575" y="230" text-anchor="middle" class="sub">183 · Opus 5.5</text>
+      <text x="575" y="230" text-anchor="middle" class="sub">183 · Opus 5.6</text>
       <rect class="box" x="660" y="170" width="150" height="70" rx="10"/>
       <text x="735" y="196" text-anchor="middle" font-weight="600" font-size="13">ai-platform-dataops</text>
       <text x="735" y="214" text-anchor="middle" class="sub">management DB · :8096</text>
-      <text x="735" y="230" text-anchor="middle" class="sub">183 · Opus 5.5</text>
+      <text x="735" y="230" text-anchor="middle" class="sub">183 · Opus 5.6</text>
       <rect class="box" stroke-dasharray="5 4" x="820" y="170" width="150" height="70" rx="10"/>
       <text x="895" y="196" text-anchor="middle" font-weight="600" font-size="13">ai-training-web</text>
       <text x="895" y="214" text-anchor="middle" class="sub">executor · on demand</text>
-      <text x="895" y="230" text-anchor="middle" class="sub">183 · Opus 5.5</text>
+      <text x="895" y="230" text-anchor="middle" class="sub">183 · Opus 5.6</text>
       <line class="edge" marker-end="url(#ah)" x1="300" y1="84" x2="95" y2="168"/>
       <line class="edge" marker-end="url(#ah)" x1="340" y1="84" x2="255" y2="168"/>
       <line class="edge" marker-end="url(#ah)" x1="400" y1="84" x2="415" y2="168"/>
@@ -152,13 +152,13 @@
     </svg>
   </div>
   <div class="tbl"><table><thead><tr><th>Role (ORCA workspace)</th><th>Where</th><th>Owns</th><th>Model</th></tr></thead><tbody>
-  <tr><td>orchestrator</td><td>Windows PC, <code>C:\onco-mlops</code></td><td>plans, <code>CONTRACT.md</code>, <code>DECISIONS.md</code>, registry, docs (this page), work orders, acceptance; never product code</td><td>Fable 5.2</td></tr>
-  <tr><td>oncostudio</td><td>Windows PC, <code>C:\op</code></td><td>the OncoStudio C++ app (labeling build + regular product), builds, headless suites, installer</td><td>Opus 5.5</td></tr>
-  <tr><td>ai-pipeline</td><td>183, <code>/drive/project/ai-pipeline</code></td><td>:5000 site, regulatory metrics, release packaging, ROI registry file, the pipeline adapter</td><td>Opus 5.5</td></tr>
-  <tr><td>labeling-server</td><td>183, hub repo worktree <code>Labeling-Server-Main</code></td><td>hub backend (<code>app/</code>, migrations, jobs, tests), merges labeling-web, every hub deploy</td><td>Opus 5.5</td></tr>
-  <tr><td>labeling-web</td><td>183, hub repo worktree <code>labeling-web</code></td><td>hub web UI (<code>web/</code>), dev preview :8792</td><td>Opus 5.5</td></tr>
-  <tr><td>ai-training-web</td><td>183, <code>ai-training-web-ai-training-web-main</code></td><td>training executor <code>/exec/v1</code>; started when training work comes up</td><td>Opus 5.5</td></tr>
-  <tr><td>ai-platform-dataops</td><td>183, <code>/drive/project/ai-platform-dataops</code> (branch <code>main</code>)</td><td>the data management DB (MariaDB <code>public_dataops</code>, migrations), its web + job worker :8096, the dataset intake / Central publication flow, the catalogue imports, its nightly backup (§78, U154)</td><td>Opus 5.5</td></tr>
+  <tr><td>orchestrator</td><td>Windows PC, <code>C:\onco-mlops</code></td><td>plans, <code>CONTRACT.md</code>, <code>DECISIONS.md</code>, registry, docs (this page), work orders, acceptance; never product code</td><td>Opus 5.6</td></tr>
+  <tr><td>oncostudio</td><td>Windows PC, <code>C:\op</code></td><td>the OncoStudio C++ app (labeling build + regular product), builds, headless suites, installer</td><td>Opus 5.6</td></tr>
+  <tr><td>ai-pipeline</td><td>183, <code>/drive/project/ai-pipeline</code></td><td>:5000 site, regulatory metrics, release packaging, ROI registry file, the pipeline adapter</td><td>Opus 5.6</td></tr>
+  <tr><td>labeling-server</td><td>183, hub repo worktree <code>Labeling-Server-Main</code></td><td>hub backend (<code>app/</code>, migrations, jobs, tests), merges labeling-web, every hub deploy</td><td>Opus 5.6</td></tr>
+  <tr><td>labeling-web</td><td>183, hub repo worktree <code>labeling-web</code></td><td>hub web UI (<code>web/</code>), dev preview :8792</td><td>Opus 5.6</td></tr>
+  <tr><td>ai-training-web</td><td>183, <code>ai-training-web-ai-training-web-main</code></td><td>training executor <code>/exec/v1</code>; started when training work comes up</td><td>Opus 5.6</td></tr>
+  <tr><td>ai-platform-dataops</td><td>183, <code>/drive/project/ai-platform-dataops</code> (branch <code>main</code>)</td><td>the data management DB (MariaDB <code>public_dataops</code>, migrations), its web + job worker :8096, the dataset intake / Central publication flow, the catalogue imports, its nightly backup (§78, U154)</td><td>Opus 5.6</td></tr>
   </tbody></table></div>
 </section>
 
@@ -241,6 +241,7 @@
     <dt>2026-12-03</dt><dd>§131 — release reports (upcoming and packaged) are written by the Claude agent only when an admin clicks Generate report; a set change starts nothing, an older report is marked outdated (U281, D424).</dd>
     <dt>2026-12-03</dt><dd>§130.1 — deciding an ROI request asks only for the project name and start date, and can create the linked labeling project (U279, D423).</dd>
     <dt>2026-12-21</dt><dd>§145 — a CQA evaluation is created by picking a deployed model (ROIs and cases filled by the hub), and every deployed model carries its CQA state: none, in progress or done with pass / fail (U394, D491).</dd>
+    <dt>2026-12-22</dt><dd>Every agent runs Claude Opus 5.6: the orchestrator, the six roles, and the runs the hub and the data platform start themselves (U396, D492, §134.1).</dd>
     <dt>v2.16</dt><dd>§124 — 인허가 프로파일 gets a GTV part beside CT and MR: ai-pipeline computes the GTV summary, test metrics (DSC, 95% HD, MSD, per-lesion sensitivity and false positives) and sources and builds the 실제 / Ideal workbooks in RA's sheet format; the hub proxies; labeling-web renders (U258, D409). As built 2026-11-29: ai-pipeline 03129d8, <code>GET spec/profile/gtv</code> and xlsx-job variants <code>gtv_ra</code> / <code>gtv_boost</code> (§124.4). 2026-11-30 (A-GTV2): per-lesion sensitivity and false positives are stored in the VALID results and fill the page and both workbooks; predictions kept under <code>PRED/</code> beside <code>VALID/</code>.</dd>
 <dt>v2.15</dt><dd>§123 (2026-11-28, U251, D406): the evaluation viewer marks classes a case has <b>no reference</b> for (executor fields <code>reference</code>, <code>reference_n</code>, <code>classes_n</code> on <code>eval/cases</code>); §122.6 corrections.</dd>
     <dt>v2.14</dt><dd>§122 (2026-11-28, U250, D405): <b>ROI contouring guidelines</b> become hub data inside ROI 카탈로그 (322 ROIs imported from the labeler-built site, EN / KO, revisions); every signed-in account reads and edits them in the page or through <code>/api/v1/roi-guidelines</code> with a personal token; agent document <code>docs/api/roi-guidelines.md</code>. Store and routes on prod since 2026-11-28 (S126): hub tables <code>roi_guideline*</code>, pictures under the hub's label directory.</dd>

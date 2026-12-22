@@ -12,13 +12,13 @@ system's repository) and owning only that directory. Roles are stable; people, p
 ```mermaid
 flowchart TB
     U([User]) -->|goals, questions, direct orders| O
-    O["orchestrator · Fable 5.2<br/>repo onco-mlops · C:\onco-mlops (Windows PC)<br/>plans, CONTRACT, DECISIONS, acceptance<br/>inbox = ORCA Run · never edits product code"]
-    O -->|"work order: FOR line / TASKS file<br/>+ one-line nudge (orca.sh send)"| OS["oncostudio · Opus 5.5<br/>repo onco-plan · C:\op (Windows PC)<br/>OncoStudio C++ app, headless suites, installer"]
-    O --> LS["labeling-server · Opus 5.5<br/>repo Oncostudio-Labeling-Server · worktree Labeling-Server-Main (183)<br/>hub backend, migrations, tests, every hub deploy"]
-    O --> LW["labeling-web · Opus 5.5<br/>same repo · worktree labeling-web (183)<br/>hub web UI (web/)"]
-    O --> EX["ai-training-web · Opus 5.5 · on demand<br/>repo ai-training-web · worktree ai-training-web-main (183)<br/>training executor /exec/v1"]
-    O --> AP["ai-pipeline · Opus 5.5<br/>repo ai-pipeline · workspace ai-pipeline (183)<br/>metrics, releases, ROI registry, pipeline adapter"]
-    O --> DO["ai-platform-dataops · Opus 5.5<br/>repo ai-platform-dataops · workspace ai-platform-dataops (183)<br/>data management DB, dataset intake, catalogue"]
+    O["orchestrator · Opus 5.6<br/>repo onco-mlops · C:\onco-mlops (Windows PC)<br/>plans, CONTRACT, DECISIONS, acceptance<br/>inbox = ORCA Run · never edits product code"]
+    O -->|"work order: FOR line / TASKS file<br/>+ one-line nudge (orca.sh send)"| OS["oncostudio · Opus 5.6<br/>repo onco-plan · C:\op (Windows PC)<br/>OncoStudio C++ app, headless suites, installer"]
+    O --> LS["labeling-server · Opus 5.6<br/>repo Oncostudio-Labeling-Server · worktree Labeling-Server-Main (183)<br/>hub backend, migrations, tests, every hub deploy"]
+    O --> LW["labeling-web · Opus 5.6<br/>same repo · worktree labeling-web (183)<br/>hub web UI (web/)"]
+    O --> EX["ai-training-web · Opus 5.6 · on demand<br/>repo ai-training-web · worktree ai-training-web-main (183)<br/>training executor /exec/v1"]
+    O --> AP["ai-pipeline · Opus 5.6<br/>repo ai-pipeline · workspace ai-pipeline (183)<br/>metrics, releases, ROI registry, pipeline adapter"]
+    O --> DO["ai-platform-dataops · Opus 5.6<br/>repo ai-platform-dataops · workspace ai-platform-dataops (183)<br/>data management DB, dataset intake, catalogue"]
     OS & LS & LW & EX & AP & DO -->|"report.sh: MILESTONE / QUESTION / BLOCKED / USER<br/>→ STATUS line + inbox message"| O
     LW -.->|branch merged by| LS
     U -.->|may order directly; the agent records USER: and reports| OS
@@ -42,15 +42,15 @@ Rules that make this work (`COLLABORATION.md`):
 
 | Role | Model | Host | Workspace | Repository · branch | STATUS file |
 |---|---|---|---|---|---|
-| orchestrator | Fable 5.2 | Windows PC | `C:\onco-mlops` | `onco-mlops` · `main` | `STATUS.md` |
-| oncostudio | Opus 5.5 | Windows PC | `C:\op` | `onco-plan` · `feature/labeling-provenance` | `mlops_platform/STATUS.md` |
-| labeling-server | Opus 5.5 | 183 | hub worktree `…-Labeling-Server-Main` | `Oncostudio-Labeling-Server` · `Labeling-Server-Main` | `handoff/STATUS.md` |
-| labeling-web | Opus 5.5 | 183 | hub worktree `…-labeling-web` | `Oncostudio-Labeling-Server` · `labeling-web` | `handoff/STATUS-web.md` |
-| ai-training-web | Opus 5.5 | 183 | `…/ai-training-web-ai-training-web-main` | `ai-training-web` · `ai-training-web-main` | `handoff/STATUS.md` |
-| ai-pipeline | Opus 5.5 | 183 | `…/ai-pipeline` (the production tree) | `ai-pipeline` · `mlops-phase1` | `handoff/STATUS.md` |
-| ai-platform-dataops | Opus 5.5 | 183 | `…/ai-platform-dataops` (the production tree) | `ai-platform-dataops` (GitHub `jmleeonco`) · `main` | `handoff/STATUS.md` |
+| orchestrator | Opus 5.6 | Windows PC | `C:\onco-mlops` | `onco-mlops` · `main` | `STATUS.md` |
+| oncostudio | Opus 5.6 | Windows PC | `C:\op` | `onco-plan` · `feature/labeling-provenance` | `mlops_platform/STATUS.md` |
+| labeling-server | Opus 5.6 | 183 | hub worktree `…-Labeling-Server-Main` | `Oncostudio-Labeling-Server` · `Labeling-Server-Main` | `handoff/STATUS.md` |
+| labeling-web | Opus 5.6 | 183 | hub worktree `…-labeling-web` | `Oncostudio-Labeling-Server` · `labeling-web` | `handoff/STATUS-web.md` |
+| ai-training-web | Opus 5.6 | 183 | `…/ai-training-web-ai-training-web-main` | `ai-training-web` · `ai-training-web-main` | `handoff/STATUS.md` |
+| ai-pipeline | Opus 5.6 | 183 | `…/ai-pipeline` (the production tree) | `ai-pipeline` · `mlops-phase1` | `handoff/STATUS.md` |
+| ai-platform-dataops | Opus 5.6 | 183 | `…/ai-platform-dataops` (the production tree) | `ai-platform-dataops` (GitHub `jmleeonco`) · `main` | `handoff/STATUS.md` |
 
-Model ids: `claude-fable-5-2` for the orchestrator, `claude-opus-5-5` for every implementer
+Model ids: `claude-opus-5-6` for the orchestrator, `claude-opus-5-6` for every implementer
 (`MODEL_ORCHESTRATOR`, `MODEL_IMPLEMENTER` in `workspaces.env`). Watchers and waiters the orchestrator spawns for
 long waits (training jobs, reports) run on Sonnet and are read-only.
 
@@ -110,7 +110,7 @@ live channel. The settings that matter are in `workspaces.env`, overridable by e
 | 183 terminals | managed SSH server `ubuntu@10.101.1.183` paired in ORCA; fallback `ORCA_ENV_183` (`ONCO_ORCA_ENV_183`) | when ORCA's SSH relay is detached, `orca.sh` and `renew.sh` create and reach 183 terminals through the paired Orca server (`orca.sh list` shows `[via ubuntu@10.101.1.183]`) |
 | Platform host | `HOST183` (`ONCO_HOST`) | ssh target every script uses for 183 |
 | Agent launch | `WS_AGENT[<role>]` | the `claude` command per role: `--model` from `WS_MODEL`, permission mode `bypassPermissions` on the PC, `--dangerously-skip-permissions` on 183 |
-| Model pin | `.claude/settings.local.json` in each workspace (`{"model": "claude-opus-5-5"}`; untracked, per machine) | a terminal started by hand gets the same model |
+| Model pin | `.claude/settings.local.json` in each workspace (`{"model": "claude-opus-5-6"}`; untracked, per machine) | a terminal started by hand gets the same model |
 | Skills | `skills/mlops` (orchestrator) and `skills/platform-role` (roles) | installed with `scripts/install-skills.sh` (PC) and `--183`; `/mlops` and `/platform-role` |
 
 Daily commands (all from `C:\onco-mlops`, Git Bash):

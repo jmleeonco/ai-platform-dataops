@@ -429,7 +429,11 @@
   open project works on while past projects also hold it shows the open project's labels out of the open project's goal
   (its goal, else its items) and the open project's estimate — not the sum over every project, nor a past project's date:
   Pelvis_Contour_Unity's nine MR ROIs read <i>29 / 34 · 85 %</i> and ≈ 2027-01-04 (before: <i>57</i>, no goal, ≈ 2027-08).
-  A row that already counts only open work (Thoracic_LN) reads as before.</p>
+  A row that already counts only open work (Thoracic_LN) reads as before. Since S-BOARD-OWN (2026-12-21) the hub sends
+  these figures itself: for a row with an ongoing project, <code>/ui/api/roi-board</code> <code>rows[].labeled_n</code> and
+  <code>goal_n</code> count the ongoing projects only (goal: the plan's target, else their goals, else their items) and
+  <code>rows[].estimate</code> is an ongoing project's; rows without one, <code>rows[].projects[]</code> and the stage
+  (every label) are unchanged.</p>
 </section>
 
 <section id="release-notes-customers">
