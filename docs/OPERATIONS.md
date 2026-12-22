@@ -168,7 +168,7 @@ PYTHONPATH=. $PY -m dataops catalog-report          # counts, list-vs-scan diffe
    **dataset-intake skill**: naming policy v1.0, vocabulary, folder layout recipes, `codes.json`; the code's
    name check reads the same `codes.json`), `--add-dir <dataset>`, work folder `~/.cache/ai-platform-dataops/agent/<run>/`,
    `--json-schema` (proposal in `dataops/agent.py`), cap `DATAOPS_AGENT_BUDGET_USD` (5) and
-   `DATAOPS_AGENT_TIMEOUT_S` (1800), model `DATAOPS_AGENT_MODEL` (claude-opus-5-5). Dataset text is
+   `DATAOPS_AGENT_TIMEOUT_S` (1800), model `DATAOPS_AGENT_MODEL` (claude-opus-5-6). Dataset text is
    data. Raw output: `runs/<run>/agent_proposal.json`. The proposal echoes `rules_version` from
    `codes.json`; without it, table 4 says the rules were not read. Rules change in the skill (Notion is the
    master copy), not in `agent.py`. `python -m dataops name-check NAME` checks a dataset name by hand and

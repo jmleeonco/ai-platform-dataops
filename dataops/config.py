@@ -81,7 +81,7 @@ class Settings:
     # Internal (hospital / in-house) data: analysed with pseudonymisation on unless the requester turns it off.
     internal_roots: tuple = INTERNAL_ROOTS
     agent_cmd: str = "claude"
-    agent_model: str = "claude-opus-5-5"
+    agent_model: str = "claude-opus-5-6"
     agent_budget_usd: float = 5.0
     agent_timeout_s: int = 1800
     agent_workdir: Path = Path.home() / ".cache" / "ai-platform-dataops" / "agent"
@@ -151,7 +151,7 @@ def load_settings(env: dict | None = None) -> Settings:
         input_roots=tuple(r for r in (get("DATAOPS_INPUT_ROOTS") or "/mnt2/data/Public_dataset").split(":") if r),
         internal_roots=tuple(r for r in (get("DATAOPS_INTERNAL_ROOTS") or ":".join(INTERNAL_ROOTS)).split(":") if r),
         agent_cmd=get("DATAOPS_AGENT_CMD") or shutil.which("claude") or str(Path.home() / ".local/bin/claude"),
-        agent_model=get("DATAOPS_AGENT_MODEL") or "claude-opus-5-5",
+        agent_model=get("DATAOPS_AGENT_MODEL") or "claude-opus-5-6",
         agent_budget_usd=float(get("DATAOPS_AGENT_BUDGET_USD") or 5),
         agent_timeout_s=int(get("DATAOPS_AGENT_TIMEOUT_S") or 1800),
         agent_workdir=Path(get("DATAOPS_AGENT_WORKDIR") or Path.home() / ".cache" / "ai-platform-dataops" / "agent"),

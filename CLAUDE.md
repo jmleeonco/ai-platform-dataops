@@ -34,7 +34,7 @@ publication adapter consuming reviewed immutable artifacts.
   `/platform-role`.
 - **Language**: talk to the owner in Korean, as `AGENTS.md` says; STATUS lines, commits and the platform docs are in
   English like every role. No patient identifier in either.
-- Standing role (Opus 5.5). A fresh agent picks up from this file, `docs/HANDOVER.md` and `handoff/STATUS.md`.
+- Standing role (Opus 5.6). A fresh agent picks up from this file, `docs/HANDOVER.md` and `handoff/STATUS.md`.
 
 ## 1. Map
 
