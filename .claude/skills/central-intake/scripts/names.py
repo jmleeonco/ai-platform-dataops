@@ -1,0 +1,54 @@
+"""Other names and facts of every labelled public dataset, for the registry (dataset_names): the search finds a dataset by
+any alias. DUP = a copy that is NOT uploaded: its names point at the dataset that holds the same images.
+`python names.py --write` registers what is in Central (own uploads and the older ones); publish_set.py uses META too."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+M = lambda n, organ, e, reg, mod, *x: dict(aliases=[f"Task{n:02d}_{organ}", f"Decathlon {organ}", f"MSD Task{n:02d}", *x], entry=e, region=reg, modality=mod)
+A = lambda *a, e=None, reg=None, mod="CT", **k: dict(aliases=list(a), entry=e, region=reg, modality=mod, **k)
+META = {
+ "MSD-BrainTumour": M(1, "BrainTumour", 13, "HNN", "MR", "BRATS (MSD)"), "MSD-Heart": M(2, "Heart", 14, "THX", "MR", "Left Atrium (MSD)"),
+ "MSD-Liver": dict(M(3, "Liver", 15, "ABD", "CT", "LiTS", "LiTS17", "Liver Tumor Segmentation Challenge"), note="[중복 정리] LiTS(서버 사본 28건)는 같은 영상이라 따로 올리지 않음 (표본 4건 대조 2026-12-23)"),
+ "MSD-Hippocampus": M(4, "Hippocampus", 16, "HNN", "MR"), "MSD-Prostate": M(5, "Prostate", 17, "PEL", "MR"), "MSD-Pancreas": M(7, "Pancreas", 19, "ABD", "CT"),
+ "MSD-HepaticVessel": M(8, "HepaticVessel", 20, "ABD", "CT"), "MSD-Spleen": M(9, "Spleen", 21, "ABD", "CT"), "MSD-Colon": M(10, "Colon", 22, "ABD", "CT"),
+ "IRCADb-01": A("3D-IRCADb-01", "3D-IRCADb", "3Dircadb", e=8, reg="ABD"), "WORD": A("WORD-V0.1.0", "Whole abdominal ORgan Dataset", e=9, reg="ABD"),
+ "KiTS23": A("KiTS 2023", "KiTS19", "KiTS 2019", "C4KC-KiTS", "Kidney Tumor Segmentation", e=7, reg="ABD", note="[중복 정리] KiTS19는 같은 영상이라 따로 올리지 않음 (증례 번호 동일, 표본 4건 대조 2026-12-23)"),
+ "PericardialEffusion-USB": A("PericardialEffusion_USB", "pleural_pericard_effusion", "periDown", e=33, reg="THX"), "HNTSMRG24": A("HNTS-MRG", "HNTS-MRG 2024", e=112, reg="HNN", mod="MR"),
+ "SPIDER": A("SPIDER lumbar spine", "Lumbar spine MRI", e=273, reg="SPN", mod="MR"), "BraTS-TCGA-GBM": A("TCGA-GBM segmentations", "Pre-operative_TCGA_GBM", e=205, reg="HNN", mod="MR"),
+ "BraTS-TCGA-LGG": A("TCGA-LGG segmentations", "Pre-operative_TCGA_LGG", e=206, reg="HNN", mod="MR"), "UPENN-GBM-NIfTI": A("UPENN-GBM", "UPenn GBM", reg="HNN", mod="MR"),
+ "Pretreat-MetsToBrain": A("Pretreat-MetsToBrain-Masks", "BraTS-MET", e=104, reg="HNN", mod="MR"), "Colorectal-Liver-Metastases": A("CRLM", "CRLM-CT", "Colorectal_Liver_Metastases", e=324, reg="ABD"),
+ "Adrenal-ACC-Ki67-Seg": A("Adrenal_Ki67_Seg", "Adrenocortical carcinoma Ki67", e=86, reg="ABD"), "Prostate-Anatomical-Edge-Cases": A("Prostate-AEC", e=254, reg="PEL"),
+ "Soft-tissue-Sarcoma": A("STS", "Soft tissue sarcoma McGill", e=225, reg="EXT", mod="CT, MR"), "CC-Tumor-Heterogeneity": A("CCTH", "Cervical Cancer Tumor Heterogeneity", e=228, reg="PEL", mod="MR"),
+ "HCC-TACE-Seg": A("HCC-TACE", e=191, reg="ABD"), "Mediastinal-Lymph-Node-SEG": A("Mediastinal Lymph Node", e=247, reg="THX"), "CT-Lymph-Nodes": A("CT Lymph Nodes", "MED_LYMPH", "ABD_LYMPH", e=253, reg="THX, ABD"),
+ "Breast-MRI-NACT-Pilot": A("UCSF-BR", "NACT Pilot", e=94, reg="THX", mod="MR"), "QIBA-VolCT-1B": A("QIBA VolCT", e=115, reg="THX"), "Pediatric-CT-SEG": A("Pediatric CT", e=248, reg="THX, ABD, PEL"),
+ "ISPY1": A("I-SPY 1", "ACRIN 6657", e=232, reg="THX", mod="MR"), "NSCLC-Radiogenomics": A("NSCLC Radiogenomics", "R01 Stanford", e=251, reg="THX"), "TCIA-4D-Lung": A("4D-Lung", "HM10395", e=85, reg="THX")}
+# in Central since before this system, under the bare case ID; not sent again
+OLD = {
+ "MSD-Lung": dict(M(6, "Lung", 18, "THX", "CT", "lung_001"), title="Medical Segmentation Decathlon Task06_Lung", source="Medical Segmentation Decathlon", licence="CC-BY-SA 4.0", commercial_use="Y", root="Decathlon/Task06_Lung", form="lung_NNN"),
+ "HaN-Seg": A("HaN-Seg 2023", "HaN-Seg2023", "case_01 (HaN-Seg)", e=28, reg="HNN", mod="CT, MR", title="HaN-Seg: head and neck organ-at-risk CT & MR", source="Grand Challenge", commercial_use="N", root="HaN-Seg The head and neck organ-at-risk CT&MR segmentation dataset/HaN-Seg", form="case_NN"),
+ "PROSTATEx-Seg-HiRes": A("PROSTATEx HiRes", "ProstateX-0004", e=211, reg="PEL", mod="MR", title="PROSTATEx-Seg-HiRes", source="TCIA", commercial_use="Y", root="PROSTATEx-Seg-HiRes", form="ProstateX-NNNN")}
+# catalogue entry -> (the dataset that holds the same images, what was compared): not uploaded
+COPIES = {
+ 6: ("MSD-Liver", "LiTS: 서버의 Training Batch 1 (28건) 중 4건을 MSD-Liver와 대조 (2026-12-23): 3건은 픽셀까지 같고 volume-0은 크기만 같고 픽셀이 다름"),
+ 275: ("KiTS23", "KiTS19: 4건을 KiTS23의 같은 번호 증례와 대조, 4건 모두 픽셀까지 같음 (2026-12-23)"),
+ 95: ("KiTS23", "C4KC-KiTS: 목록에 'KiTS 2019와 동일'로 적혀 있음. 우리가 픽셀을 대조하지는 않음")}
+def fields(name):
+    m = dict(META.get(name) or {}); return dict(aliases=m.get("aliases", ()), catalog_entry_id=m.get("entry"), region=m.get("region"), modality=", ".join(filter(None, [m.get("modality"), "RTSTRUCT"])) if m else None), m.get("note", "")
+def main(write):
+    from dataops import db, naming
+    from dataops.config import load_settings
+    with db.connection(load_settings().db) as c:
+        have = {r["name"]: r for r in naming.all_names(c)}
+        for n, r in have.items():
+            if n not in META: continue
+            f, note = fields(n); note = " ".join(x for x in (note, "Central 전송 2026-12-23 이후, PatientID PUBLIC_" + n + "_<증례>") if x)
+            print("own", n, f, note)
+            if write: naming.register(c, n, title=r["title"], source=r["source"], dataset_uuid=r["dataset_uuid"], input_root=r["input_root"], by="ai-platform-dataops", note=note, licence=r["licence"], commercial_use=r["commercial_use"], real_synthetic="real", **f)
+        for n, m in OLD.items():
+            note = f"[Central에 이미 있음] 이 시스템 이전에 PatientID '{m['form']}' 로 올라감. 중복을 피해 PUBLIC_ 이름으로 다시 올리지 않음 (사용자 결정 2026-12-23)"
+            print("old", n, m["aliases"], note)
+            if write: naming.register(c, n, title=m["title"], source=m["source"], aliases=m["aliases"], catalog_entry_id=m["entry"], input_root="/mnt2/data/Public_dataset/" + m["root"], by="ai-platform-dataops", note=note, licence=m.get("licence"), commercial_use=m["commercial_use"], region=m["region"], modality=m["modality"] + ", RTSTRUCT", real_synthetic="real", central_patient_id=m["form"])
+        for e, (held, ev) in COPIES.items():
+            print("copy", e, held, ev)
+            if write: naming.record_copy(c, e, held, ev, "ai-platform-dataops")
+if __name__ == "__main__": main("--write" in sys.argv)

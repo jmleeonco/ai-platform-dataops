@@ -5,6 +5,7 @@ import sys, json, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from fullplan import build, proposal
+import names
 from dataops import naming, db as dbmod, retention
 from dataops.config import load_settings
 from dataops.jobs import _publish
@@ -70,7 +71,8 @@ def main(name, pilots, go):
     if err or cov["unclassified"]: stop("plan not clean")
     if not go: return
     with dbmod.connection(st.db) as c:
-        naming.register(c, name, title=d["title"], source=d["source"], dataset_uuid=uid, input_root=str(root), by="ai-platform-dataops", note=NOTE, licence=d.get("license") or None, commercial_use=d["commercial_use"])
+        more, note = names.fields(name)
+        naming.register(c, name, title=d["title"], source=d["source"], dataset_uuid=uid, input_root=str(root), by="ai-platform-dataops", note=" ".join(filter(None, [note, f"PatientID PUBLIC_{name}_<증례>.", NOTE])), licence=d.get("license") or None, commercial_use=d["commercial_use"], real_synthetic="real", **more)
     m = prepare(run, "pilot"); 
     if check(m, "pilot"): stop("pilot check")
     r = send_local(run, st.local_scp, scope="pilot"); say("local", r["counts"], r["status"])
