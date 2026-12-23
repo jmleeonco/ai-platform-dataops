@@ -77,3 +77,4 @@
 2026-12-23T05:11:09Z USER: Central upload scope = labelled public datasets with commercial use Y (35, AMOS already there) and N (11, recorded as N); unknown licence only after it is checked; restricted/mixed (HECKTOR2025, MM-WHS CT+MR, L2R22) stay out. Approval: the owner's instruction in this conversation (2026-12-23) stands in for the web approval for datasets that pass the local pilot and the automatic checks
 2026-12-23T05:22:49Z USER: Central upload = CT and MR only, no PET; labelled data only; pause all sending until the user says to continue
 2026-12-23T05:22:49Z BLOCKED: public upload paused by the user; nothing sent to Central yet. Resume: runtime/central/publish_set.py (8 MSD plans clean), start with MSD-Heart; exclude PT series from every plan
+2026-12-23T13:26:26Z USER: resume; upload all labelled public data except PET to Central and the DB, one dataset at a time, each tested and verified by the agent itself; write the procedure into the skill
