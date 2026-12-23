@@ -78,3 +78,4 @@
 2026-12-23T05:22:49Z USER: Central upload = CT and MR only, no PET; labelled data only; pause all sending until the user says to continue
 2026-12-23T05:22:49Z BLOCKED: public upload paused by the user; nothing sent to Central yet. Resume: runtime/central/publish_set.py (8 MSD plans clean), start with MSD-Heart; exclude PT series from every plan
 2026-12-23T13:26:26Z USER: resume; upload all labelled public data except PET to Central and the DB, one dataset at a time, each tested and verified by the agent itself; write the procedure into the skill
+2026-12-23T14:25:31Z USER: no duplicates in Central; record duplicates / other names in the DB so they can be filtered (aliases); report everything uploaded and the progress on plreport
