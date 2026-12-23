@@ -5,7 +5,7 @@
 Deterministic code applies the proposal (`dataops/spec.py`); nothing in it is executed.
 - **NIfTI images** under a source with role `image` become CT or MR DICOM series, with one study per subject.
 - **NIfTI labels** under a source with role `label` become an RTSTRUCT on their paired image. The label must
-  have exactly the image's grid (shape and affine); otherwise the label is skipped and reported.
+  have the image's grid (same shape, corners within 5 % of a voxel); otherwise the label is skipped and reported.
   - `label_kind` `label_map`: one file holds every structure, one ROI per label value.
   - `label_kind` `binary_masks`: one file per structure (0 / non-zero). All masks paired with one image become
     one RTSTRUCT with one ROI per file; masks may overlap (CTV around GTV). The ROI name is group 1 of
@@ -88,4 +88,8 @@ Also check every time:
 - **Derived copies.** A NIfTI copy of a DICOM set (e.g. `*_CTV/` beside the export) is not a second dataset.
   Exclude it and say what it was derived from.
 - **Test splits without labels.** Count them per split and say so in findings.
-- **MHA / NRRD files.** The scan counts them, but the pipeline converts NIfTI only. Report them and ask.
+- **MHA / MHD / NRRD files** convert like NIfTI (images and labels); the scan only counts them, so name them in a source.
+- **4D NIfTI** (MSD BrainTumour, Prostate): give `channel_names` in file order, from dataset.json `modality`. Each channel
+  becomes a series named `<path>#<channel>`, which `modality_rules` and `label_reference_regex` are matched against.
+  Without `channel_names` a 4D file is refused.
+- **Blank DICOM PatientID** (CHAOS): `subject_pattern` is then searched in the folder names.

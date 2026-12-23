@@ -269,7 +269,8 @@ def image_comments(plan: dict, s: dict) -> str:
     """ImageComments of a series converted from NIfTI (agent-spec plans); the source path is left out when
     pseudonymisation is on."""
     source = "(source path withheld: pseudonymised)" if deid.enabled(plan) else f"'{s['sources'][0]}'"
-    return (f"Converted without resampling from NIfTI {source} of the public dataset '{plan['dataset']['name']}'. "
+    fmt = "NIfTI" if n2d.is_nifti(Path(s["sources"][0])) else "volume file"
+    return (f"Converted without resampling from {fmt} {source} of the public dataset '{plan['dataset']['name']}'. "
             f"PatientID and UIDs are derived identifiers, not source patient metadata. "
             f"Modality {s['modality']}: {s['modality_basis']}.")
 
@@ -285,7 +286,7 @@ def _convert_nifti(root: Path, s: dict, sdir: Path, run_dir: Path, plan: dict, p
     else:
         src_sha = _pin(pins, root, rel)
     if plan.get("adapter") == "agent-spec":
-        vol, reason = n2d.load_volume(nfs.readable(src), conv["layout"])
+        vol, reason = n2d.load_volume(nfs.readable(src), conv["layout"], conv.get("channel"))
         if vol is None:
             raise RunError(f"NIfTI를 읽을 수 없습니다: {rel} ({reason})")
         comments = image_comments(plan, s)
@@ -331,7 +332,7 @@ def _convert_rtstruct(root: Path, s: dict, sdir: Path, run_dir: Path, image: dic
     files = {r: _pin(pins, root, r) for r in s["sources"]}
     src_sha = files[rel]
     img_conv = image["conversion"]
-    geo = header_geometry(root / image["sources"][0], img_conv["layout"])
+    geo = header_geometry(root / image["sources"][0], img_conv["layout"], img_conv.get("channel"))
     sop_class = str(n2d.SOP_CLASS_BY_MODALITY[image["modality"]])
     ctx = {"patient_id": image["patient_id"], "patient_name": img_conv["patient_name"],
            "study_uid": image["study_uid"], "study_description": img_conv["study_description"],

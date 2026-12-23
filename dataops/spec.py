@@ -20,7 +20,7 @@ from .inventory import SKIP_DIR_NAMES, _dicom_record, read_dicom_header
 from . import nfs
 from .legacy import n2d
 from .plan import PREFIX_RE, dicom_series, validate_plan
-from .rtstruct import RTSTRUCT_VERSION, RtstructError
+from .rtstruct import RTSTRUCT_VERSION, RtstructError, same_grid
 from .segmentation import SEG_VERSION, pick_image, seg_info
 from .rules import OUR_LABEL_REASON, RULES_VERSION, our_label
 from .scan import file_kind, list_files
@@ -29,7 +29,7 @@ from .util import now_iso, pmap, ppmap
 ADAPTER = "agent-spec"
 ADAPTER_VERSION = "1"
 MAX_REGEX = 200
-GEOMETRY_TOL_MM = 1e-3
+MAX_CHANNELS = 16
 SAMPLES = 3                # sample subjects: extracted at analysis, shown, sent to the local SCP
 
 
@@ -135,7 +135,10 @@ def check_proposal(root: Path, p: dict) -> dict:
     layout = p.get("nifti_layout") or "standard"
     if layout not in ("standard", "onco"):
         raise SpecError("nifti_layout 은 standard 또는 onco")
-    return {"summary_ko": str(p.get("summary_ko") or "")[:4000], "dataset": ds, "sources": sources,
+    channels = [str(c).strip()[:24] for c in p.get("channel_names") or []]
+    if len(channels) > MAX_CHANNELS or len(set(channels)) != len(channels) or not all(channels):
+        raise SpecError(f"channel_names 는 서로 다른 이름 {MAX_CHANNELS}개 이하")
+    return {"channel_names": channels, "summary_ko": str(p.get("summary_ko") or "")[:4000], "dataset": ds, "sources": sources,
             "excluded": excluded, "subject_pattern": {"regex": subj["regex"], "note": str(subj.get("note") or "")},
             "modality_rules": rules, "label_pairing": p["label_pairing"], "label_kind": kind,
             "roi_name_regex": roi_rx, "label_reference_regex": ref_rx, "label_names": names,
@@ -148,9 +151,9 @@ def check_proposal(root: Path, p: dict) -> dict:
             "questions": [str(x)[:600] for x in p.get("questions") or []][:10]}
 
 
-def header_geometry(path: Path, layout: str) -> dict:
+def header_geometry(path: Path, layout: str, channel: int | None = None) -> dict:
     """Canonical (as written to DICOM) shape and LPS affine from the header only."""
-    img = nfs.call(lambda p: nib.load(str(p)), path)
+    img = nfs.call(lambda p: n2d.open_image(p, channel, header_only=True), path)
     shape = list(img.shape)
     while len(shape) > 3 and shape[-1] == 1:
         shape.pop()
@@ -244,7 +247,7 @@ def _seg_to_rtstruct(root: Path, dicom: list[dict], inv_files: list[dict]) -> tu
 def roi_name(spec: dict, name: str) -> str:
     """ROI name of a binary mask file: group 1 of roi_name_regex, or the file name without its extension."""
     m = re.search(spec["roi_name_regex"], name) if spec["roi_name_regex"] else None
-    stem = re.sub(r"\.nii(\.gz)?$", "", name)
+    stem = n2d.nifti_stem(Path(name))
     return ((m.group(1) if m else stem).strip() or stem)[:64]
 
 
@@ -258,7 +261,7 @@ def _walked(root: Path, rel: str) -> bool:
 def _probe(item: tuple) -> dict:
     """stat, kind and header of one input file, for build_spec_plan. Runs in worker processes (ppmap), so it
     is module-level and returns errors as text."""
-    root, rel, role, layout, size = item
+    root, rel, role, layout, size, channels = item
     path = root / rel
     out = {"kind": file_kind(path), "size": size}
     if size is None:                          # not stat'ed by the walk (a symlink)
@@ -268,9 +271,17 @@ def _probe(item: tuple) -> dict:
             return {**out, "error": str(e)}
     if role == "ignore":
         return out
+    if n2d.is_other_volume(path):
+        out["kind"] = "nifti"             # MHA / NRRD: the same converter, another reader
     if out["kind"] == "nifti":
         try:
-            out["geo"] = header_geometry(path, layout)
+            if channels and role == "image" and n2d.is_nifti(path):
+                shape = nfs.call(lambda p: nib.load(str(p)).shape, path)
+                if len(shape) == 4 and shape[3] > 1:
+                    if shape[3] != len(channels):
+                        raise SpecError(f"채널 {shape[3]}개인데 channel_names 는 {len(channels)}개")
+                    out["channels"] = len(channels)
+            out["geo"] = header_geometry(path, layout, 0 if out.get("channels") else None)
         except Exception as e:  # noqa: BLE001 - any reader failure is reported per file
             out["geo_error"] = str(e)
     elif out["kind"] == "dicom?" and role == "image":
@@ -303,7 +314,7 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
     log(f"spec: {len(included)} files under {len(spec['sources'])} sources")
 
     items = sorted(included.items())
-    probes = ppmap(_probe, [(root, rel, src["role"], layout, sizes.get(rel)) for rel, src in items])
+    probes = ppmap(_probe, [(root, rel, src["role"], layout, sizes.get(rel), spec["channel_names"]) for rel, src in items])
     for (rel, src), pr in zip(items, probes):
         path = root / rel
         kind = pr["kind"]
@@ -333,10 +344,16 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
             if src["role"] == "label" and our_label(rel):
                 skipped.append({"rel": rel, "kind": "label", "reason": OUR_LABEL_REASON})
                 continue
-            (images if src["role"] == "image" else labels).append(entry)
+            if pr.get("channels"):            # a 4D file: one image series per channel
+                images += [{**entry, "channel": c, "tag": f"{rel}#{name}"} for c, name in enumerate(spec["channel_names"])]
+            else:
+                (images if src["role"] == "image" else labels).append(entry)
         elif kind in ("dicom?",) and src["role"] == "image":
             if pr["dicom"] is not None:
                 rec.update(kind="dicom", dicom=pr["dicom"])
+                if not pr["dicom"]["patient_id"].strip():      # blank PatientID: the case ID of the folder, if the regex names one
+                    m = _subject_match(subj_rx, posix_parent(rel)) if not subj_rx.fullmatch("any folder") else None
+                    pr["dicom"]["patient_id"] = m.group(1) if m else ""
             else:
                 skipped.append({"rel": rel, "kind": "other", "reason": "DICOM이 아닌 파일"})
         else:
@@ -350,15 +367,16 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
             skipped.append({"rel": im["rel"], "kind": "nifti",
                             "reason": f"파일명이 subject 규칙 {spec['subject_pattern']['regex']!r} 과 맞지 않음"})
             continue
-        rule = next((r for rx, r in rules if rx.search(im["rel"])), None)
+        im.setdefault("tag", im["rel"])
+        rule = next((r for rx, r in rules if rx.search(im["tag"])), None)
         im["modality"], im["basis"] = (rule["modality"], f"에이전트 규칙 /{rule['regex']}/: {rule['basis']}") if rule \
             else (None, "어떤 modality 규칙과도 맞지 않음")
         by_subject[im["subject"]].append(im)
     image_series = {}
     for subject, items in sorted(by_subject.items()):
-        names = [i["name"] for i in items]
-        for number, im in enumerate(sorted(items, key=lambda i: i["rel"]), start=1):
-            key = f"nifti:{im['rel']}"
+        names = [i["tag"].rsplit("/", 1)[-1] for i in items]
+        for number, im in enumerate(sorted(items, key=lambda i: (i["rel"], i.get("channel", 0))), start=1):
+            key = f"nifti:{im['tag']}"
             s = {"series_key": key, "kind": "nifti", "excluded": False, "split": im["split"],
                  "subject_key": subject, "patient_id": None, "study_uid": None, "series_uid": None,
                  "modality": im["modality"], "modality_basis": im["basis"], "needs_review": False,
@@ -368,7 +386,10 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
                               "spacing_mm": im["geo"]["spacing_mm"], "axcodes": im["geo"]["axcodes"],
                               "dtype": im["geo"]["dtype"], "notes": im["geo"]["notes"]},
                  "conversion": {"converter": n2d.CONVERTER_VERSION, "layout": layout, "group_label": subject,
-                                "source_sha256": None, "identity": f"path:{im['rel']}", "deterministic": True}}
+                                "source_sha256": None, "identity": f"path:{im['tag']}", "deterministic": True}}
+            if "channel" in im:
+                s["conversion"]["channel"] = im["channel"]
+                s["description"] = n2d._clip(f"{n2d.nifti_stem(Path(im['name']))} {spec['channel_names'][im['channel']]}")
             if len(set(names)) != len(names):
                 s["conflicts"].append({"reason": f"대상자 {subject} 에 같은 파일명의 영상이 여러 개"})
             series.append(s)
@@ -394,14 +415,14 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
         else:
             cands = by_subj.get(lb["subject"], []) if lb["subject"] else []
         if len(cands) > 1 and spec["label_reference_regex"]:     # several channels: the label is drawn on one
-            cands = [k for k in cands if re.search(spec["label_reference_regex"], image_series[k][1]["rel"])]
+            cands = [k for k in cands if re.search(spec["label_reference_regex"], image_series[k][1]["tag"])]
         if len(cands) != 1:
             skipped.append({"rel": lb["rel"], "kind": "label",
                             "reason": "짝 영상 없음" if not cands else f"짝 영상 후보 {len(cands)}개 (모호)"})
             continue
         img_s, img = image_series[cands[0]]
-        if lb["geo"]["shape"] != img["geo"]["shape"] or not np.allclose(
-                np.asarray(lb["geo"]["affine"]), np.asarray(img["geo"]["affine"]), atol=GEOMETRY_TOL_MM):
+        if lb["geo"]["shape"] != img["geo"]["shape"] or not same_grid(
+                lb["geo"]["affine"], img["geo"]["affine"], img["geo"]["shape"]):
             skipped.append({"rel": lb["rel"], "kind": "label",
                             "reason": f"영상 {img['rel']} 과 격자(크기/위치/방향)가 달라 RTSTRUCT로 만들 수 없음"})
             continue
@@ -505,6 +526,7 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
                          "roi_name_regex": spec["roi_name_regex"],
                          "label_reference_regex": spec["label_reference_regex"],
                          "label_names": {str(k): v for k, v in spec["label_names"].items()},
+                         **({"channel_names": spec["channel_names"]} if spec["channel_names"] else {}),
                          "citation": ds.get("citation"), "left_out": left_out, "agent": agent_meta or {}}}
     inventory = {"schema_version": 1, "input_root": str(root), "created_at": now_iso(),
                  "counts": dict(_count(inv_files)), "skipped_dirs": [], "files": inv_files}

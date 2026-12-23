@@ -76,6 +76,7 @@ PROPOSAL_SCHEMA = {
                            "name": {"type": "string", "maxLength": 64}}}},
         "pilot_subjects": {"type": "array", "maxItems": 4, "items": {"type": "string", "maxLength": 128}},
         "nifti_layout": {"type": "string", "enum": ["standard", "onco"]},
+        "channel_names": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 24}},
         "findings": {"type": "array", "maxItems": 30, "items": {"type": "string", "maxLength": 600}},
         "questions": {"type": "array", "maxItems": 10, "items": {"type": "string", "maxLength": 600}},
     },

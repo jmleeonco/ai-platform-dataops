@@ -53,8 +53,49 @@ def is_nifti(path: Path) -> bool:
     return n.endswith(".nii") or n.endswith(".nii.gz")
 
 
+OTHER_VOLUMES = (".mha", ".mhd", ".nrrd")        # read with SimpleITK
+
+
+def is_other_volume(path: Path) -> bool:
+    return path.name.lower().endswith(OTHER_VOLUMES)
+
+
+def open_image(path: Path, channel: int | None = None, header_only: bool = False):
+    """A nibabel image of the file: NIfTI as it is, MHA / NRRD through SimpleITK (LPS -> RAS). channel: one volume of
+    a 4D NIfTI (stored values, the file's scaling kept)."""
+    if is_other_volume(Path(path)):
+        import SimpleITK as sitk
+        if header_only:
+            r = sitk.ImageFileReader()
+            r.SetFileName(str(path))
+            r.ReadImageInformation()
+        else:
+            r = sitk.ReadImage(str(path))
+        if r.GetDimension() != 3 or r.GetNumberOfComponentsPerPixel() != 1 if not header_only else \
+                r.GetDimension() != 3 or r.GetNumberOfComponents() != 1:
+            raise ValueError("3차원 단일 채널 영상이 아님")
+        aff = np.eye(4)
+        aff[:3, :3] = np.asarray(r.GetDirection()).reshape(3, 3) * np.asarray(r.GetSpacing())
+        aff[:3, 3] = r.GetOrigin()
+        data = np.broadcast_to(np.zeros((), np.uint8), r.GetSize()) if header_only else \
+            np.transpose(sitk.GetArrayFromImage(r), (2, 1, 0))
+        if data.dtype.kind in "iu" and data.dtype.itemsize == 8:
+            data = data.astype(np.int32) if abs(data).max() < 2 ** 31 else data.astype(np.float64)
+        img = nib.Nifti1Image(data, RAS_TO_LPS @ aff)
+        img.header.set_xyzt_units("mm")
+        return img
+    img = nib.load(str(path))
+    if channel is None:
+        return img
+    if len(img.shape) != 4 or not 0 <= channel < img.shape[3]:
+        raise ValueError(f"채널 {channel} 없음 (크기 {tuple(img.shape)})")
+    return img.slicer[..., channel:channel + 1]
+
+
 def nifti_stem(path: Path) -> str:
     n = path.name
+    if is_other_volume(path):
+        return re.sub(r"(\.seg)?\.(mha|mhd|nrrd)$", "", n, flags=re.IGNORECASE)
     return n[:-7] if n.lower().endswith(".nii.gz") else n[:-4]
 
 
@@ -227,8 +268,9 @@ def _read_raw(img, layout: str):
         shape.pop()
     if len(shape) > 3:
         return None, 1.0, 0.0, f"{len(shape)}D {tuple(img.shape)} 미지원"
-    raw = np.asarray(img.dataobj.get_unscaled()).reshape(shape)
-    slope, inter = img.dataobj.slope, img.dataobj.inter
+    proxy = hasattr(img.dataobj, "get_unscaled")         # an in-memory image (MHA / NRRD) has no scaling
+    raw = np.asarray(img.dataobj.get_unscaled() if proxy else img.dataobj).reshape(shape)
+    slope, inter = (img.dataobj.slope, img.dataobj.inter) if proxy else (1.0, 0.0)
     slope = 1.0 if slope is None or not np.isfinite(slope) or slope == 0 else float(slope)
     inter = 0.0 if inter is None or not np.isfinite(inter) else float(inter)
     if raw.ndim == 2:
@@ -238,14 +280,14 @@ def _read_raw(img, layout: str):
     return raw, slope, inter, ""
 
 
-def load_volume(path: Path, layout: str = "standard") -> tuple[Volume | None, str]:
+def load_volume(path: Path, layout: str = "standard", channel: int | None = None) -> tuple[Volume | None, str]:
     """Load any 2D/3D scalar NIfTI (image or label map) with the same geometry rules as classify()."""
     if layout not in ("standard", "onco"):
         return None, f"layout {layout!r} 은 standard 또는 onco 여야 합니다"
     try:
-        img = nib.load(str(path))
+        img = open_image(path, channel)
     except Exception as e:  # noqa: BLE001 - report any reader failure
-        return None, f"NIfTI 읽기 실패: {e}"
+        return None, f"{'볼륨' if is_other_volume(Path(path)) else 'NIfTI'} 읽기 실패: {e}"
     raw, slope, inter, reason = _read_raw(img, layout)
     if raw is None:
         return None, reason
@@ -359,6 +401,24 @@ def _flip(data: np.ndarray, affine: np.ndarray, axis: int):
     return data, affine
 
 
+def slice_axis(affine: np.ndarray) -> int:
+    """The voxel axis the images were acquired along; 2 (as stored) unless the geometry says otherwise:
+    - one axis is much coarser than the others (> 1.5 x the next): it is the slice axis (SPIDER: 4.4 x 0.6 x 0.4 mm);
+    - the stored slices are not axial, but the other two axes are not square pixels while a head-foot slice axis
+      gives square ones (KiTS: 0.9 x 0.5 x 0.9 mm, an axial CT stored slice-first)."""
+    mm = np.linalg.norm(affine[:3, :3], axis=0)
+    big = int(np.argmax(mm))
+    if mm[big] > 1.5 * np.sort(mm)[1]:
+        return big
+    main = np.argmax(np.abs(affine[:3, :3] / mm), axis=0)
+    if main[2] != 2 and 2 in main:
+        z = int(np.argmax(main == 2))
+        a, b = [mm[i] for i in range(3) if i != z]
+        if abs(a - b) <= 1e-3 * a and abs(mm[z] - a) > 1e-2 * a:
+            return z
+    return 2
+
+
 def canonicalize(data: np.ndarray, affine: np.ndarray):
     """Swap/flip voxel axes so slices display conventionally; keeps world mapping.
 
@@ -368,6 +428,12 @@ def canonicalize(data: np.ndarray, affine: np.ndarray):
     follows the normal).
     """
     ops = []
+    ax = slice_axis(affine)
+    if ax != 2:
+        order = [a for a in range(3) if a != ax] + [ax]
+        data = np.transpose(data, order)
+        affine = affine[:, order + [3]].copy()
+        ops.append(f"slice axis {'ijk'[ax]}")
     u = affine[:3, :3] / np.linalg.norm(affine[:3, :3], axis=0)
     di, dj = int(np.argmax(np.abs(u[:, 0]))), int(np.argmax(np.abs(u[:, 1])))
     if di > dj:

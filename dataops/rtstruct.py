@@ -25,7 +25,7 @@ RTSTRUCT_VERSION = "dataops rtstruct 1"
 RTSTRUCT_SOP_CLASS = "1.2.840.10008.5.1.4.1.1.481.3"
 STUDY_REF_SOP_CLASS = "1.2.840.10008.3.1.2.3.1"      # conventional value in RTReferencedStudySequence
 SIMPLIFY_PX = 0.3                                     # max deviation of the simplified polygon, in pixels
-GEOMETRY_TOL_MM = 1e-3
+GRID_TOL = 0.05               # a label grid may be off by this share of the smallest voxel (header rounding), at any corner
 MIN_DICE = 0.9
 PALETTE = [(230, 25, 75), (60, 180, 75), (255, 225, 25), (0, 130, 200), (245, 130, 48), (145, 30, 180),
            (70, 240, 240), (240, 50, 230), (210, 245, 60), (250, 190, 212), (0, 128, 128), (220, 190, 255),
@@ -78,13 +78,21 @@ def _rasterize(contours: list[np.ndarray], shape) -> np.ndarray:
     return acc.astype(bool)
 
 
+def same_grid(a, b, shape) -> bool:
+    """Whether two affines put every corner of the volume in the same place, within GRID_TOL of the smallest voxel."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    corners = np.array([[i, j, k, 1.0] for i in (0, shape[0] - 1) for j in (0, shape[1] - 1) for k in (0, shape[2] - 1)])
+    shift = np.linalg.norm(((a - b) @ corners.T)[:3], axis=0).max()
+    return bool(shift <= max(1e-3, GRID_TOL * np.linalg.norm(b[:3, :3], axis=0).min()))
+
+
 def _on_grid(path: Path, layout: str, image: dict):
     data, affine = canonical_label(path, layout)
     if tuple(data.shape) != tuple(image["shape"]):
         raise RtstructError(f"라벨 크기 {tuple(data.shape)} 가 영상 {tuple(image['shape'])} 과 다릅니다")
-    if not np.allclose(affine, np.asarray(image["affine"]), atol=GEOMETRY_TOL_MM):
+    if not same_grid(affine, image["affine"], image["shape"]):
         raise RtstructError("라벨과 영상의 위치/방향(affine)이 다릅니다 — 같은 격자가 아니면 변환하지 않습니다")
-    return data, affine
+    return data, np.asarray(image["affine"], float)            # contours lie on the image's slices
 
 
 def build_rtstruct(label_path: Path | list[Path], layout: str, image: dict, label_names: dict[int, str],

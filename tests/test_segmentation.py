@@ -162,3 +162,100 @@ def test_subject_key_from_the_folder_name(tmp_path, run):
                       subject_pattern={"regex": r"(case_\d+)"}, modality_rules=[{"regex": ".", "modality": "CT"}])
     assert [s["patient_id"] for s in plan["subjects"]] == ["PUBLIC_Syn-SEG_case_00000", "PUBLIC_Syn-SEG_case_00001"]
     assert sum(s["kind"] == "rtstruct" for s in plan["series"]) == 2
+
+
+def _nii(path, data, mm, order=(0, 1, 2)):
+    """An LPS-identity volume of spacing mm (x, y, z) stored with its axes in `order`."""
+    import nibabel as nib
+    aff = np.zeros((4, 4))
+    for col, ax in enumerate(order):
+        aff[ax, col] = mm[ax] * (1 if ax == 2 else -1)
+    aff[3, 3] = 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img = nib.Nifti1Image(np.transpose(data, order), aff)
+    img.header.set_xyzt_units("mm")
+    nib.save(img, path)
+
+
+@pytest.mark.parametrize("mm,order,axis", [((0.9, 0.9, 0.5), (2, 1, 0), 2), ((4.4, 0.6, 0.4), (0, 1, 2), 0),
+                                           ((1.0, 1.0, 1.0), (2, 1, 0), 0), ((0.8, 0.8, 3.0), (0, 1, 2), 2)])
+def test_slices_follow_the_acquisition(tmp_path, mm, order, axis):
+    """Slice-first axial CT (KiTS), sagittal MR stored x-first (SPIDER); an isotropic volume stays as stored."""
+    from dataops.spec import header_geometry
+    from dataops.legacy import n2d
+    data = np.random.default_rng(0).integers(0, 500, (10, 12, 14)).astype(np.int16)
+    _nii(tmp_path / "a.nii.gz", data, mm, order)
+    g = header_geometry(tmp_path / "a.nii.gz", "standard")
+    k = np.asarray(g["affine"])[:3, 2]
+    assert int(np.argmax(np.abs(k))) == axis and g["shape"][2] == data.shape[axis]
+    vol, _ = n2d.load_volume(tmp_path / "a.nii.gz")
+    out, aff, _ = n2d.canonicalize(vol.data, vol.affine_lps)
+    assert np.allclose(aff, g["affine"], atol=1e-5)
+    for ijk in [(0, 0, 0), (3, 5, 7), tuple(n - 1 for n in out.shape)]:          # every voxel stays where it was
+        x, y, z = (aff @ [*ijk, 1])[:3] / np.asarray(mm)
+        assert out[ijk] == data[round(x), round(y), round(z)]
+
+
+def test_mha_and_nrrd_convert_like_nifti(tmp_path, run):
+    import SimpleITK as sitk
+    root = tmp_path / "in"
+    root.mkdir()
+    img = sitk.GetImageFromArray(np.random.default_rng(1).integers(-1000, 900, (6, 20, 24)).astype(np.int16))
+    lab = np.zeros((6, 20, 24), np.uint8)
+    lab[2:4, 5:12, 6:16] = 1
+    lab = sitk.GetImageFromArray(lab)
+    for i in (img, lab):
+        i.SetSpacing((1.0, 1.0, 3.0))
+        i.SetOrigin((-5.0, 7.0, 11.0))
+    sitk.WriteImage(img, str(root / "c1_CT.mha"))
+    sitk.WriteImage(lab, str(root / "c1_Heart.seg.nrrd"))
+    plan, inv = plan_of(root, run, sources=[{"path": ".", "role": "image", "split": "none", "pattern": "*.mha"},
+                                            {"path": ".", "role": "label", "split": "none", "pattern": "*.seg.nrrd"}],
+                        subject_pattern={"regex": r"(c\d)_"}, modality_rules=[{"regex": ".", "modality": "CT"}],
+                        label_kind="binary_masks", roi_name_regex=r"c\d_(.+)\.seg")
+    store(run, plan, inv)
+    m = prepare(run, "pilot")
+    first = next(pydicom.dcmread(run.dir / i["path"]) for i in m["instances"] if i["instance_number"] == 1)
+    assert [float(v) for v in first.ImagePositionPatient] == [-5.0, 7.0, 11.0] and first.Modality == "CT"
+    hu = first.pixel_array * float(first.RescaleSlope) + float(first.RescaleIntercept)
+    assert np.array_equal(hu, sitk.GetArrayFromImage(img)[0])
+    rep = next(s["conversion_report"] for s in m["series"] if s["kind"] == "rtstruct")
+    assert rep["rois"][0]["name"] == "Heart" and rep["rois"][0]["contours"] == 2
+
+
+def test_four_d_file_gives_one_series_per_channel(tmp_path, run):
+    import nibabel as nib
+    root = tmp_path / "in"
+    data = np.random.default_rng(2).integers(0, 900, (16, 18, 5, 2)).astype(np.int16)
+    (root / "im").mkdir(parents=True)
+    (root / "lb").mkdir()
+    nib.save(nib.Nifti1Image(data, np.diag([1, 1, 3, 1])), root / "im/p_01.nii.gz")
+    lab = np.zeros((16, 18, 5), np.uint8)
+    lab[4:9, 4:9, 2] = 1
+    nib.save(nib.Nifti1Image(lab, np.diag([1, 1, 3, 1])), root / "lb/p_01.nii.gz")
+    kw = dict(sources=[{"path": "im", "role": "image", "split": "none"}, {"path": "lb", "role": "label", "split": "none"}],
+              subject_pattern={"regex": r"(p_\d+)"}, modality_rules=[{"regex": ".", "modality": "MR"}])
+    plan, _ = plan_of(root, run, **kw)
+    assert any("4D" in s["reason"] for s in plan["skipped"])                  # not named: refused as before
+    plan, inv = plan_of(root, run, channel_names=["T2", "ADC"], label_reference_regex="#T2$", **kw)
+    store(run, plan, inv)
+    m = prepare(run, "pilot")
+    ims = [s for s in plan["series"] if s["kind"] == "nifti"]
+    assert [s["description"] for s in ims] == ["p_01 T2", "p_01 ADC"] and len({s["series_uid"] for s in ims}) == 2
+    assert next(s for s in plan["series"] if s["kind"] == "rtstruct")["reference"] == "nifti:im/p_01.nii.gz#T2"
+    for ch, s in enumerate(ims):
+        px = [pydicom.dcmread(run.dir / i["path"]) for i in m["instances"] if i["series_uid"] == s["series_uid"]]
+        total = sum(float((d.pixel_array * float(d.get("RescaleSlope", 1)) + float(d.get("RescaleIntercept", 0))).sum()) for d in px)
+        assert len(px) == 5 and total == data[..., ch].sum()
+
+
+def test_blank_patient_id_takes_the_folder_name(tmp_path, run):
+    root = tmp_path / "in"
+    for f in write_ct_series(root / "CT/7/DICOM_anon", "X"):
+        d = pydicom.dcmread(f)
+        d.PatientID = ""
+        d.save_as(f)
+    plan, inv = plan_of(root, run, subject_pattern={"regex": r"^(\d+)$"})
+    store(run, plan, inv)
+    ds = pydicom.dcmread(run.dir / prepare(run, "pilot")["instances"][0]["path"])
+    assert ds.PatientID == "PUBLIC_Syn-SEG_7"
