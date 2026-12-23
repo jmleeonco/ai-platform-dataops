@@ -54,11 +54,11 @@ def stage(name):
     """(stage, detail, share sent) of the dataset being worked on, from its log and its transfer journal."""
     t = (RT / f"{name}.log").read_text(); run = re.search(r" run (\S+)", t); D = ROOT / "runtime/runs" / (run[1] if run else "-")
     if "DONE" in t: return "5/5 검증 중", "", 1.0
+    if "sending to central" not in t and ("STOP" in t.rstrip().splitlines()[-1] or "Traceback" in t): return "멈춤 (확인 중)", "", 0
     if "sending to central" in t:
         n = sum(1 for f in (D / "transfers").glob("*central*") for _ in [0]); tot = len(json.loads((D / "manifest.json").read_text())["instances"]); ok = 0
         for f in (D / "transfers").glob("*central*"): ok = max(ok, f.read_text(errors="ignore").count('"accepted"'))
         return "4/5 Central로 보내는 중", f"{min(ok, tot):,} / {tot:,}", min(ok / tot, 1) if tot else 0
-    if t.rstrip().splitlines()[-1].find("STOP") > 0: return "멈춤 (확인 중)", "", 0
     if "approved on" in t:
         tot = len([s for s in json.loads((D / "plan.json").read_text())["series"] if not s.get("excluded")]); return "3/5 전체 변환 중", f"{len(list((D / 'artifacts').glob('*'))):,} / {tot:,} 시리즈", 0
     return ("2/5 시험 전송 중" if run else "1/5 계획·중복 확인 중"), "", 0

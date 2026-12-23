@@ -68,6 +68,20 @@ def refs(path):
     for f in d.get("ReferencedFrameOfReferenceSequence", []):
         for y in f.get("RTReferencedStudySequence", []): out |= {str(x.SeriesInstanceUID) for x in y.get("RTReferencedSeriesSequence", [])}
     return out
+def has_voxels(path):
+    """False when a label file holds nothing but zeros (a case where the structure is absent)."""
+    import numpy as np
+    from dataops import nfs
+    path = nfs.readable(Path(path))
+    if str(path).endswith((".mha", ".nrrd")): return True                                      # not met so far; the freeze still refuses an empty one
+    import nibabel as nib
+    return bool(np.any(np.asanyarray(nib.load(path).dataobj)))
+def empty_labels(plan, root):
+    """series_key of every label map without a voxel. The freeze refuses them, and after the approval a plan cannot change."""
+    from concurrent.futures import ProcessPoolExecutor
+    L = [s for s in plan["series"] if s["kind"] == "rtstruct" and len(s["sources"]) == 1]
+    if not L: return set()
+    with ProcessPoolExecutor(4) as ex: return {s["series_key"] for s, ok in zip(L, ex.map(has_voxels, [str(root / s["sources"][0]) for s in L], chunksize=4)) if not ok}
 def labelled_only(plan, root):
     """Exclude every series that is not CT / MR with a label, or the label of one. Returns the reasons."""
     why = Counter(); S = plan["series"]; byuid = {s["source_ids"]["series_uid"] if s.get("source_ids") else s["series_key"]: s for s in S}; keep = set()
@@ -76,14 +90,16 @@ def labelled_only(plan, root):
     for s, r in zip(lab, R):
         im = [byuid[u] for u in r if u in byuid and byuid[u]["modality"] in ("CT", "MR")]
         if im and len(im) == len(r): keep |= {s["series_key"], *(x["series_key"] for x in im)}
+    empty = empty_labels(plan, root)
     for s in S:
-        if s["kind"] == "rtstruct": keep |= {s["series_key"], s["reference"]}
+        if s["kind"] == "rtstruct" and s["series_key"] not in empty: keep |= {s["series_key"], s["reference"]}
     # co-registered channels of one NIfTI case (same folder / 4D file) stay with the labelled one
     folder = lambda s: s["sources"][0].rsplit("/", 1)[0] if s["kind"] == "nifti" and plan["analysis"]["label_reference_regex"] else None
     kf = {(s["subject_key"], folder(s)) for s in S if s["series_key"] in keep and folder(s)}
     for s in S:
         if s["series_key"] in keep or (folder(s) and (s["subject_key"], folder(s)) in kf): continue
-        if s["modality"] in ("CT", "MR") and s["kind"] in ("dicom", "nifti"): w = "라벨이 없는 영상 시리즈"
+        if s["series_key"] in empty: w = "라벨이 비어 있음 (표시된 구조물이 없는 증례)"
+        elif s["modality"] in ("CT", "MR") and s["kind"] in ("dicom", "nifti"): w = "라벨이 없는 영상 시리즈"
         elif s["modality"] == "PT": w = "PET은 이번 범위가 아님"
         elif s in lab: w = "라벨이 가리키는 CT / MR 시리즈가 폴더에 없음 (또는 PET)"
         else: w = f"CT / MR / 라벨이 아님 ({s['modality']})"
