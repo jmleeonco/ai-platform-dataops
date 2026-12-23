@@ -1,7 +1,7 @@
 -r .claude/skills/send-local-scp/requirements.txt
 pytest>=8
-# Optional independent geometry verification:
-# SimpleITK
+# MHA / NRRD volumes (nifti_to_dicom.open_image):
+SimpleITK>=2.3
 # dataops package / local viewer
 fastapi>=0.110
 uvicorn>=0.29
