@@ -33,6 +33,7 @@ BODY_KEYS = ("run_id", "run_uuid", "plan_sha256", "plan_revision", "scope", "ins
 # DICOM series are frozen in this many worker processes (each with a few reader threads): the per-file work
 # (parse, pseudonymise, two hashes) holds the GIL, so threads alone stop near 85 files/s.
 FREEZE_PROCS = int(os.environ.get("DATAOPS_FREEZE_PROCS") or min(10, os.cpu_count() or 1))
+CONVERT_PROCS = 5            # label conversion holds whole volumes in memory (about 1-2 GB each)
 
 
 HEADER_ORIGINALS = "header_originals.json"     # policy v1.0: original values of the four Clinical Trial tags
@@ -82,6 +83,8 @@ def prepare(run: Run, scope: str = "full", log=lambda msg: None) -> dict:
         chosen = sorted(chosen, key=lambda s: s["kind"] == "rtstruct")
         todo = [s for s in chosen if s["kind"] == "dicom" and s["series_uid"] not in reusable]
         frozen = _freeze_dicom_parallel(root, todo, art_root, run.dir, plan, log) if len(todo) > 1 else {}
+        todo = [s for s in chosen if s["kind"] != "dicom" and s["series_uid"] not in reusable]
+        converted = _convert_parallel(root, todo, art_root, run.dir, plan, pins, log) if len(todo) > 1 else {}
         for n, s in enumerate(chosen, start=1):
             log(f"[{n}/{len(chosen)}] {s['series_key']}")
             sdir = art_root / safe_name(s["series_uid"][-40:], 48)
@@ -91,17 +94,15 @@ def prepare(run: Run, scope: str = "full", log=lambda msg: None) -> dict:
                 rows, report = reused["instances"], reused["report"]
             elif s["series_key"] in frozen:
                 rows, report = frozen[s["series_key"]], None
+            elif s["series_key"] in converted:
+                rows, report = converted[s["series_key"]]
             else:
                 if sdir.exists():
                     shutil.rmtree(sdir)
                 if s["kind"] == "dicom":
                     rows, report = _freeze_dicom(root, s, sdir, run.dir, plan), None
-                elif s["kind"] == "nifti":
-                    rows, report = _convert_nifti(root, s, sdir, run.dir, plan, pins)
-                elif s["conversion"].get("seg"):
-                    rows, report = _convert_seg(root, s, sdir, run.dir, by_key[s["reference"]], pins, plan)
                 else:
-                    rows, report = _convert_rtstruct(root, s, sdir, run.dir, by_key[s["reference"]], pins, plan)
+                    rows, report = _convert(root, s, sdir, run.dir, plan, by_key, pins)
             instances += rows
             series_out.append({"series_key": s["series_key"], "series_uid": s["series_uid"], "kind": s["kind"],
                                "subject_key": s["subject_key"], "dir": sdir.relative_to(run.dir).as_posix(),
@@ -189,6 +190,50 @@ def _freeze_dicom_parallel(root: Path, series: list[dict], art_root: Path, run_d
             out[key] = rows
             if k == len(jobs) or k % 10 == 0:
                 log(f"DICOM 시리즈 {k}/{len(jobs)} 고정 ({sum(len(r) for r in out.values())} 파일)")
+    return out
+
+
+def _convert(root: Path, s: dict, sdir: Path, run_dir: Path, plan: dict, by_key: dict, pins: dict):
+    """(rows, report) of one converted series: NIfTI image, DICOM SEG or label map / masks."""
+    if s["kind"] == "nifti":
+        return _convert_nifti(root, s, sdir, run_dir, plan, pins)
+    make = _convert_seg if s["conversion"].get("seg") else _convert_rtstruct
+    return make(root, s, sdir, run_dir, by_key[s["reference"]], pins, plan)
+
+
+def _convert_init(root: Path, run_dir: Path, plan: dict, pins: dict) -> None:
+    _WORKER.update(root=root, run_dir=run_dir, plan=plan, pins=pins, by_key={s["series_key"]: s for s in plan["series"]})
+
+
+def _convert_one(job: tuple) -> tuple:
+    s, sdir = job
+    if sdir.exists():
+        shutil.rmtree(sdir)
+    pins = {r: _WORKER["pins"][r] for r in s["sources"] if r in _WORKER["pins"]}      # an earlier freeze still binds
+    rows, report = _convert(_WORKER["root"], s, sdir, _WORKER["run_dir"], _WORKER["plan"], _WORKER["by_key"], pins)
+    return s["series_key"], rows, report, pins
+
+
+def _convert_parallel(root: Path, series: list[dict], art_root: Path, run_dir: Path, plan: dict, pins: dict,
+                      log) -> dict:
+    """{series_key: (rows, report)} converted in worker processes (CONVERT_PROCS); the same files as one by one."""
+    out = {}
+    jobs = [(s, art_root / safe_name(s["series_uid"][-40:], 48)) for s in series]
+    with ProcessPoolExecutor(min(CONVERT_PROCS, len(jobs)), initializer=_convert_init,
+                             initargs=(root, run_dir, plan, pins)) as ex:
+        futures = [ex.submit(_convert_one, j) for j in jobs]
+        try:
+            for k, f in enumerate(as_completed(futures), start=1):
+                key, rows, report, got = f.result()
+                for rel, sha in got.items():
+                    if pins.setdefault(rel, sha) != sha:
+                        raise RunError(f"입력 파일이 이전 고정(파일럿) 이후 바뀌었습니다: {rel}")
+                out[key] = (rows, report)
+                if k == len(jobs) or k % 20 == 0:
+                    log(f"변환 {k}/{len(jobs)} 시리즈")
+        except BaseException:
+            ex.shutdown(wait=False, cancel_futures=True)        # the first failure ends the freeze
+            raise
     return out
 
 

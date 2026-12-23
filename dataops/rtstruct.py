@@ -54,12 +54,13 @@ def canonical_label(path: Path, layout: str):
     return data, affine
 
 
-def _contours(mask2d: np.ndarray) -> list[np.ndarray]:
-    """Closed (i, j) polygons around True pixels, holes included as separate contours."""
+def _contours(mask2d: np.ndarray, origin=(0, 0)) -> list[np.ndarray]:
+    """Closed (i, j) polygons around True pixels, holes included as separate contours. origin: where the mask starts
+    in the slice (simplified in slice coordinates, so a cropped mask gives the very same points)."""
     padded = np.pad(mask2d.astype(np.uint8), 1)
     out = []
     for c in find_contours(padded, 0.5):
-        c = approximate_polygon(c - 1.0, tolerance=SIMPLIFY_PX)
+        c = approximate_polygon(c - 1.0 + np.asarray(origin, float), tolerance=SIMPLIFY_PX)
         if len(c) > 1 and np.allclose(c[0], c[-1]):
             c = c[:-1]
         if len(c) >= 3:
@@ -72,9 +73,7 @@ def _rasterize(contours: list[np.ndarray], shape) -> np.ndarray:
     acc = np.zeros(shape, dtype=np.uint8)
     for c in contours:
         rr, cc = fill_polygon(c[:, 0], c[:, 1], shape)
-        m = np.zeros(shape, dtype=np.uint8)
-        m[rr, cc] = 1
-        acc ^= m
+        acc[rr, cc] ^= 1                       # each pixel of one polygon comes once
     return acc.astype(bool)
 
 
@@ -120,10 +119,13 @@ def build_rtstruct(label_path: Path | list[Path], layout: str, image: dict, labe
         name = label_names.get(value) or f"label_{value}"
         vol = mask_of[value] if mask_of is not None else data == value
         contours, inter, total_mask, total_raster = [], 0, 0, 0
+        rows, cols = np.nonzero(np.any(vol, axis=(1, 2)))[0], np.nonzero(np.any(vol, axis=(0, 2)))[0]
+        i0, j0 = int(rows[0]), int(cols[0])                    # only the ROI's bounding box is traced
+        vol = vol[i0:rows[-1] + 1, j0:cols[-1] + 1]
         for k in np.nonzero(np.any(vol, axis=(0, 1)))[0]:
             m = vol[:, :, k]
-            cs = _contours(m)
-            r = _rasterize(cs, m.shape)
+            cs = _contours(m, (i0, j0))
+            r = _rasterize([c - (i0, j0) for c in cs], m.shape)
             inter += int(np.count_nonzero(m & r))
             total_mask += int(np.count_nonzero(m))
             total_raster += int(np.count_nonzero(r))

@@ -16,17 +16,19 @@ def area_centroid(xy):
 def inside_poly(P, q):
     x, y = P[:, 0], P[:, 1]; x1, y1 = np.roll(x, -1), np.roll(y, -1); h = (y > q[1]) != (y1 > q[1])
     return bool(np.count_nonzero(h & (q[0] < (x1 - x) * (q[1] - y) / np.where(h, y1 - y, 1) + x)) % 2)
-def solid(cs, A):
-    """Volume and centre (LPS) enclosed by planar contours, any orientation; nested contours are holes."""
+def solid(cs, A, nested=False):
+    """Volume and centre (LPS) enclosed by planar contours, any orientation; holes by their direction, or (nested) by
+    lying inside another contour, which is slow for a slice with hundreds of contours."""
     p = max(cs, key=len); n = np.cross(p, np.roll(p, -1, 0)).sum(0); n /= np.linalg.norm(n); k = int(np.argmax(np.abs(A[:3, :3].T @ n) / np.linalg.norm(A[:3, :3], axis=0)))
     n = np.cross(A[:3, (k + 1) % 3], A[:3, (k + 2) % 3]); n /= np.linalg.norm(n); dz = abs(A[:3, k] @ n); u = A[:3, (k + 1) % 3] / np.linalg.norm(A[:3, (k + 1) % 3]); w = np.cross(n, u); per = {}; tot = 0; mom = np.zeros(3)
     for q in cs: per.setdefault(int(round(float(q[0] @ n) / dz * 4)), []).append(q)
     for z in per.values():
         f = [np.c_[q @ u, q @ w] for q in z]; ps = [area_centroid(x) for x in f]
         for j, (ar, ce) in enumerate(ps):
-            ins = sum(inside_poly(f[i], f[j][0]) for i in range(len(f)) if i != j and abs(ps[i][0]) > abs(ar)); g = abs(ar) * dz * (-1) ** ins
+            g = ar * dz
+            if nested: g = abs(ar) * dz * (-1) ** sum(inside_poly(f[i], f[j][0]) for i in range(len(f)) if i != j and abs(ps[i][0]) > abs(ar))
             tot += g; mom += g * (ce[0] * u + ce[1] * w + (z[j][0] @ n) * n)
-    return tot, mom / max(tot, 1e-9)
+    return abs(tot), mom / (tot or 1e-9)
 def read(path):
     """(array ijk, LPS affine) by nibabel / SimpleITK"""
     if str(path).endswith((".nii", ".nii.gz")):
@@ -93,14 +95,18 @@ def main(run_id, n_get=12):
             vol = {}
             for rc in ds.ROIContourSequence: vol[names[int(rc.ReferencedROINumber)]] = [np.array(c.ContourData, float).reshape(-1, 3) for c in rc.get("ContourSequence", [])]
             for nm, mask, A in masks(root, s):
-                ijk = np.argwhere(mask)
-                if not len(ijk):
+                nv = int(np.count_nonzero(mask))
+                if not nv:
                     if vol.get(nm): bad.append(("empty label has a ROI", s["patient_id"], nm))
                     continue
-                if not vol.get(nm): bad.append(("ROI missing", s["patient_id"], nm, len(ijk))); continue
-                V = len(ijk) * abs(np.linalg.det(A[:3, :3])); C = (np.c_[ijk, np.ones(len(ijk))] @ A.T)[:, :3].mean(0); t, c = solid(vol[nm], A); e = abs(t - V) / V; dc = float(np.linalg.norm(c - C)); nroi += 1
-                if len(ijk) >= 200:
+                if not vol.get(nm): bad.append(("ROI missing", s["patient_id"], nm, nv)); continue
+                V = nv * abs(np.linalg.det(A[:3, :3])); c0 = [float(np.arange(mask.shape[x]) @ np.count_nonzero(mask, axis=tuple(y for y in range(3) if y != x))) / nv for x in range(3)]; C = (A @ [*c0, 1.0])[:3]
+                for nested in (False, True):
+                    t, c = solid(vol[nm], A, nested); e = abs(t - V) / V; dc = float(np.linalg.norm(c - C))
+                    if e <= 0.05 and dc <= 1.5: break
+                nroi += 1
+                if nv >= 200:
                     worst = [max(worst[0], e), max(worst[1], dc)]
-                    if e > 0.05 or dc > 1.5: bad.append(("geometry", s["patient_id"], nm, round(e, 3), round(dc, 2), len(ijk)))
+                    if e > 0.05 or dc > 1.5: bad.append(("geometry", s["patient_id"], nm, round(e, 3), round(dc, 2), nv))
     print("RTSTRUCT read back", len(pick), "ROIs", nroi, "worst volume diff", round(worst[0], 4), "worst centre shift mm", round(float(worst[1]), 3)); print("RESULT", "OK" if not bad else f"{len(bad)} PROBLEMS {bad[:12]}"); return bad
 if __name__ == "__main__": sys.exit(bool(main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 12)))
