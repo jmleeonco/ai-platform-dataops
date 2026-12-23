@@ -75,3 +75,4 @@
 2026-12-23T04:44:38Z USER: for now send only the public datasets that have labels to the local SCP; put the list in a plreport page
 2026-12-23T05:02:57Z USER: upload every public dataset that has labels to the Central SCP and the DB; also delete the 12 leftover images from plreport ai-platform-dataops/03
 2026-12-23T05:11:09Z USER: Central upload scope = labelled public datasets with commercial use Y (35, AMOS already there) and N (11, recorded as N); unknown licence only after it is checked; restricted/mixed (HECKTOR2025, MM-WHS CT+MR, L2R22) stay out. Approval: the owner's instruction in this conversation (2026-12-23) stands in for the web approval for datasets that pass the local pilot and the automatic checks
+2026-12-23T05:22:49Z USER: Central upload = CT and MR only, no PET; labelled data only; pause all sending until the user says to continue
