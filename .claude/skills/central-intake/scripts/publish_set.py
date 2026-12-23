@@ -17,11 +17,20 @@ HERE = Path(__file__).resolve().parents[4] / "runtime" / "central"; HERE.mkdir(p
 MIN_DICE = 0.95
 def say(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 def stop(why): say("STOP", why); sys.exit(1)
-def check(m, what):
+def really_ct(s, root):
+    """Second look at a CT the value rule doubts (metal gives values far above the rule's limit): read the ORIGINAL file.
+    CT = air at -1024..-900 for a good part of the volume, and soft tissue (-150..250 HU) in the middle."""
+    import nibabel as nib, numpy as np
+    from dataops import nfs
+    a = np.asarray(nib.load(nfs.readable(Path(root) / next(iter(s["sources"])))).dataobj, dtype=np.float32); c = tuple(slice(n * 3 // 8, n * 5 // 8 + 1) for n in a.shape[:2])
+    air, soft, low, top = float(np.mean(a <= -900)), float(np.mean((a[c] > -150) & (a[c] < 250))), float(a.min()), float(a.max())
+    say("second look", s["subject_key"], "air", round(air, 3), "soft tissue in the middle", round(soft, 3), "min", low, "max", top)
+    return air >= 0.05 and soft >= 0.4 and low >= -3100
+def check(m, what, root=None):
     bad = []; n = 0
     for s in m["series"]:
         c = s.get("conversion_report") or {}
-        if c.get("modality_check") not in (None, "ok"): bad.append((s["subject_key"], "modality", c["modality_check"]))
+        if c.get("modality_check") not in (None, "ok") and not (root and s["kind"] == "nifti" and c["modality_check"].startswith("주의: CT ") and really_ct(s, root)): bad.append((s["subject_key"], "modality", c["modality_check"]))
         for x in c.get("rois", []):
             n += 1
             if x["dice_roundtrip"] is not None and x["dice_roundtrip"] < MIN_DICE: bad.append((s["subject_key"], x["name"], x["dice_roundtrip"], x.get("voxels")))
@@ -56,6 +65,13 @@ def bare_ids(st, plan, n=15):
             if x.Status in (0xFF00, 0xFF01): hit.append(k)
             elif x.Status != 0: stop(f"Central C-FIND 0x{x.Status:04X}")
     a.release(); say("bare case IDs asked", len(K), "found", len(set(hit)), sorted(set(hit))[:4]); return hit
+def resume(name, rid):
+    """Go on with a run that stopped at the full check (approved, frozen, nothing sent): check again, then publish."""
+    st = load_settings(); run = Run(st.runs_dir, rid); plan = run.load("plan.json")
+    if plan["dataset"]["name"] != name and plan["dataset"].get("dataset_name") != name or run.meta["status"] != "PREPARED": stop("not a stopped run of this dataset")
+    say("run", rid, "resumed")
+    if check(run.load("manifest.json"), "full", run.meta["input_root"]): stop("full check: approved but NOT sent, images kept")
+    r = _publish(st, run, {}, say); say("DONE", r.get("counts"), r["status"], "registered", r.get("registered"), "purged", bool(r.get("purged")))
 def main(name, pilots, go):
     if go and (HERE / 'HOLD_ALL').exists(): stop('queue held: ' + (HERE / 'HOLD_ALL').read_text().strip())
     st = load_settings(); ok, why = central_ready(st.central)
@@ -74,11 +90,12 @@ def main(name, pilots, go):
         more, note = names.fields(name)
         naming.register(c, name, title=d["title"], source=d["source"], dataset_uuid=uid, input_root=str(root), by="ai-platform-dataops", note=" ".join(filter(None, [note, f"PatientID PUBLIC_{name}_<증례>.", NOTE])), licence=d.get("license") or None, commercial_use=d["commercial_use"], real_synthetic="real", **more)
     m = prepare(run, "pilot"); 
-    if check(m, "pilot"): stop("pilot check")
+    if check(m, "pilot", root): stop("pilot check")
     r = send_local(run, st.local_scp, scope="pilot"); say("local", r["counts"], r["status"])
     if r["status"] != "PILOT_SENT": stop("pilot not received")
     approve(run, "ljm", plan["dataset"]["name"], NOTE); say("approved on the owner's instruction")
     m = prepare(run, "full")
-    if check(m, "full"): stop("full check: approved but NOT sent, images kept")
+    if check(m, "full", root): stop("full check: approved but NOT sent, images kept")
     r = _publish(st, run, {}, say); say("DONE", r.get("counts"), r["status"], "registered", r.get("registered"), "purged", bool(r.get("purged")))
-if __name__ == "__main__": main(sys.argv[1], [x for x in sys.argv[2:] if not x.startswith("--")], "--go" in sys.argv)
+if __name__ == "__main__" and "--resume" in sys.argv: resume(sys.argv[1], sys.argv[sys.argv.index("--resume") + 1])
+elif __name__ == "__main__": main(sys.argv[1], [x for x in sys.argv[2:] if not x.startswith("--")], "--go" in sys.argv)
