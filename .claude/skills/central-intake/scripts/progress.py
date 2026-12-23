@@ -9,7 +9,8 @@ HELD = [("MU-Glioma-Post", "서버에 받은 파일이 불완전함 (라벨 있�
  ("ISPY1-Tumor-SEG-Radiomics", "라벨이 원본이 아닌 가공 영상 격자에만 맞음"), ("BTCV-Abdomen", "파일에 방향 정보가 없어 좌우를 보장할 수 없음"), ("BTCV-Cervix", "영상 방향이 의심스럽고 라이선스 미확인"),
  ("ACRIN-6698, ISPY2", "라벨 값이 코드 방식이라 일반 변환 불가"), ("PROSTATEx-Seg-Zones", "서버의 라벨 폴더가 비어 있음"), ("FLARE23", "영상과 라벨 격자가 다름 (123건 중 7건만 일치)"),
  ("Pancreas-CT, PleThora, Prostate-3T, PROSTATE-DIAGNOSIS, CPTAC-PDA, CTPelvic1K, CHAOS", "라벨이 별도 파일이라 영상과 짝짓는 기능이 더 필요함"), ("PLC-CECT", "조영 시기 4개별로 라벨을 짝짓는 기능이 필요함"),
- ("PanTS, PANORAMA, ENHANCE-PET, CADS", "용량이 커서 나눠 보내기 기능이 필요함 (191~569 GB)"), ("HECKTOR2025, MM-WHS, L2R22", "사용 제한 데이터라 제외")]
+ ("PanTS, PANORAMA, ENHANCE-PET, CADS", "용량이 커서 나눠 보내기 기능이 필요함 (191~569 GB)"), ("SLAWT, MCT-LTDiag, SegRap2023", "제공처에서 데이터 라이선스를 찾지 못함"), ("SAROS", "원본 영상마다 라이선스가 다르고 일부는 접근 제한"), ("autoPET-III", "PET 병변 라벨이고, FDG 원본 일부는 접근 제한"),
+ ("SynthRAD2023, SynthRAD2025", "라벨이 몸 윤곽 마스크뿐이고, 2025는 일부 병원 자료가 대회용으로만 허용됨"), ("LNQ2023", "Mediastinal-Lymph-Node-SEG와 같은 데이터셋이라 그쪽으로 올림"), ("HECKTOR2025, MM-WHS, L2R22", "사용 제한 데이터라 제외")]
 esc = lambda s: str(s if s not in (None, "") else "-").replace("|", "/").replace("_", "\\_").replace("*", "\\*").replace("<", "&lt;")
 tab = lambda h, rs: "\n".join(["| " + " | ".join(h) + " |", "|" + "---|" * len(h)] + ["| " + " | ".join(str(c) for c in r) + " |" for r in rs])
 kst = lambda t: (t + dt.timedelta(hours=9)).strftime("%m-%d %H:%M")
@@ -35,27 +36,64 @@ def collect():
             s["roi"] = sorted(roi); s["v"] = verify(s["name"])
     return names, copies, ent, sent
 
-PLANNED = {'MSD-Colon': 126, 'MSD-HepaticVessel': 303, 'MSD-Pancreas': 281, 'MSD-Liver': 131, 'WORD': 150, 'BraTS-TCGA-GBM': 97, 'BraTS-TCGA-LGG': 62}      # planned before the plan files were kept
+PLANNED = {'MSD-Colon': (126, 13612), 'MSD-HepaticVessel': (303, 21423), 'MSD-Pancreas': (281, 27000), 'MSD-Liver': (131, 58769), 'WORD': (150, 30645), 'BraTS-TCGA-GBM': (97, 60000), 'BraTS-TCGA-LGG': (62, 38500)}      # planned before the plan files were kept
+QUEUE = "MSD-Colon MSD-HepaticVessel MSD-Pancreas PericardialEffusion-USB HNTSMRG24 WORD SPIDER BraTS-TCGA-LGG BraTS-TCGA-GBM MSD-Liver Colorectal-Liver-Metastases Adrenal-ACC-Ki67-Seg Prostate-Anatomical-Edge-Cases UPENN-GBM-NIfTI Pretreat-MetsToBrain KiTS23 MSD-BrainTumour Soft-tissue-Sarcoma".split()
+LATER = "Breast-MRI-NACT-Pilot QIBA-VolCT-1B CC-Tumor-Heterogeneity HCC-TACE-Seg Mediastinal-Lymph-Node-SEG CT-Lymph-Nodes Pediatric-CT-SEG NSCLC-Radiomics ISPY1 NSCLC-Radiogenomics TCIA-4D-Lung LCTSC CC-Radiomics-Phantom CC-Radiomics-Phantom-3 Pancreatic-CT-CBCT-SEG QIN-PROSTATE-Repeatability Vestibular-Schwannoma-SEG NSCLC-Interobserver1".split()
+RECIPE = ["AbdomenCT-1K, CT-ORG (다른 세트와 겹치는 영상 확인 중)", "TotalSegmentator-CT", "TotalSegmentator-MR", "WAW-TACE", "Freeman-Sarcopenia"]
 
 def plans():
-    out = {n: dict(name=n, subjects=k, instances=None) for n, k in PLANNED.items()}
-    for f in sorted(RT.glob("plan_[abc].jsonl")):
+    out = {n: dict(name=n, subjects=k, instances=i) for n, (k, i) in PLANNED.items()}
+    for f in sorted(RT.glob("plan_[abcd].jsonl")):
         for line in f.read_text().splitlines():
             if line.startswith("{"):
                 r = json.loads(line)
                 if "subjects" in r and not r.get("n_err"): out[r["name"]] = r
     return out
 
+def stage(name):
+    """(stage, detail, share sent) of the dataset being worked on, from its log and its transfer journal."""
+    t = (RT / f"{name}.log").read_text(); run = re.search(r" run (\S+)", t); D = ROOT / "runtime/runs" / (run[1] if run else "-")
+    if "DONE" in t: return "5/5 검증 중", "", 1.0
+    if "sending to central" in t:
+        n = sum(1 for f in (D / "transfers").glob("*central*") for _ in [0]); tot = len(json.loads((D / "manifest.json").read_text())["instances"]); ok = 0
+        for f in (D / "transfers").glob("*central*"): ok = max(ok, f.read_text(errors="ignore").count('"accepted"'))
+        return "4/5 Central로 보내는 중", f"{min(ok, tot):,} / {tot:,}", min(ok / tot, 1) if tot else 0
+    if t.rstrip().splitlines()[-1].find("STOP") > 0: return "멈춤 (확인 중)", "", 0
+    if "approved on" in t:
+        tot = len([s for s in json.loads((D / "plan.json").read_text())["series"] if not s.get("excluded")]); return "3/5 전체 변환 중", f"{len(list((D / 'artifacts').glob('*'))):,} / {tot:,} 시리즈", 0
+    return ("2/5 시험 전송 중" if run else "1/5 계획·중복 확인 중"), "", 0
+
+def send_rate():
+    n = sec = 0; T = lambda x: sum(int(a) * b for a, b in zip(x.split(":"), (3600, 60, 1)))
+    for f in RT.glob("*.log"):
+        t = f.read_text(errors="ignore"); a = re.search(r"([\d:]{8}) sending to central", t); b = re.search(r"([\d:]{8}) central: {'accepted': (\d+)", t)
+        if a and b: n += int(b[2]); sec += (T(b[1]) - T(a[1])) % 86400
+    return n / sec if sec else 40
+
 def page(d):
     names, copies, ent, sent = collect(); done = {s["name"] for s in sent}; old = [n for n in names.values() if n.get("central_patient_id")]; P = plans(); dup = {c["held_by"] for c in copies.values()}
     wait = [p for n, p in P.items() if n not in done and n not in {o["name"] for o in old} and n not in {h[0] for h in HELD}]
     bad = [s["name"] for s in sent if not s["v"]]; ok = [s for s in sent if s["v"]]; tot = lambda k: sum(s[k] for s in sent)
-    logs = sorted(RT.glob("*.log"), key=lambda f: f.stat().st_mtime); now = [f.stem for f in logs if f.stem in P and f.stem not in done and time.time() - f.stat().st_mtime < 6 * 3600 and "Traceback" not in f.read_text()]
+    now = [f.stem for f in sorted(RT.glob("*.log"), key=lambda f: f.stat().st_mtime) if f.stem in QUEUE + LATER and not verify(f.stem)][-1:]; st = stage(now[0]) if now else ("", "", 0)
+    order = [n for n in QUEUE + LATER if not verify(n)]; order = now + [n for n in order if n not in now]; left = lambda n: (P.get(n, {}).get("instances") or 0) * ((1 - st[2]) if now and n == now[0] else 1); left = {n: left(n) for n in order}
+    rate = send_rate(); hours = sum(left.values()) / rate / 3600; lo, hi = hours * 1.5, hours * 2.2; T0 = dt.datetime.utcnow() + dt.timedelta(hours=9); at = lambda h: (T0 + dt.timedelta(hours=h)).strftime("%m-%d %H시"); unk = [n for n in order if not P.get(n, {}).get("instances")]
+    ndone = len(ok_ := [n for n in QUEUE + LATER if verify(n)]); alln = len(sent) + len([n for n in order if n not in done]); sentf = sum(s["files"] for s in sent); allf = sentf + sum(left.values())
+    board = [[f"**{esc(s['name'])}**", "완료", f"{s['cases']:,}", f"{s['files']:,}", kst(s["last"])] for s in sent if s["v"]]
+    board += [[f"**{esc(n)}**", ("**" + st[0] + "**") if now and n == now[0] else "대기" if n in QUEUE else "다음 묶음 (계획 완료)" if P.get(n, {}).get("instances") else "다음 묶음 (계획 작성 중)", f"{P[n]['subjects']:,}" if n in P else "-", f"{P[n]['instances']:,}" if P.get(n, {}).get("instances") else "-", st[1] if now and n == now[0] else ""] for n in order]
     md = f"""### 결론
 - **{len(sent)}개 데이터셋, 환자 {tot('cases'):,}명, DICOM {tot('files'):,}개**를 Central과 DB에 올렸습니다 ({kst(dt.datetime.utcnow())} 기준).
 - 이 중 {len(ok)}개는 올린 뒤 별도 검증까지 통과했습니다.{' 검증 진행 중: ' + ', '.join(esc(b) for b in bad) + '.' if bad else ''}
-- {'지금 올리는 중: **' + esc(now[-1]) + '**. ' if now else ''}남은 준비된 데이터셋은 {len(wait)}개입니다. 하나가 검증을 통과해야 다음으로 넘어가고, 문제가 생기면 거기서 멈춥니다.
+- **진행률: 데이터셋 {len(ok)} / {alln}개, DICOM {sentf:,} / 약 {allf:,.0f}개 ({sentf / allf * 100:.0f} %)**
+- 지금: **{esc(now[0]) if now else '-'}** {st[0]} {st[1]}
+- **예상 완료: {at(lo)} ~ {at(hi)}** (앞으로 약 {lo:.0f}~{hi:.0f}시간). 멈춤 없이 진행될 때의 추정입니다.
 - 이미 Central에 있거나 다른 세트와 같은 영상은 다시 올리지 않습니다 (3번, 4번 표).
+
+### 전체 목록과 현재 단계
+{tab(["데이터셋", "단계", "환자", "DICOM", "완료 시각 / 진행"], board)}
+
+- 단계: 1 계획·중복 확인 → 2 시험 전송 → 3 전체 변환 → 4 Central 전송과 DB 등록 → 5 올린 뒤 검증
+- 예상 시간 계산: 남은 DICOM 수를 실제 전송 속도(초당 {rate:.0f}개)로 나누고, 변환과 검증 시간을 더해 1.5~2.2배로 잡은 추정치입니다. 계획 작성 중인 {len(unk)}개는 개수를 몰라 빠져 있으므로 더 늘어날 수 있습니다.
+- 라이선스를 확인했고 변환 설정이 남은 것 (예상 시간에 넣지 않음): {esc('; '.join(RECIPE))}
 
 ### 1. 올린 데이터셋
 {tab(["데이터셋", "다른 이름", "영상 / 부위", "환자", "시리즈", "DICOM", "ROI", "라이선스", "상업적 이용", "완료"], [[f"**{esc(s['name'])}**", esc(', '.join(names[s['name']]['aliases'])), esc('+'.join(m for m in s['mods'] if m != 'RTSTRUCT')) + ' / ' + esc(names[s['name']]['region']), f"{s['cases']:,}", f"{sum(s['mods'].values()):,}", f"{s['files']:,}", f"{len(s['roi'])}개: " + esc(', '.join(s['roi'][:5])) + (' …' if len(s['roi']) > 5 else ''), esc(names[s['name']]['licence']), {'Y': '가능', 'N': '불가'}.get(names[s['name']]['commercial_use'], '-'), kst(s['last'])] for s in sent])}
@@ -80,13 +118,7 @@ def page(d):
 
 - DB에는 상태 "중복"으로 기록되어 있어 데이터셋 화면에서 걸러 볼 수 있습니다.
 
-### 5. 다음 차례
-{tab(["데이터셋", "환자", "DICOM (예정)"], [[esc(p['name']), f"{p['subjects']:,}", f"{p['instances']:,}" if p['instances'] else '-'] for p in wait])}
-
-- 라벨이 있는 CT, MR 시리즈만 셉니다. PET은 올리지 않습니다.
-- 라이선스를 확인하지 못한 25개는 제공처에서 라이선스를 확인한 뒤 추가합니다.
-
-### 6. 보류한 데이터셋
+### 5. 보류한 데이터셋
 {tab(["데이터셋", "이유"], [[esc(a), esc(b)] for a, b in HELD])}
 """
     f = Path(d) / "index.html"; s = f.read_text(encoding="utf-8")
@@ -96,9 +128,11 @@ def page(d):
 
 if __name__ == "__main__":
     d = sys.argv[1]; print(page(d))
-    seen = None
-    while "--watch" in sys.argv:
+    seen, last = None, 0
+    while "--watch" in sys.argv:                 # after every verified dataset, and every 15 minutes
         now = {f.name: f.stat().st_mtime for f in RT.glob("*.verify") if "RESULT" in f.read_text()}
-        if now != seen:
-            r = page(d); ok = all(subprocess.run(["aireport", c, d], capture_output=True).returncode == 0 for c in ("check", "push")); print(time.strftime("%H:%M"), r, "pushed" if ok else "PUSH FAILED", flush=True); seen = now if ok else seen
+        if now != seen or time.time() - last > 900:
+            try: r = page(d); ok = all(subprocess.run(["aireport", c, d], capture_output=True).returncode == 0 for c in ("check", "push"))
+            except Exception as e: r, ok = repr(e), False
+            print(time.strftime("%H:%M"), r, "pushed" if ok else "PUSH FAILED", flush=True); last = time.time(); seen = now if ok else seen
         time.sleep(60)

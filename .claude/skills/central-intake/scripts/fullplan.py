@@ -43,8 +43,13 @@ D = {  # original DICOM: root, commercial use
  "Soft-tissue-Sarcoma": ("Soft-tissue-Sarcoma", "Y"), "PROSTATEx-Seg-HiRes": ("PROSTATEx-Seg-HiRes", "Y"), "Adrenal-ACC-Ki67-Seg": ("Adrenal-ACC-Ki67-Seg", "Y"), "Colorectal-Liver-Metastases": ("Colorectal-Liver-Metastases", "Y"),
  "Prostate-Anatomical-Edge-Cases": ("Prostate-Anatomical-Edge-Cases", "Y"), "Breast-MRI-NACT-Pilot": ("Breast-MRI-NACT-Pilot", "Y"), "QIBA-VolCT-1B": ("QIBA-VolCT-1B", "Y"), "CC-Tumor-Heterogeneity": ("CC-Tumor-Heterogeneity", "Y"),
  "HCC-TACE-Seg": ("HCC-TACE-Seg", "Y"), "Mediastinal-Lymph-Node-SEG": ("Mediastinal-Lymph-Node-SEG", "Y"), "CT-Lymph-Nodes": ("CT Lymph Nodes", "Y"), "Pediatric-CT-SEG": ("Pediatric-CT-SEG", "Y"),
- "NSCLC-Radiomics": ("NSCLC-Radiomics", "N"), "ISPY1": ("ISPY1", "Y"), "NSCLC-Radiogenomics": ("NSCLC Radiogenomics", "Y"), "TCIA-4D-Lung": ("4D-Lung", "Y")}
-TITLE = {"IRCADb-01": "3D-IRCADb-01", "TCIA-4D-Lung": "4D-Lung"}
+ "NSCLC-Radiomics": ("NSCLC-Radiomics", "N"), "ISPY1": ("ISPY1", "Y"), "NSCLC-Radiogenomics": ("NSCLC Radiogenomics", "Y"), "TCIA-4D-Lung": ("4D-Lung", "Y"),
+ # licence read on the provider's page 2026-12-23
+ "LCTSC": ("TCIA/LCTSC", "Y"), "CC-Radiomics-Phantom": ("TCIA/CC-Radiomics-Phantom", "Y"), "CC-Radiomics-Phantom-3": ("TCIA/CC-Radiomics-Phantom-3", "Y"), "Pancreatic-CT-CBCT-SEG": ("TCIA/Pancreatic-CT-CBCT-SEG", "Y"),
+ "QIN-PROSTATE-Repeatability": ("TCIA/QIN-PROSTATE-Repeatability", "Y"), "Vestibular-Schwannoma-SEG": ("TCIA/Vestibular-Schwannoma-SEG", "Y"), "NSCLC-Interobserver1": ("TCIA/NSCLC-Radiomics-Interobserver1", "N")}
+LIC = {"LCTSC": "CC BY 3.0", "CC-Radiomics-Phantom": "CC BY 3.0", "CC-Radiomics-Phantom-3": "CC BY 3.0", "Pancreatic-CT-CBCT-SEG": "CC BY 4.0", "QIN-PROSTATE-Repeatability": "CC BY 4.0", "Vestibular-Schwannoma-SEG": "CC BY 4.0",
+       "NSCLC-Interobserver1": "CC BY-NC 3.0", "Mediastinal-Lymph-Node-SEG": "CC BY 4.0"}
+TITLE = {"NSCLC-Interobserver1": "NSCLC-Radiomics-Interobserver1", "IRCADb-01": "3D-IRCADb-01", "TCIA-4D-Lung": "4D-Lung"}
 def proposal(name):
     if name in N:
         r, prov, cu, s, rx, mod, names, kw = N[name]; root = P / r
@@ -55,7 +60,7 @@ def proposal(name):
         r, cu = D[name]; root, prov = P / r, "TCIA"
         p = {"sources": [src(".", "image")], "subject_pattern": {"regex": "(.+)"}, "modality_rules": [], "label_pairing": "subject", "label_kind": "label_map", "label_names": []}
     p.update(summary_ko=f"{name}: 라벨이 있는 CT / MR 시리즈와 그 라벨 전체", rules_version=RULES_VERSION, pilot_subjects=[], findings=[], excluded=[],
-             dataset={"name": name, "dataset_name": name, "title": f"Medical Segmentation Decathlon {N[name][0].split(chr(47))[1]}" if name.startswith("MSD-") else TITLE.get(name, name), "source": prov, **({"license": "CC-BY-SA 4.0"} if name.startswith("MSD-") else {}), "commercial_use": cu})
+             dataset={"name": name, "dataset_name": name, "title": f"Medical Segmentation Decathlon {N[name][0].split(chr(47))[1]}" if name.startswith("MSD-") else TITLE.get(name, name), "source": prov, **({"license": "CC-BY-SA 4.0"} if name.startswith("MSD-") else {"license": LIC[name]} if name in LIC else {}), "commercial_use": cu})
     return root.resolve(), p
 HELD = "같은 검사(Study UID)가 이미 Central에 있음"
 def refs(path):
