@@ -1,0 +1,112 @@
+"""Full-folder plans of the labelled public datasets (owner 2026-12-23): CT / MR images that carry a label, and the label.
+build(name, runs_dir) -> run, summary.  Reads only; sends nothing."""
+import sys, json, re, time
+from pathlib import Path
+from collections import Counter
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+import pydicom
+from concurrent.futures import ThreadPoolExecutor
+from dataops import spec
+from dataops.jobs import dataset_uuid_for
+from dataops.rules import RULES_VERSION
+from dataops.runs import Run
+P = Path("/mnt2/data/Public_dataset"); L = "image", "label"
+def src(path, role, pat="", split="none", note=""): return {"path": path, "role": role, "split": split, "pattern": pat, "note": note}
+def pats(img, lab, path="."): return [src(path, "image", x) for x in img] + [src(path, "label", x) for x in lab]
+G = {1: "necrotic_core", 2: "edema", 4: "enhancing_tumor"}; PT = {1: "NETC", 2: "SNFH", 3: "ET", 4: "RC"}
+SP = {**{i: f"vertebra_{i}" for i in range(1, 26)}, 100: "spinal_canal", **{200 + i: f"disc_{i}" for i in range(1, 26)}}
+msd = lambda t: {int(k): v.replace(" ", "_") for k, v in json.load(open(P / "Decathlon" / t / "dataset.json"))["labels"].items() if int(k)}
+TCGA = ["*_flair.nii.gz", "*_t1.nii.gz", "*_t1Gd.nii.gz", "*_t2.nii.gz"]; KTS = {1: "kidney", 2: "tumor", 3: "cyst"}
+WORD = "liver spleen left_kidney right_kidney stomach gallbladder esophagus pancreas duodenum colon intestine adrenal rectum bladder Head_of_femur_L Head_of_femur_R".split()
+MSDS = "Medical Segmentation Decathlon"
+tr = lambda: [src("imagesTr", "image", split="train"), src("labelsTr", "label", split="train")]
+N = {  # name: root, provider, commercial use, sources, case regex, modality, label names, extra
+ "MSD-BrainTumour": ("Decathlon/Task01_BrainTumour", MSDS, "Y", tr, r"^(BRATS_\d+)", "MR", lambda: msd("Task01_BrainTumour"), dict(channel_names=["FLAIR", "T1w", "T1gd", "T2w"], label_reference_regex="#T1gd$")),
+ "MSD-Prostate": ("Decathlon/Task05_Prostate", MSDS, "Y", tr, r"^(prostate_\d+)", "MR", lambda: msd("Task05_Prostate"), dict(channel_names=["T2", "ADC"], label_reference_regex="#T2$")),
+ "BraTS-TCGA-GBM": ("BraTS-TCGA-GBM/BraTS-TCGA-GBM/Pre-operative_TCGA_GBM_NIfTI_and_Segmentations", "TCIA", "Y", lambda: pats(TCGA, ["*_GlistrBoost_ManuallyCorrected.nii.gz"]), r"^(TCGA-\w\w-\w{4})", "MR", lambda: G, dict(label_reference_regex=r"_t1Gd\.nii")),
+ "BraTS-TCGA-LGG": ("BraTS-TCGA-LGG/BraTS-TCGA-LGG/Pre-operative_TCGA_LGG_NIfTI_and_Segmentations", "TCIA", "Y", lambda: pats(TCGA, ["*_GlistrBoost_ManuallyCorrected.nii.gz"]), r"^(TCGA-\w\w-\w{4})", "MR", lambda: G, dict(label_reference_regex=r"_t1Gd\.nii")),
+ "MU-Glioma-Post": ("MU-Golima-Post/MU-Glioma-Post", "TCIA", "Y", lambda: pats(["*_brain_t1c.nii.gz", "*_brain_t1n.nii.gz", "*_brain_t2f.nii.gz", "*_brain_t2w.nii.gz"], ["*_tumorMask.nii.gz"]), r"^(PatientID_\d+)", "MR", lambda: PT, dict(label_pairing="same_folder", label_reference_regex=r"_t1c\.nii")),
+ "PericardialEffusion-USB": ("PericardialEffusion_USB(pleural_pericard_effusion)_totalseg_subtask/PericardialEffusion_USB/pericardeffusion", "Zenodo", "Y", tr, r"^periDown_(\d+)", "CT", lambda: {1: "pericardial_effusion"}, {}),
+ "Pretreat-MetsToBrain": ("Pretreat-MetsToBrain-Masks/Pretreat-MetsToBrain-Masks", "TCIA", "Y", lambda: pats(["*-t1c.nii.gz", "*-t1n.nii.gz", "*-t2f.nii.gz", "*-t2w.nii.gz"], ["*-seg.nii.gz"]), r"^(BraTS-MET-\d+-\d+)", "MR", lambda: {1: "NETC", 2: "SNFH", 3: "ET"}, dict(label_reference_regex=r"-t1c\.nii")),
+ "UCSD-PTGBM": ("UCSD-PTGBM/UCSD-PTGBM", "TCIA", "Y", lambda: pats(["*_T1post.nii.gz", "*_T1pre.nii.gz", "*_T2.nii.gz", "*_FLAIR.nii.gz"], ["*_BraTS_tumor_seg.nii.gz"]), r"^(UCSD-PTGBM-\d+_\d+)", "MR", lambda: PT, dict(label_reference_regex=r"_T1post\.nii")),
+ "UPENN-GBM-NIfTI": ("Multi-parametric magnetic resonance imaging (mpMRI) scans for de novo Glioblastoma (GBM)/UPENN-GBM/NIfTI-files", "TCIA", "Y", lambda: [src("images_structural", "image"), src("images_segm", "label")], r"^(UPENN-GBM-\d+_\d+)", "MR", lambda: G, dict(label_reference_regex=r"_T1GD\.nii")),
+ "SPIDER": ("SPIDER", "Grand Challenge", "Y", lambda: [src("images/images", "image", "*_t[12]*.mha"), src("masks/masks", "label")], r"^(\d+)_", "MR", lambda: SP, dict(label_pairing="same_name")),
+ "IRCADb-01": ("06 Liver segmentation (3D-IRCADb)/3D-IRCADb_2", "IRCAD", "N", lambda: [src(".", "image", "P*_CT_1st_*.nii.gz"), src(".", "label", "P*_RS_1st_*_*.nii.gz")], r"^(P\d+)_", "CT", dict, dict(label_kind="binary_masks", roi_name_regex=r"_RS_1st_\d+_(.+)\.nii")),
+ "HNTSMRG24": ("HNTSMRG24/HNTSMRG24_train", "Grand Challenge", "N", lambda: pats(["*_midRT_T2.nii.gz", "*_preRT_T2.nii.gz"], ["*_midRT_mask.nii.gz", "*_preRT_mask.nii.gz"]), r"^(\d+)_", "MR", lambda: {1: "GTVp", 2: "GTVn"}, dict(label_pairing="same_folder")),
+ "KiTS23": ("05 Kidney and Kidney Tumor Segmentation (KiTS)/kits23-v0.1.2/kits23/dataset", "Grand Challenge", "N", lambda: pats(["imaging.nii.gz"], ["segmentation.nii.gz"]), r"^(case_\d+)$", "CT", lambda: KTS, dict(label_pairing="same_folder")),
+ "WORD": ("07 WORD A large scale dataset, benchmark and clinical applicable study for abdominal organ segmentation from CT image/WORD-V0.1.0", "GitHub (HiLab)", "N", lambda: [src(a + b, r, split=s) for b, s in (("Tr", "train"), ("Val", "validation"), ("Ts", "test")) for a, r in (("images", "image"), ("labels", "label"))], r"^(word_\d+)", "CT", lambda: dict(enumerate(WORD, 1)), {}),
+ "HaN-Seg": ("HaN-Seg The head and neck organ-at-risk CT&MR segmentation dataset/HaN-Seg/set_1", "Grand Challenge", "N", lambda: pats(["*_IMG_CT.nrrd"], ["*_OAR_*.nrrd"]), r"^(case_\d+)", "CT", dict, dict(label_kind="binary_masks", roi_name_regex=r"_OAR_(.+)\.seg"))}
+for _n, _t, _m in (("MSD-Heart", "Task02_Heart", "MR"), ("MSD-Hippocampus", "Task04_Hippocampus", "MR"), ("MSD-Spleen", "Task09_Spleen", "CT"), ("MSD-Lung", "Task06_Lung", "CT"), ("MSD-Colon", "Task10_Colon", "CT"),
+                  ("MSD-Pancreas", "Task07_Pancreas", "CT"), ("MSD-HepaticVessel", "Task08_HepaticVessel", "CT"), ("MSD-Liver", "Task03_Liver", "CT")):
+    N[_n] = ("Decathlon/" + _t, MSDS, "Y", tr, r"^([A-Za-z]+_\d+)\.nii", _m, (lambda t: lambda: msd(t))(_t), {})
+D = {  # original DICOM: root, commercial use
+ "Soft-tissue-Sarcoma": ("Soft-tissue-Sarcoma", "Y"), "PROSTATEx-Seg-HiRes": ("PROSTATEx-Seg-HiRes", "Y"), "Adrenal-ACC-Ki67-Seg": ("Adrenal-ACC-Ki67-Seg", "Y"), "Colorectal-Liver-Metastases": ("Colorectal-Liver-Metastases", "Y"),
+ "Prostate-Anatomical-Edge-Cases": ("Prostate-Anatomical-Edge-Cases", "Y"), "Breast-MRI-NACT-Pilot": ("Breast-MRI-NACT-Pilot", "Y"), "QIBA-VolCT-1B": ("QIBA-VolCT-1B", "Y"), "CC-Tumor-Heterogeneity": ("CC-Tumor-Heterogeneity", "Y"),
+ "HCC-TACE-Seg": ("HCC-TACE-Seg", "Y"), "Mediastinal-Lymph-Node-SEG": ("Mediastinal-Lymph-Node-SEG", "Y"), "CT-Lymph-Nodes": ("CT Lymph Nodes", "Y"), "Pediatric-CT-SEG": ("Pediatric-CT-SEG", "Y"),
+ "NSCLC-Radiomics": ("NSCLC-Radiomics", "N"), "ISPY1": ("ISPY1", "Y"), "NSCLC-Radiogenomics": ("NSCLC Radiogenomics", "Y"), "TCIA-4D-Lung": ("4D-Lung", "Y")}
+TITLE = {"IRCADb-01": "3D-IRCADb-01", "TCIA-4D-Lung": "4D-Lung"}
+def proposal(name):
+    if name in N:
+        r, prov, cu, s, rx, mod, names, kw = N[name]; root = P / r
+        rules = [("IMG_MR", "MR"), (".", "CT")] if mod == "HN" else [(".", mod)]
+        p = {"sources": s(), "subject_pattern": {"regex": rx}, "modality_rules": [{"regex": a, "modality": b, "basis": "dataset documentation"} for a, b in rules], "label_pairing": "subject", "label_kind": "label_map",
+             "label_names": [{"value": k, "name": v} for k, v in names().items()], **kw}
+    else:
+        r, cu = D[name]; root, prov = P / r, "TCIA"
+        p = {"sources": [src(".", "image")], "subject_pattern": {"regex": "(.+)"}, "modality_rules": [], "label_pairing": "subject", "label_kind": "label_map", "label_names": []}
+    p.update(summary_ko=f"{name}: 라벨이 있는 CT / MR 시리즈와 그 라벨 전체", rules_version=RULES_VERSION, pilot_subjects=[], findings=[], excluded=[],
+             dataset={"name": name, "dataset_name": name, "title": f"Medical Segmentation Decathlon {N[name][0].split(chr(47))[1]}" if name.startswith("MSD-") else TITLE.get(name, name), "source": prov, **({"license": "CC-BY-SA 4.0"} if name.startswith("MSD-") else {}), "commercial_use": cu})
+    return root.resolve(), p
+HELD = "같은 검사(Study UID)가 이미 Central에 있음"
+def refs(path):
+    d = pydicom.dcmread(path, stop_before_pixels=True); out = {str(x.SeriesInstanceUID) for x in d.get("ReferencedSeriesSequence", [])}
+    for f in d.get("ReferencedFrameOfReferenceSequence", []):
+        for y in f.get("RTReferencedStudySequence", []): out |= {str(x.SeriesInstanceUID) for x in y.get("RTReferencedSeriesSequence", [])}
+    return out
+def labelled_only(plan, root):
+    """Exclude every series that is not CT / MR with a label, or the label of one. Returns the reasons."""
+    why = Counter(); S = plan["series"]; byuid = {s["source_ids"]["series_uid"] if s.get("source_ids") else s["series_key"]: s for s in S}; keep = set()
+    lab = [s for s in S if s["kind"] == "dicom" and s["modality"] in ("RTSTRUCT", "SEG")]
+    with ThreadPoolExecutor(12) as ex: R = list(ex.map(lambda s: refs(root / s["sources"][0]), lab))
+    for s, r in zip(lab, R):
+        im = [byuid[u] for u in r if u in byuid and byuid[u]["modality"] in ("CT", "MR")]
+        if im and len(im) == len(r): keep |= {s["series_key"], *(x["series_key"] for x in im)}
+    for s in S:
+        if s["kind"] == "rtstruct": keep |= {s["series_key"], s["reference"]}
+    # co-registered channels of one NIfTI case (same folder / 4D file) stay with the labelled one
+    folder = lambda s: s["sources"][0].rsplit("/", 1)[0] if s["kind"] == "nifti" and plan["analysis"]["label_reference_regex"] else None
+    kf = {(s["subject_key"], folder(s)) for s in S if s["series_key"] in keep and folder(s)}
+    for s in S:
+        if s["series_key"] in keep or (folder(s) and (s["subject_key"], folder(s)) in kf): continue
+        if s["modality"] in ("CT", "MR") and s["kind"] in ("dicom", "nifti"): w = "라벨이 없는 영상 시리즈"
+        elif s["modality"] == "PT": w = "PET은 이번 범위가 아님"
+        elif s in lab: w = "라벨이 가리키는 CT / MR 시리즈가 폴더에 없음 (또는 PET)"
+        else: w = f"CT / MR / 라벨이 아님 ({s['modality']})"
+        s["excluded"], s["needs_review"] = True, False; s["exclude_reason"] = w; why[w] += 1
+    return why
+def build(name, runs_dir, pilots=(), held=None):
+    root, p = proposal(name); p["pilot_subjects"] = list(pilots); uid = dataset_uuid_for(str(root)); run = Run.create(Path(runs_dir), uid, str(root))
+    plan, inv = spec.build_spec_plan(root, p, run.id, uid, {"model": "none (hand-written proposal)"}, log=lambda m: None)
+    why = labelled_only(plan, root)
+    if held:                                             # cases whose study Central already has (another PatientID): never twice
+        gone = held(plan)
+        for s in plan["series"]:
+            if s["subject_key"] in gone and not s.get("excluded"): s["excluded"], s["exclude_reason"] = True, HELD; why[HELD] += 1
+        plan["analysis"]["findings"] += [f"이미 Central에 있어 제외한 증례 {len(gone)}건: " + ", ".join(f"{k} (Central: {v})" for k, v in sorted(gone.items()))[:500]] if gone else []
+    plan["analysis"]["findings"] += [f"제외: {w} {k}개 시리즈 (사용자 지시 2026-12-23: 라벨이 있는 CT/MR만)" for w, k in why.items()]
+    plan, err = spec.validate_plan(plan, inv)
+    act = [s for s in plan["series"] if not s.get("excluded")]; subj = {s["subject_key"] for s in act}; labd = {s["subject_key"] for s in act if s["modality"] in ("RTSTRUCT", "SEG")}
+    pil = [x for x in plan["pilot"]["subjects"] if x in labd]; pil += [x for x in sorted(labd) if x not in pil][: max(0, 2 - len(pil))]; plan["pilot"]["subjects"] = pil[:3]
+    gone = {s["series_key"] for s in plan["series"] if s.get("excluded")}
+    err += [u["message"] for u in plan["unresolved"] if u.get("blocking") and not (u.get("series_keys") and set(u["series_keys"]) <= gone)]
+    run.save("inventory.json", inv); run.save("proposal.json", p); run.store_plan(plan, err, "전체 계획 (직접 작성: 라벨 있는 CT/MR)")
+    info = {"name": name, "run": run.id, "errors": err[:4], "n_err": len(err), "subjects": len(subj), "no_label": len(subj - labd), "series": dict(Counter(s["kind"] + "/" + str(s["modality"]) for s in act)),
+            "instances": sum(s["instance_count"] or 0 for s in act), "excluded": dict(why), "skipped": dict(Counter(re.sub(r"\S*/\S*", "…", s["reason"])[:70] for s in plan["skipped"]).most_common(5)),
+            "seg_kept": sum(s["modality"] == "SEG" for s in act), "pilot": plan["pilot"]["subjects"], "ex": next((s["patient_id"] for s in act), None), "gb": round(sum(f.get("size") or 0 for f in inv["files"]) / 1e9, 1)}
+    return run, plan, info
+if __name__ == "__main__":
+    for n in sys.argv[1:]:
+        t = time.time()
+        try: i = build(n, Path(__file__).resolve().parents[4] / "runtime" / "central" / "plans")[2]
+        except Exception as e: i = {"name": n, "error": f"{type(e).__name__}: {e}"[:300]}
+        i["s"] = round(time.time() - t); print(json.dumps(i, ensure_ascii=False), flush=True)

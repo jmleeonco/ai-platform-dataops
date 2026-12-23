@@ -9,17 +9,47 @@ One dataset per pass. Finish it, or record why it stops, before the next one: on
 This skill is the order of work and the consistency checks. Commands and the browser flow are in `public-dataops`;
 names, vocabulary and layouts are in `dataset-intake`. Talk to the owner in Korean.
 
-## Three stops - the owner's words, for this dataset, in this conversation
+## Who says go
 
-| Before | What the owner says |
+| Order | What it allows |
 |---|---|
-| the pilot goes to the local SCP | "send the pilot" (U156) |
-| approval | the owner approves in the web; never press or run `approve` for them |
-| Central publication | "send it to Central" for this approved run |
+| The owner's bulk order of 2026-12-23 | labelled public datasets, CT and MR only (no PET), commercial use Y or N. The local pilot and the automatic checks replace pressing approve in the web; `publish_set.py` records that in the approval note |
+| Unknown licence | stop: find the licence text first, then set Y or N |
+| Restricted / access-controlled (HECKTOR2025, MM-WHS, L2R22) | stays out |
+| Anything else (in-house data, PET, unlabelled data, a run that failed a check) | the owner's words for that dataset, and their own approval in the web |
 
-"Do them one by one" or "continue" starts steps 1-3 only. It is not a yes to any of these stops.
+The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Central and the DB do not use it.
 
-## Steps
+## The bulk way: one dataset, scripts in `scripts/`
+
+`set -a; . ~/.config/ai-platform-dataops/env; set +a; PY=~/.venvs/ai-platform-dataops/bin/python`
+
+1. **Recipe** in `fullplan.py`: a row in `N` (NIfTI / MHA / NRRD: sources by file pattern, case regex on the file or folder
+   name, modality, label names, the channel a label is drawn on) or `D` (original DICOM: only the folder and the licence).
+   Take label names from the provider's file, and compare them with the values found in the label maps.
+2. **Plan**: `$PY scripts/fullplan.py NAME` (reads headers, sends nothing). It keeps CT / MR series that carry a label, their
+   co-registered channels and the label. Everything else is excluded with a reason. Compare `subjects` with the provider's count.
+   Many "no matching image" labels mean an incomplete download: hold the dataset.
+3. **Dry run**: `$PY scripts/publish_set.py NAME`. Adds the questions to Central (below).
+4. **Go**: `scripts/queue.sh NAME ...` = name registration, pilot to the local SCP, checks, approval note, full freeze, the
+   same checks on every case, Central, DB, purge, then `verify_set.py`. The first problem stops the queue.
+5. **Read** `runtime/central/NAME.log` and `NAME.verify` yourself before you call it done.
+
+`verify_set.py RUN [n]` shares no code with the converter: C-FIND of every series (count, PatientID), the DB rows, and
+n RTSTRUCTs read back from Central. Converted labels are compared with the original label file in volume (5 %) and centre
+(1.5 mm), so a flip or a shift shows. An RTSTRUCT that was sent unchanged must equal the provider's contours.
+
+### Already in Central?
+
+People uploaded public data by hand before this system, under the bare case ID. Our DB does not know all of it. So ask
+Central itself: original DICOM by StudyInstanceUID (a case found there is excluded), converted data by the bare case ID
+(any hit stops the dataset). Numeric case IDs match unrelated patients and prove nothing. Wildcard queries take
+15 s or more each: use exact IDs.
+
+Known: MSD-Lung, HaN-Seg and PROSTATEx-Seg-HiRes are in Central under bare IDs. KiTS19 is a part of KiTS23, and the LiTS
+batch here is a part of MSD-Liver: send one of each pair. MU-Glioma-Post and UCSD-PTGBM lack channels on the NAS.
+
+## The careful way: a new kind of dataset, through the web
 
 1. **Preflight** (read-only, under a minute), from the repo root:
    `set -a; . ~/.config/ai-platform-dataops/env; set +a; PYTHONPATH=. ~/.venvs/ai-platform-dataops/bin/python .claude/skills/central-intake/scripts/preflight.py "<folder>"`
@@ -33,10 +63,10 @@ names, vocabulary and layouts are in `dataset-intake`. Talk to the owner in Kore
    Restricted / access-controlled data: ask whether the agreement allows a copy on Central.
 3. **Analyse** (`python -m dataops analyze DIR --wait`; this is a paid agent run) and read the standard report. Then
    go through the consistency list below and fix the plan through a new analysis or a re-plan, never by editing files.
-4. **Pilot** after the owner's word: CT and MR both represented, labelled cases, one odd case (other spacing,
+4. **Pilot** (order: table above): CT and MR both represented, labelled cases, one odd case (other spacing,
    other scanner, missing label). Check with C-FIND, and ask the owner to look at image + contours in OncoStudio.
-5. **Approval** by the owner in the web.
-6. **Publish** after the owner's word. Then check: accepted = manifest count, DB registered, images purged.
+5. **Approval**: by the owner in the web, or by the bulk order above.
+6. **Publish**, then check: accepted = manifest count, DB registered, images purged.
    A partial send is retried from the journal (only what was not accepted); never start a new run for it.
 7. **Record**: STATUS line through `report.sh` (counts, no patient identifiers), and add what was new about the layout
    to `dataset-intake/layouts.md` so the next dataset like it needs no thinking.

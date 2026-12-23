@@ -1,0 +1,82 @@
+"""One labelled public dataset to Central, end to end (owner instruction 2026-12-23, scope: STATUS USER line of that day).
+plan -> register name -> pilot to the local SCP -> automatic checks -> approval on the owner's instruction -> full freeze
+-> checks on every case -> Central -> DB -> purge.  Any failed check stops before the next step."""
+import sys, json, time
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from fullplan import build, proposal
+from dataops import naming, db as dbmod, retention
+from dataops.config import load_settings
+from dataops.jobs import _publish
+from dataops.local_send import send_local
+from dataops.prepare import prepare
+from dataops.publish import approve, central_ready, coverage
+from dataops.runs import Run
+HERE = Path(__file__).resolve().parents[4] / "runtime" / "central"; HERE.mkdir(parents=True, exist_ok=True); NOTE = "사용자 지시 2026-12-23 (대화): 라벨 있는 공공 데이터셋 Central 업로드, 자동 검사 통과분은 지시로 승인을 갈음"
+MIN_DICE = 0.95
+def say(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
+def stop(why): say("STOP", why); sys.exit(1)
+def check(m, what):
+    bad = []; n = 0
+    for s in m["series"]:
+        c = s.get("conversion_report") or {}
+        if c.get("modality_check") not in (None, "ok"): bad.append((s["subject_key"], "modality", c["modality_check"]))
+        for x in c.get("rois", []):
+            n += 1
+            if x["dice_roundtrip"] is not None and x["dice_roundtrip"] < MIN_DICE: bad.append((s["subject_key"], x["name"], x["dice_roundtrip"], x.get("voxels")))
+    say(what, "series", len(m["series"]), "instances", len(m["instances"]), "ROIs", n, "below", MIN_DICE, ":", len(bad), bad[:8]); return bad
+def in_central(st, plan):
+    """{case: PatientID in Central} for original DICOM whose StudyInstanceUID Central already holds."""
+    from pydicom.dataset import Dataset; from pynetdicom import AE; from pynetdicom.sop_class import StudyRootQueryRetrieveInformationModelFind as F
+    c = st.central; ae = AE(ae_title=c.calling_ae); ae.add_requested_context(F); ae.acse_timeout = ae.dimse_timeout = ae.network_timeout = 30; out = {}
+    todo = {s["study_uid"]: s["subject_key"] for s in plan["series"] if s["kind"] == "dicom" and not s.get("excluded")}
+    if not todo: return out
+    a = ae.associate(c.host, int(c.port), ae_title=c.called_ae)
+    if not a.is_established: stop("Central C-FIND: no association")
+    for u, k in todo.items():
+        q = Dataset(); q.QueryRetrieveLevel = "STUDY"; q.StudyInstanceUID = u; q.PatientID = ""; n = 0
+        for x, d in a.send_c_find(q, F):
+            if x is None or not hasattr(x, "Status"): stop("Central C-FIND: no answer")
+            if x.Status in (0xFF00, 0xFF01) and d is not None: out[k] = str(d.get("PatientID", ""))
+            elif x.Status not in (0, 0xFF00, 0xFF01): stop(f"Central C-FIND 0x{x.Status:04X}")
+    a.release(); say("studies asked", len(todo), "cases already in Central", len(out), dict(list(out.items())[:6])); return out
+def bare_ids(st, plan, n=15):
+    """Old uploads used the provider's case ID as PatientID: ask Central for a sample of them (numeric IDs mean nothing)."""
+    import random
+    from pydicom.dataset import Dataset; from pynetdicom import AE; from pynetdicom.sop_class import StudyRootQueryRetrieveInformationModelFind as F
+    K = sorted({s["subject_key"] for s in plan["series"] if not s.get("excluded") and not s["subject_key"].isdigit()}); K = random.Random(7).sample(K, min(n, len(K))); hit = []
+    if not K: say("bare case IDs are numbers: not asked"); return hit
+    c = st.central; ae = AE(ae_title=c.calling_ae); ae.add_requested_context(F); ae.acse_timeout = ae.dimse_timeout = ae.network_timeout = 60; a = ae.associate(c.host, int(c.port), ae_title=c.called_ae)
+    if not a.is_established: stop("Central C-FIND: no association")
+    for k in K:
+        q = Dataset(); q.QueryRetrieveLevel = "STUDY"; q.PatientID = k; q.StudyInstanceUID = ""
+        for x, d in a.send_c_find(q, F):
+            if x is None or not hasattr(x, "Status"): stop("Central C-FIND: no answer")
+            if x.Status in (0xFF00, 0xFF01): hit.append(k)
+            elif x.Status != 0: stop(f"Central C-FIND 0x{x.Status:04X}")
+    a.release(); say("bare case IDs asked", len(K), "found", len(set(hit)), sorted(set(hit))[:4]); return hit
+def main(name, pilots, go):
+    if go and (HERE / 'HOLD_ALL').exists(): stop('queue held: ' + (HERE / 'HOLD_ALL').read_text().strip())
+    st = load_settings(); ok, why = central_ready(st.central)
+    if not ok: stop(why)
+    if go and retention.slot_holders(st.runs_dir) or go and retention.slot_holders(HERE.parent / "samples" / "runs"): stop("image slot in use")
+    d = proposal(name)[1]["dataset"]
+    if d["commercial_use"] not in ("Y", "N"): stop("licence unknown")
+    run, plan, info = build(name, st.runs_dir if go else HERE / "dry", pilots, lambda pl: in_central(st, pl)); root, uid, err = run.meta["input_root"], run.meta["dataset_uuid"], info["errors"]
+    say("run", run.id, json.dumps(info, ensure_ascii=False))
+    if not info["subjects"] or info["no_label"]: stop("a case without a label")
+    if bare_ids(st, plan): stop('Central already has these cases under their bare IDs')
+    cov = coverage(run, plan=plan); say("coverage", {k: (v if isinstance(v, int) else len(v)) for k, v in cov.items() if k in ("unclassified", "missing_series")})
+    if err or cov["unclassified"]: stop("plan not clean")
+    if not go: return
+    with dbmod.connection(st.db) as c:
+        naming.register(c, name, title=d["title"], source=d["source"], dataset_uuid=uid, input_root=str(root), by="ai-platform-dataops", note=NOTE, licence=d.get("license") or None, commercial_use=d["commercial_use"])
+    m = prepare(run, "pilot"); 
+    if check(m, "pilot"): stop("pilot check")
+    r = send_local(run, st.local_scp, scope="pilot"); say("local", r["counts"], r["status"])
+    if r["status"] != "PILOT_SENT": stop("pilot not received")
+    approve(run, "ljm", plan["dataset"]["name"], NOTE); say("approved on the owner's instruction")
+    m = prepare(run, "full")
+    if check(m, "full"): stop("full check: approved but NOT sent, images kept")
+    r = _publish(st, run, {}, say); say("DONE", r.get("counts"), r["status"], "registered", r.get("registered"), "purged", bool(r.get("purged")))
+if __name__ == "__main__": main(sys.argv[1], [x for x in sys.argv[2:] if not x.startswith("--")], "--go" in sys.argv)

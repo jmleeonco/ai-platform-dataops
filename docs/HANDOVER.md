@@ -28,6 +28,7 @@ copies of the existing LAB DB and of the model-training bundles in `/mnt/deploy/
 | Rule | Detail |
 |---|---|
 | Central is production | Send only runs the owner approved in the web and asked to send. Never press approve or run `publish` on the owner's behalf. Central enabled 2026-11-02 (env file only); only AMOS has gone there. |
+| Bulk upload of labelled public data | Owner 2026-12-23: every labelled public dataset, CT and MR only (no PET), commercial use Y or N, goes to Central and the DB one at a time. For these the local pilot and the automatic checks stand in for the web approval (recorded in the approval note). Unknown licence: only after it is checked; restricted sets stay out. Procedure, scripts and known duplicates: skill `central-intake`. |
 | Local sender guard | `/send-local-scp` and `local_send.py` refuse any host except this machine and `DATAOPS_LOCAL_SCP_REVIEW_HOSTS` (107), and refuse AE `ONCOPACS`. Keep it; Central goes through `publish.py` only. |
 | Existing DB 10.101.1.4 (`scpdb`, `oncolabdb`) | **SELECT only**, never write, no export into it (owner 10-29). The account is root — only `legacy_db.py` (schema) and `legacy_import.py` (5 tables: LAB datasets/items + enc maps, READ ONLY session) read it. Ask before reading any other table's rows. |
 | Central queries | Read-only C-FIND and C-GET of RTSTRUCT (in memory) were approved 2026-11-03 (`central_find.py`). |
