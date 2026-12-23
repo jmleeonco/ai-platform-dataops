@@ -79,7 +79,7 @@ def page(d):
     rate = send_rate(); hours = sum(left.values()) / rate / 3600; lo, hi = hours * 1.5, hours * 2.2; T0 = dt.datetime.utcnow() + dt.timedelta(hours=9); at = lambda h: (T0 + dt.timedelta(hours=h)).strftime("%m-%d %H시"); unk = [n for n in order if not P.get(n, {}).get("instances")]
     ndone = len(ok_ := [n for n in QUEUE + LATER if verify(n)]); alln = len(sent) + len([n for n in order if n not in done]); sentf = sum(s["files"] for s in sent); allf = sentf + sum(left.values())
     board = [[f"**{esc(s['name'])}**", "완료", f"{s['cases']:,}", f"{s['files']:,}", kst(s["last"])] for s in sent if s["v"]]
-    board += [[f"**{esc(n)}**", ("**" + st[0] + "**") if now and n == now[0] else "대기" if n in QUEUE else "다음 묶음 (계획 완료)" if P.get(n, {}).get("instances") else "다음 묶음 (계획 작성 중)", f"{P[n]['subjects']:,}" if n in P else "-", f"{P[n]['instances']:,}" if P.get(n, {}).get("instances") else "-", st[1] if now and n == now[0] else ""] for n in order]
+    board += [[f"**{esc(n)}**", ("**" + st[0] + "**") if now and n == now[0] else "대기" if n in QUEUE else "다음 묶음 (계획 완료)" if P.get(n, {}).get("instances") else "다음 묶음 (계획 전)", f"{P[n]['subjects']:,}" if n in P else "-", f"{P[n]['instances']:,}" if P.get(n, {}).get("instances") else "-", st[1] if now and n == now[0] else ""] for n in order]
     md = f"""### 결론
 - **{len(sent)}개 데이터셋, 환자 {tot('cases'):,}명, DICOM {tot('files'):,}개**를 Central과 DB에 올렸습니다 ({kst(dt.datetime.utcnow())} 기준).
 - 이 중 {len(ok)}개는 올린 뒤 별도 검증까지 통과했습니다.{' 검증 진행 중: ' + ', '.join(esc(b) for b in bad) + '.' if bad else ''}
@@ -92,7 +92,7 @@ def page(d):
 {tab(["데이터셋", "단계", "환자", "DICOM", "완료 시각 / 진행"], board)}
 
 - 단계: 1 계획·중복 확인 → 2 시험 전송 → 3 전체 변환 → 4 Central 전송과 DB 등록 → 5 올린 뒤 검증
-- 예상 시간 계산: 남은 DICOM 수를 실제 전송 속도(초당 {rate:.0f}개)로 나누고, 변환과 검증 시간을 더해 1.5~2.2배로 잡은 추정치입니다. 계획 작성 중인 {len(unk)}개는 개수를 몰라 빠져 있으므로 더 늘어날 수 있습니다.
+- 예상 시간 계산: 남은 DICOM 수를 실제 전송 속도(초당 {rate:.0f}개)로 나누고, 변환과 검증 시간을 더해 1.5~2.2배로 잡은 추정치입니다. 아직 계획을 세우지 않은 {len(unk)}개는 개수를 몰라 빠져 있으므로 더 늘어날 수 있습니다.
 - 라이선스를 확인했고 변환 설정이 남은 것 (예상 시간에 넣지 않음): {esc('; '.join(RECIPE))}
 
 ### 1. 올린 데이터셋
