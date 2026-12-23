@@ -39,7 +39,7 @@ ORIGIN_KO = {"public": "공개", "internal": "사내"}
 assert PUBLIC not in INSTITUTIONS, "PUBLIC is reserved (§136.1) and cannot be an institution code"
 # the dataset-level facts that live in the database, never in the ID (§136 "Metadata")
 META_FIELDS = ("source", "institution", "country", "licence", "commercial_use", "disclosure", "real_synthetic",
-               "role", "region", "modality")
+               "role", "region", "modality", "central_patient_id")
 TAGS = (("ClinicalTrialProtocolID", "(0012,0020)", "데이터셋명"),
         ("ClinicalTrialProtocolName", "(0012,0021)", "데이터셋 전체 제목"),
         ("ClinicalTrialSponsorName", "(0012,0010)", "출처"),
@@ -206,6 +206,23 @@ def get(conn, name: str) -> dict | None:
 def all_names(conn) -> list[dict]:
     from . import db as dbmod
     return [_row(r) for r in dbmod.query(conn, "SELECT * FROM dataset_names ORDER BY name")]
+
+
+def record_copy(conn, catalog_entry_id: int, held_by: str, evidence: str, by: str) -> None:
+    """This catalogue entry has the same images as the dataset `held_by`: it is not uploaded."""
+    if not evidence.strip() or not by.strip():
+        raise ValueError("근거와 결정한 사람을 적어 주세요")
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO dataset_copies (catalog_entry_id, held_by, evidence, decided_by) VALUES (%s,%s,%s,%s)"
+                    " ON DUPLICATE KEY UPDATE held_by=VALUES(held_by), evidence=VALUES(evidence),"
+                    " decided_by=VALUES(decided_by), decided_at=CURRENT_TIMESTAMP",
+                    (catalog_entry_id, held_by, evidence[:1024], by[:128]))
+    conn.commit()
+
+
+def copies(conn) -> dict[int, dict]:
+    from . import db as dbmod
+    return {r["catalog_entry_id"]: r for r in dbmod.query(conn, "SELECT * FROM dataset_copies")}
 
 
 def _row(r: dict) -> dict:

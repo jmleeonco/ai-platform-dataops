@@ -88,8 +88,9 @@ screenshots.
 | Existing DB & catalogue imports | `legacy_db.py` (schema read, 기존 DB section of `/tables`), `legacy_import.py` (`import-legacy`), `deploy_import.py` (`import-deploy`), `central_find.py` (C-FIND / C-GET RTSTRUCT) |
 | Web | `web/app.py` (runs, reports, sample views, Central page, backups), `web/actions.py` (POST actions), `web/dbview.py` (`/tables` DB 테이블 page: picker, raw tables, live, 기존 DB; `/db*`, `/legacy` redirects), `web/catalog.py` (`/datasets`, `/series/<uid>`, `/search`), `web/browse.py` (the joined views of `/tables` + search panel; `/browse` redirects, `/browse.csv`) |
 | ROI review (A-DO-ROIQ, U325) | `roi_review.py` (per dataset × ROI review: status / reason / standard name / reviewer, history; automatic numbers — cases on page load, empty contours / volume / slices from the `roistats` dataset job or `roi-stats`; list + search filter rules), view in `web/dataset_view.py` (`/tables/ds/<key>#roi`, `…/roi`, `…/roi/history`, `…/roistats`), `templates/_roi_table.html`, migration 0014 |
+| Duplicates (2026-12-23) | `dataset_names.central_patient_id` and table `dataset_copies` (migration 0015); status `duplicate`; `.claude/skills/central-intake/scripts/names.py --write` records them |
 | Ops | `deploy/web.sh`, `deploy/db.sh`, `ops/backup/*`, `ops/transfer_progress.py` |
-| SQL | `sql/migrations/0001–0014` (management DB), `sql/deid_map_migrations/` (map DB) |
+| SQL | `sql/migrations/0001–0015` (management DB), `sql/deid_map_migrations/` (map DB) |
 
 Runtime state (gitignored): `runtime/runs/<run>/` (run.json status + events, plan, manifests, journals,
 artifacts), `runtime/jobs/`, `runtime/deploy_scan/` (cached header scans of the deploy bundles, ~65 MB),

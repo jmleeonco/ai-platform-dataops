@@ -396,6 +396,8 @@ def register_dataset_view(app, settings, page, db_conn, lists):
             names = naming.all_names(conn)
         except Exception:  # noqa: BLE001 - before migration 0012
             return None
+        if row.get("reg"):                       # the list already chose (dataset_list.registered_name)
+            return next((n for n in names if n["name"] == row["reg"]["name"]), row["reg"])
         ents = {e["entry_id"] for e in row["entries"]}
         uuids = {d["dataset_uuid"] for d in row["datasets"]} | {i["meta"].get("dataset_uuid") for i in infos}
         dnames = {(i["dataset"].get("dataset_name") or "").lower() for i in infos} - {""}
@@ -468,6 +470,10 @@ def register_dataset_view(app, settings, page, db_conn, lists):
         origin = reg.get("origin") or (naming.origin_of(dname) if dname else None)
         add("공개 / 사내", f"{naming.ORIGIN_KO[origin]} ({origin}) — 데이터셋명에서 정해짐, 정책 v1.1" if origin else None)
         add("PatientID 형식", naming.patient_id(dname, "<원래 케이스 ID>", origin) if dname else dl.patient_id_form(row))
+        if reg.get("central_patient_id"):
+            add("Central의 PatientID", f"{reg['central_patient_id']} (이 시스템 이전에 올라감 — 다시 올리지 않음)")
+        if row.get("copy_of"):
+            add("중복", f"{row['copy_of']['held_by']}와 같은 영상 — 올리지 않음. {row['copy_of']['evidence']}")
         add("출처", reg.get("source") or plan_ds.get("source") or dst.source_of(row))
         link = row.get("link") or plan_ds.get("source_url") or next(
             (d.get("source_url") for d in row["datasets"] if d.get("source_url")), None)

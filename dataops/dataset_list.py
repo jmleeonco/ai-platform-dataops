@@ -34,7 +34,7 @@ SOURCES = {"list": "감수 목록", "folder": "내부 폴더", "own": "이 시�
 LINKS = {"merged": "목록 + 등록 (연결됨)", "catalogue_only": "목록만 (미등록)", "registered_only": "등록만 (목록 밖)",
          "nas_only": "NAS 폴더만 (목록·등록 밖)",
          "proposal": "연결 후보 있음 — 사람이 확인"}
-LINK_METHODS = {"intake_run": "인테이크 run의 폴더", "person": "사람이 연결", "prefix": "같은 접두어", "name": "이름 비슷 (후보)"}
+LINK_METHODS = {"intake_run": "인테이크 run의 폴더", "name_registry": "등록된 데이터셋명", "person": "사람이 연결", "prefix": "같은 접두어", "name": "이름 비슷 (후보)"}
 REGISTERED_KO = {"yes": "등록됨", "no": "미등록"}
 DB_COMMERCIAL = {"Y": "yes", "N": "no", "U": "unknown"}
 RESTRICTIVE = ("no", "unknown", "yes")                         # a merged row takes the most restrictive value
@@ -145,17 +145,31 @@ def _inside(path: str, folder: str) -> bool:
     return bool(path) and (path == folder or path.startswith(folder.rstrip("/") + "/"))
 
 
-def link(entries: list[dict], datasets: list[dict], decided: list[dict]) -> dict:
+def claims(entries: list[dict], names: list[dict] | None) -> dict:
+    """{dataset_uuid: entry_id} where the name registry (dataset_names) ties a dataset to one catalogue entry."""
+    ids = {e["entry_id"] for e in entries}
+    return {n["dataset_uuid"]: n["catalog_entry_id"] for n in names or []
+            if n.get("dataset_uuid") and n.get("catalog_entry_id") in ids}
+
+
+def link(entries: list[dict], datasets: list[dict], decided: list[dict], claimed: dict | None = None) -> dict:
     """{(entry_id, dataset_uuid): {method, state, note, by, at}} — every link and proposal between the two sides.
     state `confirmed` merges the two into one row; `proposed` and `rejected` do not."""
     out = {}
     person = {(d["entry_id"], d["dataset_uuid"]): d for d in decided}
+    claimed = claimed or {}
+    for d in datasets:
+        if d["dataset_uuid"] in claimed:
+            out[(claimed[d["dataset_uuid"]], d["dataset_uuid"])] = {
+                "method": "name_registry", "state": "confirmed", "note": "데이터셋명 등록부가 이 항목을 가리킴"}
     for e in entries:
         for m in e["folders"]:
             if m["state"] == "rejected":
                 continue
             fp = m["folder"]["path"]
             for d in datasets:
+                if d["dataset_uuid"] in claimed:            # the registry knows the entry: a parent folder does not count
+                    continue
                 for r in d["runs"]:
                     if _inside(_primary(r["input_root"]), fp):
                         out[(e["entry_id"], d["dataset_uuid"])] = {
@@ -341,11 +355,12 @@ def make_nas_row(f: dict) -> dict:
 
 def build(entries: list[dict], datasets: list[dict], decided: list[dict], planned: dict | None = None,
           folders: list[dict] | None = None, runs: list[dict] | None = None, active: set | None = None,
-          input_roots=(), names: list[dict] | None = None) -> list[dict]:
+          input_roots=(), names: list[dict] | None = None, copies: dict | None = None) -> list[dict]:
     """The rows of the one list: groups of entries and registered datasets joined by confirmed links and by a
     shared PatientID prefix (union-find); catalogue order first, then the registered datasets outside it, then the
     NAS folders nothing holds (D-FIND). Each row gets its status (dataset_status) and its search text."""
-    rows = _build(entries, datasets, decided, planned)
+    claimed = claims(entries, names)
+    rows = _build(entries, datasets, decided, planned, claimed)
     used = {m["folder_id"] for e in entries for m in e["folders"] if m["state"] != "rejected"}
     nas: dict = {}                     # one row per folder name: a collection in TCIA/ and at the top is one dataset
     for f in nas_folders(folders or []):
@@ -361,16 +376,18 @@ def build(entries: list[dict], datasets: list[dict], decided: list[dict], planne
     rows += list(nas.values())
     runs = runs or []
     for r in rows:
-        r["runs"] = dst.runs_of(r, runs)
+        r["runs"] = dst.runs_of(r, runs, claimed)
         r["reg"] = registered_name(r, names or [])     # policy v1.0 (§136): the registered dataset name, if any
+        r["copy_of"] = next((copies[e["entry_id"]] for e in r["entries"] if e["entry_id"] in copies), None) if copies else None
         r["status"] = dst.status(r, r["runs"], active, input_roots)
         r["_text"] = dst.search_text(r) + " " + r.get("_text", "")
     return rows
 
 
-def _build(entries: list[dict], datasets: list[dict], decided: list[dict], planned: dict | None = None) -> list[dict]:
+def _build(entries: list[dict], datasets: list[dict], decided: list[dict], planned: dict | None = None,
+           claimed: dict | None = None) -> list[dict]:
     planned = planned or {}
-    links = link(entries, datasets, decided)
+    links = link(entries, datasets, decided, claimed)
     parent: dict = {}
 
     def find(x):
@@ -438,14 +455,15 @@ def apply_filters(rows, params, q="", also=None):
 
 
 def registered_name(row: dict, names: list[dict]) -> dict | None:
-    """The dataset_names row that names this list row: by catalogue entry, registered dataset, or intake run."""
+    """The dataset_names row that names this list row: by catalogue entry first, then registered dataset, then intake
+    run (a folder holding several datasets gives a row the runs of all of them)."""
     entry_ids = {e["entry_id"] for e in row["entries"]}
-    uuids = {d["dataset_uuid"] for d in row["datasets"]} | {r.get("dataset_uuid") for r in row.get("runs") or []}
-    for n in names:
-        if (n.get("catalog_entry_id") and n["catalog_entry_id"] in entry_ids) or \
-                (n.get("dataset_uuid") and n["dataset_uuid"] in uuids):
-            return n
-    return None
+    uuids = {d["dataset_uuid"] for d in row["datasets"]}
+    run_uuids = {r.get("dataset_uuid") for r in row.get("runs") or []}
+    return next((n for n in names if n.get("catalog_entry_id") and n["catalog_entry_id"] in entry_ids), None) or \
+        next((n for n in names if n.get("dataset_uuid") and n["dataset_uuid"] in uuids), None) or \
+        next((n for n in names if n.get("dataset_uuid") and n["dataset_uuid"] in run_uuids
+              and not n.get("catalog_entry_id")), None)
 
 
 def patient_id_form(row: dict) -> str:
@@ -565,8 +583,12 @@ class ListCache:
             names = naming.all_names(conn)
         except Exception:  # noqa: BLE001 - before migration 0012 there is no registry
             names = []
+        try:
+            copies = naming.copies(conn)
+        except Exception:  # noqa: BLE001 - before migration 0015
+            copies = {}
         rows = build(entries, datasets, person_links(conn), planned_prefixes(self.runs_dir),
-                     extra.get("all_folders"), runs["runs"], runs["active"], self.input_roots, names)
+                     extra.get("all_folders"), runs["runs"], runs["active"], self.input_roots, names, copies)
         val = (rows, entries, {**extra, "totals": totals(conn), "datasets": datasets}, datasets)
         with self._lock:
             self._val, self._at = val, time.monotonic()

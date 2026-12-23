@@ -9,6 +9,7 @@ their status etc." A row's status comes from what the system knows about it, fur
   pilot      pilot sent (or approved)                           — check it in OncoStudio, approve; then send to Central
   analysed   analysed, plan ready, pilot not sent               — send the pilot
   registered in the management DB from the old DB / a bundle    — link the source folder to take it in
+  duplicate  the same images as another dataset (dataset_copies) — nothing: that one is used
   nas_only   on the NAS, never taken in                         — start the analysis
   not_on_nas not on the NAS (not downloaded, downloading, blocked, unknown)
 
@@ -20,13 +21,15 @@ from __future__ import annotations
 import re
 from urllib.parse import quote, urlparse
 
-STATUSES = ("nas_only", "analysed", "pilot", "running", "central", "failed", "registered", "not_on_nas")
+STATUSES = ("nas_only", "analysed", "pilot", "running", "central", "failed", "registered", "duplicate",
+            "not_on_nas")
 STATUS_KO = {"nas_only": "NAS에만 있음 (not taken in)", "analysed": "분석됨 (analysed)",
              "pilot": "파일럿 보냄 (pilot sent)", "running": "인테이크 중 (intake running)",
              "central": "Central에 있음 (on Central)", "failed": "실패 (failed)",
-             "registered": "DB 등록 · 기존 (registered)", "not_on_nas": "NAS에 없음 (not on the NAS)"}
+             "registered": "DB 등록 · 기존 (registered)", "duplicate": "중복 · 올리지 않음 (duplicate)",
+             "not_on_nas": "NAS에 없음 (not on the NAS)"}
 STATUS_CLASS = {"central": "b-ok", "running": "b-warn", "pilot": "b-info", "analysed": "b-info", "failed": "b-bad",
-                "registered": "b-ok", "nas_only": "", "not_on_nas": "b-mute"}
+                "registered": "b-ok", "nas_only": "", "duplicate": "b-mute", "not_on_nas": "b-mute"}
 RUNNING = {"ANALYZING", "CENTRAL_PARTIAL"}
 FAILED = {"ANALYSIS_FAILED", "PILOT_FAILED", "CENTRAL_FAILED", "LOCAL_FAILED"}
 PILOT = {"PILOT_SENT", "PILOT_PARTIAL", "APPROVED", "LOCAL_SENT", "LOCAL_PARTIAL"}
@@ -40,12 +43,17 @@ def _under(path: str, folder: str) -> bool:
     return bool(path and folder) and (path == folder or path.startswith(folder + "/"))
 
 
-def runs_of(row: dict, runs: list[dict]) -> list[dict]:
-    """The runs of this system that belong to the row, newest first."""
+def runs_of(row: dict, runs: list[dict], claimed: dict | None = None) -> list[dict]:
+    """The runs of this system that belong to the row, newest first. claimed: {dataset_uuid: entry_id} of the name
+    registry — a run of a dataset registered to another entry is not this row's, though the folder holds both
+    (Decathlon/ holds ten datasets)."""
     uuids = {d["dataset_uuid"] for d in row["datasets"]}
     paths = [m["folder"].get("path") for m in row["folders"] if m.get("state") != "rejected" and m.get("folder")]
+    entry_ids = {e["entry_id"] for e in row["entries"]}
+    claimed = claimed or {}
     mine = [r for r in runs if r.get("dataset_uuid") in uuids
-            or any(_under(r.get("input_root"), p) for p in paths)]
+            or (claimed.get(r.get("dataset_uuid"), next(iter(entry_ids), None)) in entry_ids or not entry_ids)
+            and any(_under(r.get("input_root"), p) for p in paths)]
     return sorted(mine, key=lambda r: r["run_id"], reverse=True)
 
 
@@ -69,6 +77,10 @@ def status(row: dict, runs: list[dict], active: set[str] | None = None, input_ro
             max((r.get("updated_at", "")[:10] for r in runs if r["status"] == "CENTRAL_SENT"), default="")
         n = sum(int(d.get("n_subjects") or 0) for d in central)
         out.update(key="central", detail=f"{n:,} cases · {last}" if n else last, next="")
+    elif (row.get("reg") or {}).get("central_patient_id"):
+        out.update(key="central", detail=f"이전 ID {row['reg']['central_patient_id']}", next="")
+    elif row.get("copy_of"):
+        out.update(key="duplicate", detail=f"{row['copy_of']['held_by']}와 같은 영상", next="")
     elif latest and (st in RUNNING or latest["run_id"] in active or (st == "PREPARED" and latest.get("approval"))):
         prog = _central_progress(latest)
         out.update(key="running", detail=(f"{prog[0]:,} / {prog[1]:,}" if prog else
@@ -182,9 +194,10 @@ def source_of(row: dict) -> str:
 # how far a dataset has come, in the four words of A-DO-SEARCH (U313)
 # (an intake step still running or failed says so instead of claiming the step it has not finished)
 STAGE = {"central": "in Central", "pilot": "pilot done", "analysed": "analysed", "running": "running",
-         "failed": "failed", "registered": "registered", "nas_only": "catalogued", "not_on_nas": "catalogued"}
+         "failed": "failed", "registered": "registered", "nas_only": "catalogued", "duplicate": "duplicate",
+         "not_on_nas": "catalogued"}
 STAGE_KO = {"in Central": "Central에 있음", "pilot done": "파일럿 완료", "analysed": "분석됨", "running": "진행 중",
-            "failed": "실패", "registered": "DB 등록", "catalogued": "목록·NAS"}
+            "failed": "실패", "registered": "DB 등록", "catalogued": "목록·NAS", "duplicate": "중복"}
 
 
 def stage(row: dict) -> str:
@@ -194,7 +207,7 @@ def stage(row: dict) -> str:
     return STAGE[st]
 
 
-FURTHEST = ("central", "pilot", "running", "analysed", "failed", "registered", "nas_only", "not_on_nas")
+FURTHEST = ("central", "pilot", "running", "analysed", "failed", "registered", "nas_only", "duplicate", "not_on_nas")
 
 
 def rank(row: dict, q: str) -> tuple:
