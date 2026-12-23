@@ -73,3 +73,4 @@
 2026-12-23T03:01:34Z USER: local SCP is on, send the 2 samples per public dataset again (local SCP only)
 2026-12-23T03:39:52Z USER: purge the images of pilot run 20261207T160120-9ea0dfa2 (record kept); samples from the public folder only (not Restricted, not /mnt/lsh); add SEG to RTSTRUCT conversion after the convertible sets
 2026-12-23T04:44:38Z USER: for now send only the public datasets that have labels to the local SCP; put the list in a plreport page
+2026-12-23T05:02:57Z USER: upload every public dataset that has labels to the Central SCP and the DB; also delete the 12 leftover images from plreport ai-platform-dataops/03
