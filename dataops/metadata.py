@@ -68,7 +68,7 @@ def nifti_headers(run: Run, plan: dict, refresh: bool = False) -> dict:
     analysis; `refresh` re-reads files whose size/mtime changed (a stat per file is slow on network mounts).
     Conversion never uses this cache: prepare re-hashes every source it freezes."""
     root = Path(plan["input_root"])
-    rels = sorted({rel for s in plan.get("series", []) if s["kind"] in ("nifti", "rtstruct")
+    rels = sorted({rel for s in plan.get("series", []) if s["kind"] in ("nifti", "rtstruct") and not (s.get("conversion") or {}).get("seg")
                    for rel in s.get("sources", [])})
     cache = run.load(HEADERS_FILE) or {}
     files = cache.get("files", {}) if cache.get("input_root") == str(root) else {}

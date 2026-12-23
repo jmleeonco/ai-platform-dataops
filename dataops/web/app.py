@@ -492,7 +492,7 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
                 frozen_in = name
                 break
         overlays = []
-        if s["kind"] == "nifti" and frozen_in:
+        if s["kind"] in ("nifti", "dicom") and frozen_in:
             m = run.load(frozen_in)
             for x in plan["series"]:
                 if x["kind"] == "rtstruct" and x.get("reference") == s["series_key"]:

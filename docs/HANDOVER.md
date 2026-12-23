@@ -78,7 +78,7 @@ screenshots.
 |---|---|
 | Read the input | `inventory.py` (file kinds, DICOM headers), `scan.py` (fast overview for agent/report), `nfs.py` (flaky NFS) |
 | Decide | `agent.py` (headless Claude proposal), `spec.py` (check proposal → plan), `plan.py` (plan schema 1 + validator; policy v1.1 names via `naming.py`, the legacy prefix rule for older plans), `rules.py` + `.claude/skills/dataset-intake` (naming/layout rules shared with the agent) |
-| Make the bytes | `prepare.py` (freeze + sha256 manifest), `legacy.py` (inherited NIfTI→DICOM converter / sender), `rtstruct.py` (label map → RTSTRUCT, round-trip Dice), `deid.py` (pseudonym-v2) |
+| Make the bytes | `prepare.py` (freeze + sha256 manifest), `legacy.py` (inherited NIfTI→DICOM converter / sender), `rtstruct.py` (label map → RTSTRUCT, round-trip Dice), `segmentation.py` (DICOM SEG → RTSTRUCT on the original series), `deid.py` (pseudonym-v2) |
 | Send | `local_send.py` (local SCP, per-instance journal, guard), `publish.py` (approval + Central adapter), `progress.py` |
 | Record | `records.py` (the one run → DB-rows projection, used by preview and registration), `db.py` (migrations, idempotent registration, conflict rollback), `metadata.py` (per-series metadata schema), `report.py` (standard report) |
 | Jobs / runs | `jobs.py` (analyze / pilot / publish jobs for the worker), `runs.py` (`runtime/runs/<run_id>/`) |

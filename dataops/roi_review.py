@@ -258,7 +258,7 @@ def targets(settings, conn, dataset_uuid: str) -> tuple[list[dict], int, str]:
             continue
         plan = run.load("plan.json") or {}
         ser = [s for s in plan.get("series") or [] if s.get("modality") == "RTSTRUCT" and not s.get("excluded")
-               and s.get("sources")]
+               and s.get("sources") and not (s.get("conversion") or {}).get("seg")]     # a SEG source is not read here
         if not ser:
             continue
         root = Path(meta.get("input_root") or "")

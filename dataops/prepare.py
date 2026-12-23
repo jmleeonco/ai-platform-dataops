@@ -23,6 +23,7 @@ from .inventory import read_dicom_header
 from .legacy import n2d
 from .plan import validate_plan
 from .retention import check_slot
+from . import segmentation
 from .rtstruct import RtstructError, build_rtstruct, rtstruct_ids
 from .runs import Run, RunError
 from .util import IO_WORKERS, copy_hashed, now_iso, pmap, safe_name, sha256_file, sha256_json
@@ -97,6 +98,8 @@ def prepare(run: Run, scope: str = "full", log=lambda msg: None) -> dict:
                     rows, report = _freeze_dicom(root, s, sdir, run.dir, plan), None
                 elif s["kind"] == "nifti":
                     rows, report = _convert_nifti(root, s, sdir, run.dir, plan, pins)
+                elif s["conversion"].get("seg"):
+                    rows, report = _convert_seg(root, s, sdir, run.dir, by_key[s["reference"]], pins, plan)
                 else:
                     rows, report = _convert_rtstruct(root, s, sdir, run.dir, by_key[s["reference"]], pins, plan)
             instances += rows
@@ -350,6 +353,41 @@ def _convert_rtstruct(root: Path, s: dict, sdir: Path, run_dir: Path, image: dic
     if tags:
         report["dicom_tags"] = tags
     source = {"kind": "rtstruct", "rel": rel, "sha256": src_sha, **({"files": files} if len(files) > 1 else {})}
+    return [_instance_row(out, run_dir, sha256_file(out), source)], report
+
+
+def _convert_seg(root: Path, s: dict, sdir: Path, run_dir: Path, image: dict, pins: dict, plan: dict):
+    """One RTSTRUCT from the DICOM SEG object(s) of a series, on the original DICOM image series they belong to."""
+    files = {r: _pin(pins, root, r) for r in s["sources"]}
+    hdrs = [ds for ds in pmap(lambda r: read_dicom_header(root / r), image["sources"], IO_WORKERS) if ds is not None]
+    if len(hdrs) != len(image["sources"]) or any(ds.get("ImagePositionPatient") is None for ds in hdrs):
+        raise RunError(f"SEG 변환: 짝 영상의 위치 정보를 읽을 수 없습니다 ({image['series_key']})")
+    first = hdrs[0]
+    heads = [{"sop_uid": deid.uid(plan, str(ds.SOPInstanceUID)), "number": int(ds.get("InstanceNumber") or 0),
+              "ipp": [float(x) for x in ds.ImagePositionPatient], "iop": [float(x) for x in ds.ImageOrientationPatient]}
+             for ds in hdrs]
+    study = {} if deid.enabled(plan) else {k: str(first.get(k) or "") for k in (
+        "PatientBirthDate", "PatientSex", "StudyDate", "StudyTime", "StudyID", "AccessionNumber")}
+    ctx = {"patient_id": image["patient_id"], "patient_name": image["patient_id"], "study_uid": image["study_uid"],
+           "study_description": "" if deid.enabled(plan) else str(first.get("StudyDescription") or ""),
+           "series_uid": image["series_uid"], "sop_class_uid": str(first.SOPClassUID), "study": study,
+           "frame_of_reference_uid": deid.uid(plan, str(first.get("FrameOfReferenceUID") or "")),
+           "sop_uids": [h["sop_uid"] for h in heads]}
+    series_uid, sop_uid = rtstruct_ids(image["series_uid"], s["conversion"]["identity"])
+    if series_uid != s["series_uid"]:
+        raise RunError(f"RTSTRUCT UID 불일치: {s['series_key']}")
+    out = sdir / "RS0001.dcm"
+    try:
+        report = segmentation.build_from_seg([root / r for r in s["sources"]], heads, ctx, series_uid, sop_uid,
+                                             int(s["series_number"]), s["description"], out)
+    except RtstructError as e:
+        raise RunError(f"SEG → RTSTRUCT 변환 실패 {s['sources'][0]}: {e}") from None
+    tags = {**dicom_tags.effective(plan, s), **_v1_tags(plan, s)}
+    dicom_tags.apply(out, tags)
+    if tags:
+        report["dicom_tags"] = tags
+    rel = s["sources"][0]
+    source = {"kind": "rtstruct", "rel": rel, "sha256": files[rel], **({"files": files} if len(files) > 1 else {})}
     return [_instance_row(out, run_dir, sha256_file(out), source)], report
 
 

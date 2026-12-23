@@ -16,6 +16,10 @@ Deterministic code applies the proposal (`dataops/spec.py`); nothing in it is ex
     `subject_pattern` `"^(.+)$"` and no rules.
   - You cannot read PatientIDs, so leave `pilot_subjects` empty for DICOM; the pipeline picks labelled
     subjects itself.
+- **DICOM SEG** under an image source becomes an RTSTRUCT on its own image series, one ROI per segment
+  (`dataops/segmentation.py`; no resampling). It stays as SEG, and a finding says why, when its study already has an
+  RTSTRUCT, when no image series fits it, or when it is a coded mask (more than one non-zero value, e.g. the
+  ISPY2 / ACRIN-6698 "VOLSER Analysis Mask", where 0 is the tumour).
 - **Everything else** in the folder that is not under a source is left out and reported. List deliberate
   exclusions in `excluded`, with reasons.
 
@@ -66,14 +70,14 @@ invent a mapping: put the folder in `excluded` with the reason "형식 미지원
 | 1 | nnU-Net / MSD | `imagesTr/`, `labelsTr/`, `imagesTs/`, `dataset.json` | images `imagesTr` (train) and `imagesTs` (test); labels `labelsTr`; `same_name`; subject `^(.+?)(?:_\d{4})?\.nii`; modality from dataset.json `modality`/`channel_names`; label names from `labels` | yes |
 | 2 | Flat channel files `_0000` | `case_0000.nii.gz`, `case_0001.nii.gz` (channels) next to `case.nii.gz` (label) | each channel is its own image (series per file name); label pairs by `subject`; when a subject has several channels, `label_reference_regex` names the channel the label is drawn on (e.g. `_0001\.nii`) — only when the dataset says which one, otherwise leave it empty and ask | yes with `label_reference_regex`; otherwise a question |
 | 3 | Flat image/label pairs by prefix | `img0001.nii.gz` + `label0001.nii.gz`, `volume-N` + `labels-N` (CT-ORG), or `*_ct.nii.gz` + `*_seg.nii.gz` | one source per role; in the same folder, two sources with the same path and a `pattern` each; `subject` pairing with a regex that takes the shared ID | yes |
-| 4 | Folder per subject, fixed names | `s0001/ct.nii.gz`, `s0001/segmentations/*.nii.gz` | the subject key is in the folder name, but `subject_pattern` reads the file name only, so if image file names repeat, say so in questions; labels pair with `same_folder` | partly: needs subject-from-folder (not yet) |
+| 4 | Folder per subject, fixed names | `s0001/ct.nii.gz`, `s0001/segmentations/*.nii.gz` | `subject_pattern` is searched in the file name, then in the folder names from the nearest one up, so write a regex that matches the folder (`^(s\d{4})$`) and not the file name; labels pair with `subject` | yes |
 | 5 | Subject-prefixed files | `case_00001_imaging.nii.gz`, `case_00001_segmentation.nii.gz` (KiTS) | two sources with the same path and patterns `*_imaging.nii.gz` / `*_segmentation.nii.gz`; `subject` pairing | yes |
 | 6 | Parallel label-family folders | `labels_organ/`, `labels_tumor/` beside `images/` | one label source per family; each becomes its own RTSTRUCT | yes, if `same_name` |
-| 7 | Per-organ binary masks | `segmentations/liver.nii.gz`, `kidney_left.nii.gz` … per subject (TotalSegmentator) | `label_kind` `binary_masks`; masks in the image's folder pair with `same_folder`; masks in a subfolder (`segmentations/`) cannot be paired yet: ask | yes when the masks sit beside the image |
+| 7 | Per-organ binary masks | `segmentations/liver.nii.gz`, `kidney_left.nii.gz` … per subject (TotalSegmentator) | `label_kind` `binary_masks`; masks in the image's folder pair with `same_folder`; masks in a subfolder (`segmentations/`) pair with `subject`, the key taken from the subject folder's name | yes |
 | 14 | Clinical NIfTI export with ROI masks | `<subject>/<date>/<subject>_CT_…nii.gz` + `<subject>_RS_…_<ROI>.nii.gz` per ROI in the same folder | image and label sources at the export root with patterns (`*_CT_*`, `*_RS_*`); `same_folder`; `binary_masks`; `roi_name_regex` taking only the ROI part; internal, so tier IO and pseudonymisation on | yes |
 | 8 | NBIA / TCIA manifest | `metadata.csv` with `Series UID`, `Subject ID`, `Collection`; tree `<Collection>/<Subject>/<date-study>/<series>/1-001.dcm` | DICOM image source at the collection folder; subject = PatientID tag | yes (DICOM pass-through) |
 | 9 | IDC / UID tree | folders named by StudyInstanceUID / SeriesInstanceUID | DICOM image source at the root | yes |
-| 10 | Flat SeriesUID folders (e.g. LNQ) | one folder per series UID, DICOM inside, SEG objects beside | images yes; DICOM SEG passes through as is (OncoStudio support unknown) | partly: ask about SEG |
+| 10 | Flat SeriesUID folders (e.g. LNQ) | one folder per series UID, DICOM inside, SEG objects beside | DICOM image source; SEG becomes RTSTRUCT (see above) | yes |
 | 11 | 2-D `.mat` / PNG / JPG | MATLAB files, 2-D slices | not imaging volumes for the SCP | **no** |
 | 12 | Umbrella folders / copies / archives only | several datasets under one folder, `_2` or `copy` duplicates, only `.zip`/`.tar`/`.7z` | one dataset per run: pick the subfolder, exclude copies; archives are not unpacked | archives: **no** |
 | 13 | Clinical export (MIM etc.) | `<staff>/<YYYY-MM>__Studies/<이름>_<환자번호>_<CT\|RTst>_<날짜>…/` with one series per folder, CT + RTSTRUCT | DICOM image source at the export root (never a patient folder); internal data, so tier IO and pseudonymisation needed; say "식별 정보 있음 — 비식별 필요" in findings | yes, with pseudonymisation on |

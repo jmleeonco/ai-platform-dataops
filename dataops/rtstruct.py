@@ -131,7 +131,14 @@ def build_rtstruct(label_path: Path | list[Path], layout: str, image: dict, labe
     if not rois:
         raise RtstructError("라벨 볼륨에 0이 아닌 값이 없습니다")
     missing = sorted(set(label_names) - set(values) - {0})          # a value absent, or an empty mask
+    return write_rtstruct(rois, report_rois, missing, image, series_uid, sop_uid, series_number, description, out_path)
 
+
+def write_rtstruct(rois: list, report_rois: list, missing: list, image: dict, series_uid: str, sop_uid: str,
+                   series_number: int, description: str, out_path: Path) -> dict:
+    """Write the object. rois: (number, name, colour value, [(index into image["sop_uids"], xyz mm)]). image["study"]
+    (optional): study-level values the RTSTRUCT shares with an original DICOM study."""
+    study = image.get("study") or {}
     ds = Dataset()
     ds.file_meta = FileMetaDataset()
     ds.file_meta.MediaStorageSOPClassUID = RTSTRUCT_SOP_CLASS
@@ -143,14 +150,14 @@ def build_rtstruct(label_path: Path | list[Path], layout: str, image: dict, labe
     ds.SOPInstanceUID = sop_uid
     ds.PatientName = image["patient_name"]
     ds.PatientID = image["patient_id"]
-    ds.PatientBirthDate = ""
-    ds.PatientSex = ""
+    ds.PatientBirthDate = study.get("PatientBirthDate", "")
+    ds.PatientSex = study.get("PatientSex", "")
     ds.StudyInstanceUID = image["study_uid"]
-    ds.StudyDate = ""
-    ds.StudyTime = ""
+    ds.StudyDate = study.get("StudyDate", "")
+    ds.StudyTime = study.get("StudyTime", "")
     ds.ReferringPhysicianName = ""
-    ds.StudyID = ""
-    ds.AccessionNumber = ""
+    ds.StudyID = study.get("StudyID", "")
+    ds.AccessionNumber = study.get("AccessionNumber", "")
     ds.StudyDescription = image["study_description"]
     ds.Modality = "RTSTRUCT"
     ds.SeriesInstanceUID = series_uid

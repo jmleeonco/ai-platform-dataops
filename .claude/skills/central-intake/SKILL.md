@@ -48,8 +48,8 @@ names, vocabulary and layouts are in `dataset-intake`. Talk to the owner in Kore
 - [ ] Subjects and series in the plan = the provider's numbers, or every difference is explained in the report.
 - [ ] Every file is decided: sent, or left out with a reason (unclassified = 0).
 - [ ] Labels are the provider's own; our predictions and pseudo-labels never go (U293).
-- [ ] Label form: label maps become RTSTRUCT. DICOM SEG passes through as SEG today. Until the owner decides whether SEG
-      must become RTSTRUCT, name the SEG count and ask before the pilot.
+- [ ] Label form: label maps become RTSTRUCT. DICOM SEG becomes RTSTRUCT too (owner 2026-12-23). A finding names every
+      SEG that stays SEG (coded masks, a study that already has an RTSTRUCT); report the count before the pilot.
 - [ ] ROI names keep the provider's wording; the standard name goes to the ROI review table, not the file.
 - [ ] Non-image objects (RTDOSE, RTPLAN, REG, PR, SR) are kept or left out on purpose, and the report says which.
 

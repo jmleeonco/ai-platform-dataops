@@ -20,10 +20,11 @@ from .inventory import SKIP_DIR_NAMES, _dicom_record, read_dicom_header
 from . import nfs
 from .legacy import n2d
 from .plan import PREFIX_RE, dicom_series, validate_plan
-from .rtstruct import RTSTRUCT_VERSION
+from .rtstruct import RTSTRUCT_VERSION, RtstructError
+from .segmentation import SEG_VERSION, pick_image, seg_info
 from .rules import OUR_LABEL_REASON, RULES_VERSION, our_label
 from .scan import file_kind, list_files
-from .util import now_iso, ppmap
+from .util import now_iso, pmap, ppmap
 
 ADAPTER = "agent-spec"
 ADAPTER_VERSION = "1"
@@ -191,6 +192,55 @@ def _source_of(rel: str, sources: list[dict]) -> dict | None:
     return best
 
 
+def _subject_match(rx: re.Pattern, rel: str):
+    """The subject key: from the file name, else from the nearest folder name above it that has one."""
+    return next((m for part in reversed(rel.split("/")) if (m := rx.search(part))), None)
+
+
+def _seg_to_rtstruct(root: Path, dicom: list[dict], inv_files: list[dict]) -> tuple[list[dict], list[str]]:
+    """(series, findings): every DICOM SEG series that can be drawn on an image series of the plan becomes an
+    RTSTRUCT series. A SEG whose image already has an RTSTRUCT in its study, or that cannot be drawn, stays as SEG."""
+    segs = [s for s in dicom if s["modality"] == "SEG"]
+    if not segs:
+        return dicom, []
+    images = [s for s in dicom if s["modality"] in ("CT", "MR")]
+    has_rt = {s["study_uid"] for s in dicom if s["modality"] == "RTSTRUCT"}
+    ipps = {f["rel"]: f["dicom"] for f in inv_files if f["kind"] == "dicom"}
+
+    def header_of(s):
+        iop = s["metadata"].get("ImageOrientationPatient")
+        rows = [ipps[r] for r in s["sources"]]
+        if not iop or any(d["ipp"] is None for d in rows):
+            raise RtstructError("위치 정보 없음")
+        return [{"ipp": [float(x) for x in d["ipp"]], "iop": [float(x) for x in iop],
+                 "number": int(d["instance_number"] or 0)} for d in rows]
+    out, kept = [s for s in dicom if s["modality"] != "SEG"], defaultdict(list)
+    for s, infos in zip(segs, pmap(lambda s: [seg_info(root / r) for r in s["sources"]], segs, 8)):
+        why = next((i["problem"] for i in infos if i["problem"]), None)
+        image = None
+        if s["study_uid"] in has_rt:
+            why = "같은 검사에 RTSTRUCT가 이미 있음"
+        elif why is None:
+            image, why = pick_image(infos[0], s["study_uid"], images, header_of)
+        if image is None:
+            kept[why].append(s["series_uid"])
+            out.append(s)
+            continue
+        names = [n for i in infos for n in i["names"].values()]
+        out.append({"series_key": f"rtstruct:seg:{s['series_uid']}", "kind": "rtstruct", "excluded": False,
+                    "reference": image["series_key"], "subject_key": image["subject_key"], "patient_id": None,
+                    "study_uid": None, "series_uid": None, "modality": "RTSTRUCT",
+                    "modality_basis": "DICOM SEG → RTSTRUCT", "needs_review": False, "description": None,
+                    "series_number": None, "instance_count": 1, "sop_class_uids": [], "sources": s["sources"],
+                    "duplicates": s["duplicates"], "conflicts": s["conflicts"],
+                    "metadata": {"label_of": image["sources"][0], "seg_series_uid": s["series_uid"]},
+                    "conversion": {"converter": SEG_VERSION, "seg": True, "identity": f"seg:{s['series_uid']}",
+                                   "label_names": {str(k): v for k, v in enumerate(names, start=1)},
+                                   "source_sha256": None, "deterministic": True}})
+    findings = [f"DICOM SEG {len(u)}개 시리즈는 RTSTRUCT로 바꾸지 않고 그대로 둡니다: {why}" for why, u in kept.items()]
+    return out, findings
+
+
 def roi_name(spec: dict, name: str) -> str:
     """ROI name of a binary mask file: group 1 of roi_name_regex, or the file name without its extension."""
     m = re.search(spec["roi_name_regex"], name) if spec["roi_name_regex"] else None
@@ -277,7 +327,7 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
                 inv_files.append(rec)
                 continue
             geo = pr["geo"]
-            m = subj_rx.search(path.name)
+            m = _subject_match(subj_rx, rel)
             entry = {"rel": rel, "name": path.name, "split": src["split"], "geo": geo,
                      "subject": m.group(1) if m else None}
             if src["role"] == "label" and our_label(rel):
@@ -393,6 +443,8 @@ def build_spec_plan(root: Path, proposal: dict, run_id: str, dataset_uuid: str, 
 
     # ---- original DICOM: passed through (pseudonymised when switched on), one series per Series UID ----
     _, _, dicom = dicom_series(inv_files, root)
+    dicom, seg_findings = _seg_to_rtstruct(root, dicom, inv_files)
+    spec["findings"] += seg_findings
     for s in dicom:
         s["split"] = included[s["sources"][0]]["split"]
         s["metadata"]["split"] = s["split"]
