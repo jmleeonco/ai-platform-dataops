@@ -72,3 +72,4 @@
 2026-12-22T12:59:33Z USER: list the public datasets and send 2 samples of each to the LOCAL SCP (OS_LJM@10.101.1.107:4001) so the user can check the conversion; only public data will go to Central later, in-house data is already there. Nothing to Central now.
 2026-12-23T03:01:34Z USER: local SCP is on, send the 2 samples per public dataset again (local SCP only)
 2026-12-23T03:39:52Z USER: purge the images of pilot run 20261207T160120-9ea0dfa2 (record kept); samples from the public folder only (not Restricted, not /mnt/lsh); add SEG to RTSTRUCT conversion after the convertible sets
+2026-12-23T04:44:38Z USER: for now send only the public datasets that have labels to the local SCP; put the list in a plreport page
