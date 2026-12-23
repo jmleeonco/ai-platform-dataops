@@ -39,6 +39,12 @@ The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Cent
 n RTSTRUCTs read back from Central. Converted labels are compared with the original label file in volume (5 %) and centre
 (1.5 mm), so a flip or a shift shows. An RTSTRUCT that was sent unchanged must equal the provider's contours.
 
+6. **Names**: `$PY scripts/names.py` lists the other names, region, modality and catalogue entry of every dataset (`META`), the
+   sets that Central holds under an earlier ID (`OLD`) and the copies that are not uploaded (`COPIES`). Add a new dataset
+   there first. `publish_set.py` writes its row; `names.py --write` writes the rest. Then search the web for one alias.
+7. **Report**: `$PY scripts/progress.py ~/aireport-work/ai-platform-dataops/04 --watch` rewrites the plreport page from the DB and
+   the `.verify` files, and pushes it whenever a dataset finishes.
+
 ### Already in Central?
 
 People uploaded public data by hand before this system, under the bare case ID. Our DB does not know all of it. So ask
