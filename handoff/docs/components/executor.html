@@ -395,6 +395,13 @@
     job id on its own row and <b>re-attaches after an executor restart</b> (§54 amended, D236): the log says
     <code>re-attached to &lt;ray job&gt; after an executor restart</code>, and the deadline still counts from the first start.
     A resume clears the stored id, so a wait after a re-run submit follows the new Ray job.
+    <span id="e-dblock"><b>A locked database does not end a wait, and a lost one is taken up again</b> (E-DBLOCK, U398 —
+    2026-12-24).</span> A disk stall of 111 s kept the executor's SQLite locked past its 30 s timeout: job 155's wait was
+    recorded failed although its training had succeeded, and job 138's lost its thread while its training ran on. Now
+    every database read and write of a wait (training, cluster preprocess, pending submit, manual stop) is tried again
+    for as long as the database is locked. Once a minute the scheduler also looks for stages that are
+    <code>running</code> with no thread following them. It follows the ones a restart could take up again, never with two
+    followers for one stage; the stage's log says <code>re-attached to &lt;ray job&gt; after its follower was lost</code>.
     <span id="e-j96"><b>The deadline does not end a healthy training</b> (E-J96, U255 — 2026-11-29).</span> The deadline
     guards against a training that hangs or never starts. It is not a time limit on one that is still learning.
     Hub job 96 shows why: TotalBone, 1191 cases, 62 classes, about 1592 s per epoch and about 4590 s every 50th, on a
@@ -617,7 +624,7 @@
 <section id="run">
   <h2>Run, test, deploy</h2>
   <div class="tbl"><table><thead><tr><th>What</th><th>How</th></tr></thead><tbody>
-  <tr><td>Production</td><td>user unit <code>aitw</code>, <code>:8900</code>, deployed checkout <code>/drive/project/ai-training-web</code></td></tr>
+  <tr><td>Production</td><td>user unit <code>aitw</code>, <code>:8900</code>, deployed checkout <code>/drive/project/ai-training-web</code>; database <code>/home/ubuntu/aitw-prod/aitw.sqlite3</code> on the SSD (<code>AITW_DATABASE_URL</code> in <code>~/.config/aitw/env</code>; <code>scripts/prod_db.sh</code> prints the path the deploy gate and the nightly backup use)</td></tr>
   <tr><td>Dev instance</td><td><code>scripts/dev_up.sh</code> → unit <code>aitw-exec-dev</code>, <code>:8901</code>, paired with the dev hub</td></tr>
   <tr><td>Tests</td><td><code>cd backend &amp;&amp; .venv/bin/python -m pytest -q</code> — executor and adapter suites together (392 passed at v1.4), plus <code>docs-gate.sh</code></td></tr>
   <tr><td>Production deploy</td><td><code>scripts/deploy_prod.sh --check</code>, then <code>scripts/deploy_prod.sh</code>: refuses with a running or queued stage or outside the window, backs up the database, fast-forwards, restarts, prints the rollback command. <b>Not live</b> (D236): a running <i>Wait for training</i>, a <i>Submit training</i> pending in Ray (§48.1) or in the capacity wait, and the queued stages behind them in their job — they survive the restart; the check prints them as <code>waiting on Ray, not live: n</code>. The rule is <code>backend/app/livestages.py</code> of the checkout being deployed.</td></tr>
@@ -632,7 +639,7 @@
   <div class="note"><b>The cohort is smaller than expected</b><span>the chosen label states or <code>as_of</code> exclude labels, or <code>max_patients</code> cut it → compare <code>label_states</code> in the job with the hub's cohort preview.</span></div>
   <div class="note"><b>"NVML Unknown Error" in a GPU stage</b><span>a host service reload revoked the container's GPU → the executor restarts the workspace once by itself; if it repeats, an administrator stops the reload.</span></div>
   <div class="note"><b>422 <code>model_params</code></b><span>a <code>prelabel_only</code> job named no model form or two of them, <code>release</code> without <code>modality</code>, a release folder that is not there, or <code>model_paths</code> of two modalities → send exactly one form; the sentence names what arrived.</span></div>
-  <div class="note"><b>A stage shows <code>running</code> but its log stopped growing</b><span>its follower died (before 2026-10-18: a <code>database is locked</code> in the executor's log) while the unit ran on → <code>backend/logs/durable/stage-&lt;id&gt;.exit</code> holds the real exit code; an executor restart, or recover's finish path for that one stage, records it and the job continues. Never re-run the finished stages.</span></div>
+  <div class="note"><b>A stage shows <code>running</code> but its log stopped growing</b><span>its follower died (a <code>database is locked</code> in the executor's log, while the unit ran on; since E-DBLOCK the executor follows it again within a minute or so) → if it stays that way, <code>backend/logs/durable/stage-&lt;id&gt;.exit</code> holds the real exit code; an executor restart, or recover's finish path for that one stage, records it and the job continues. Never re-run the finished stages.</span></div>
   <div class="note"><b>Submit training says "pending on the cluster"</b><span>no A6000 node has a GPU and 32 CPUs free →
   nothing to do: the job is in Ray's queue (the Ray dashboard lists it as PENDING under its <code>aitw_…</code> id) and
   starts in cluster order; the stage succeeds then. A cancelled pending job: Ray 2.38 cannot drop a job whose
