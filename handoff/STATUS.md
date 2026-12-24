@@ -87,3 +87,4 @@
 2026-12-24T01:54:07Z MILESTONE A-DO-CENTRAL-BULK part 2 c0594ee — HNTSMRG24 was the last set; upload stopped on the user's order, HOLD_ALL set, next is WORD; from now on nothing goes to Central before the agent has looked at the frozen images and contours; the sets sent earlier passed the automatic checks only and still need that look
 2026-12-24T03:31:29Z USER: resume the Central upload (after the 2026-12-24 pause); the agent looks at every dataset itself before Central
 2026-12-24T05:15:10Z USER: the look before Central is 2-3 cases per dataset, not more
+2026-12-24T07:46:37Z USER: finish the current dataset (Pancreatic-CT-CBCT-SEG) and then pause the public upload to Central (2026-12-24 16:47)
