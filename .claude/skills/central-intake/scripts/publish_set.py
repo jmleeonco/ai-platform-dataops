@@ -88,7 +88,8 @@ def main(name, pilots, go):
     if not go: return
     with dbmod.connection(st.db) as c:
         more, note = names.fields(name)
-        naming.register(c, name, title=d["title"], source=d["source"], dataset_uuid=uid, input_root=str(root), by="ai-platform-dataops", note=" ".join(filter(None, [note, f"PatientID PUBLIC_{name}_<증례>.", NOTE])), licence=d.get("license") or None, commercial_use=d["commercial_use"], real_synthetic="real", **more)
+        old = naming.get(c, name) or {}; more["aliases"] = sorted({*more["aliases"], *(old.get("aliases") or [])}); more.update({k: old[k] for k in ("institution", "country", "disclosure", "role") if old.get(k)})     # keep what a person entered
+        naming.register(c, name, title=d["title"], source=d["source"], dataset_uuid=uid, input_root=str(root), by="ai-platform-dataops", note=" ".join(filter(None, [note, f"PatientID PUBLIC_{name}_<증례>.", NOTE])), licence=d.get("license") or old.get("licence") or None, commercial_use=d["commercial_use"], real_synthetic="real", **more)
     m = prepare(run, "pilot"); 
     if check(m, "pilot", root): stop("pilot check")
     r = send_local(run, st.local_scp, scope="pilot"); say("local", r["counts"], r["status"])

@@ -21,7 +21,10 @@ META = {
  "Soft-tissue-Sarcoma": A("STS", "Soft tissue sarcoma McGill", e=225, reg="EXT", mod="CT, MR"), "CC-Tumor-Heterogeneity": A("CCTH", "Cervical Cancer Tumor Heterogeneity", e=228, reg="PEL", mod="MR"),
  "HCC-TACE-Seg": A("HCC-TACE", e=191, reg="ABD"), "Mediastinal-Lymph-Node-SEG": A("Mediastinal Lymph Node", e=247, reg="THX"), "CT-Lymph-Nodes": A("CT Lymph Nodes", "MED_LYMPH", "ABD_LYMPH", e=253, reg="THX, ABD"),
  "Breast-MRI-NACT-Pilot": A("UCSF-BR", "NACT Pilot", e=94, reg="THX", mod="MR"), "QIBA-VolCT-1B": A("QIBA VolCT", e=115, reg="THX"), "Pediatric-CT-SEG": A("Pediatric CT", e=248, reg="THX, ABD, PEL"),
- "ISPY1": A("I-SPY 1", "ACRIN 6657", e=232, reg="THX", mod="MR"), "NSCLC-Radiogenomics": A("NSCLC Radiogenomics", "R01 Stanford", e=251, reg="THX"), "TCIA-4D-Lung": A("4D-Lung", "HM10395", e=85, reg="THX")}
+ "ISPY1": A("I-SPY 1", "ACRIN 6657", e=232, reg="THX", mod="MR"), "NSCLC-Radiogenomics": A("NSCLC Radiogenomics", "R01 Stanford", e=251, reg="THX"), "TCIA-4D-Lung": A("4D-Lung", "HM10395", e=85, reg="THX"),
+ "NSCLC-Radiomics": A("Lung1", "MAASTRO Lung1", "NSCLC Radiomics", e=117, reg="THX"), "NSCLC-Interobserver1": A("NSCLC-Radiomics-Interobserver1", "interobs05", reg="THX"), "LCTSC": A("Lung CT Segmentation Challenge 2017", "AAPM Thoracic Auto-segmentation Challenge", reg="THX"),
+ "CC-Radiomics-Phantom": A("Credence Cartridge Radiomics Phantom", "CCR1", reg="PHANTOM"), "CC-Radiomics-Phantom-3": A("Credence Cartridge Radiomics Phantom 3", "CCR-3", reg="PHANTOM"), "Pancreatic-CT-CBCT-SEG": A("Pancreas CT-CBCT", "Pancreas-CT-CB", e=173, reg="ABD"),
+ "QIN-PROSTATE-Repeatability": A("PCAMPMRI", "QIN Prostate", reg="PEL", mod="MR"), "Vestibular-Schwannoma-SEG": A("VS-SEG", "Vestibular Schwannoma", reg="HNN", mod="MR")}
 # in Central since before this system, under the bare case ID; not sent again
 OLD = {
  "MSD-Lung": dict(M(6, "Lung", 18, "THX", "CT", "lung_001"), title="Medical Segmentation Decathlon Task06_Lung", source="Medical Segmentation Decathlon", licence="CC-BY-SA 4.0", commercial_use="Y", root="Decathlon/Task06_Lung", form="lung_NNN"),

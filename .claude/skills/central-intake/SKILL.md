@@ -32,7 +32,10 @@ The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Cent
    Many "no matching image" labels mean an incomplete download: hold the dataset.
 3. **Dry run**: `$PY scripts/publish_set.py NAME`. Adds the questions to Central (below).
 4. **Go**: `scripts/queue.sh NAME ...` = name registration, pilot to the local SCP, checks, approval note, full freeze, the
-   same checks on every case, Central, DB, purge, then `verify_set.py`. The first problem stops the queue.
+   same checks on every case, Central, DB, purge, then `verify_set.py`. A dataset that fails before Central is cleared by
+   `discard.py` (allowed by the user 2026-12-24, only for these runs and only when nothing went to Central) and the next one
+   goes on; two in a row, or any problem at or after the Central send, stop the queue. Do not run `fullplan.py` while a
+   dataset is being sent: it cut the send rate to a third.
 5. **Read** `runtime/central/NAME.log` and `NAME.verify` yourself before you call it done.
 
 `verify_set.py RUN [n]` shares no code with the converter: C-FIND of every series (count, PatientID), the DB rows, and

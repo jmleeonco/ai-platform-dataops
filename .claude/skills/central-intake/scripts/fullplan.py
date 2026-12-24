@@ -73,7 +73,7 @@ def has_voxels(path):
     import numpy as np
     from dataops import nfs
     path = nfs.readable(Path(path))
-    if str(path).endswith((".mha", ".nrrd")): return True                                      # not met so far; the freeze still refuses an empty one
+    if not str(path).endswith((".nii", ".nii.gz")): return True                                      # DICOM SEG, MHA, NRRD: the freeze refuses an empty one
     import nibabel as nib
     return bool(np.any(np.asanyarray(nib.load(path).dataobj)))
 def empty_labels(plan, root):
