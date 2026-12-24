@@ -36,6 +36,7 @@ COPIES = {
  275: ("KiTS23", "KiTS19: 4건을 KiTS23의 같은 번호 증례와 대조, 4건 모두 픽셀까지 같음 (2026-12-23)"),
  95: ("KiTS23", "C4KC-KiTS: 목록에 'KiTS 2019와 동일'로 적혀 있음. 우리가 픽셀을 대조하지는 않음")}
 META["MSD-Heart"]["note"] = "[방향 주의] 원본 NIfTI 헤더에 방향 정보가 없음(기본값 RAS). 헤더는 축상면이라 하지만 실제 단면은 시상면. 영상과 윤곽은 서로 일치함. 좌우·앞뒤를 쓰는 작업 전에는 방향 보정 필요."
+META["CC-Tumor-Heterogeneity"]["note"] = "[ROI 이름 주의] 제공처 RTSTRUCT의 두 ROI 이름이 같음 (예: Ut-MRT2-Sag-1). ROI 번호로 구분: 1 = 자궁, 2 = 종양 (눈으로 보고 30개 파일 전체에서 크기·포함 관계로 확인 2026-12-24). 23명 중 CCTH-A01~A12, B01은 이전에 다른 이름으로 이미 Central에 있어 B02~B11만 올림."
 def fields(name):
     m = dict(META.get(name) or {}); return dict(aliases=m.get("aliases", ()), catalog_entry_id=m.get("entry"), region=m.get("region"), modality=", ".join(filter(None, [m.get("modality"), "RTSTRUCT"])) if m else None), m.get("note", "")
 def main(write):
