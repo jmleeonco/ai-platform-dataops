@@ -85,3 +85,4 @@
 2026-12-24T01:16:29Z USER: a public-upload run that stopped before anything went to Central may be cleared and remade without asking (2026-12-24)
 2026-12-24T01:46:07Z USER: finish the current dataset (PericardialEffusion-USB) and stop the public upload; every dataset must be looked at by the agent itself before it is sent
 2026-12-24T01:54:07Z MILESTONE A-DO-CENTRAL-BULK part 2 c0594ee — HNTSMRG24 was the last set; upload stopped on the user's order, HOLD_ALL set, next is WORD; from now on nothing goes to Central before the agent has looked at the frozen images and contours; the sets sent earlier passed the automatic checks only and still need that look
+2026-12-24T03:31:29Z USER: resume the Central upload (after the 2026-12-24 pause); the agent looks at every dataset itself before Central
