@@ -26,11 +26,18 @@ def really_ct(s, root):
     air, soft, low, top = float(np.mean(a <= -900)), float(np.mean((a[c] > -150) & (a[c] < 250))), float(a.min()), float(a.max())
     say("second look", s["subject_key"], "air", round(air, 3), "soft tissue in the middle", round(soft, 3), "min", low, "max", top)
     return air >= 0.05 and soft >= 0.4 and low >= -3100
+MR_RESCALED = {"SPIDER": (-1000, 3096)}      # folder name: the range the provider scaled its MR to; images looked at by the agent (T1/T2 spine, 2026-12-24)
+def rescaled_mr(s, root):
+    """An MR whose values look like CT numbers only because the provider rescaled them: the ORIGINAL file must span exactly that range."""
+    import SimpleITK as sitk
+    r = MR_RESCALED.get(Path(root).name)
+    if not r: return False
+    a = sitk.GetArrayViewFromImage(sitk.ReadImage(str(Path(root) / next(iter(s["sources"]))))); return (int(a.min()), int(a.max())) == r
 def check(m, what, root=None):
     bad = []; n = 0
     for s in m["series"]:
         c = s.get("conversion_report") or {}
-        if c.get("modality_check") not in (None, "ok") and not (root and s["kind"] == "nifti" and c["modality_check"].startswith("주의: CT ") and really_ct(s, root)): bad.append((s["subject_key"], "modality", c["modality_check"]))
+        if c.get("modality_check") not in (None, "ok") and not (root and s["kind"] == "nifti" and c["modality_check"].startswith("주의: CT ") and really_ct(s, root)) and not (root and c["modality_check"].startswith("주의: MR ") and rescaled_mr(s, root)): bad.append((s["subject_key"], "modality", c["modality_check"]))
         for x in c.get("rois", []):
             n += 1
             if x["dice_roundtrip"] is not None and x["dice_roundtrip"] < MIN_DICE: bad.append((s["subject_key"], x["name"], x["dice_roundtrip"], x.get("voxels")))
