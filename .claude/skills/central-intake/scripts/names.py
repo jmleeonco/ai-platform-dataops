@@ -29,7 +29,9 @@ META = {
 OLD = {
  "MSD-Lung": dict(M(6, "Lung", 18, "THX", "CT", "lung_001"), title="Medical Segmentation Decathlon Task06_Lung", source="Medical Segmentation Decathlon", licence="CC-BY-SA 4.0", commercial_use="Y", root="Decathlon/Task06_Lung", form="lung_NNN"),
  "HaN-Seg": A("HaN-Seg 2023", "HaN-Seg2023", "case_01 (HaN-Seg)", e=28, reg="HNN", mod="CT, MR", title="HaN-Seg: head and neck organ-at-risk CT & MR", source="Grand Challenge", commercial_use="N", root="HaN-Seg The head and neck organ-at-risk CT&MR segmentation dataset/HaN-Seg", form="case_NN"),
- "PROSTATEx-Seg-HiRes": A("PROSTATEx HiRes", "ProstateX-0004", e=211, reg="PEL", mod="MR", title="PROSTATEx-Seg-HiRes", source="TCIA", commercial_use="Y", root="PROSTATEx-Seg-HiRes", form="ProstateX-NNNN")}
+ "PROSTATEx-Seg-HiRes": A("PROSTATEx HiRes", "ProstateX-0004", e=211, reg="PEL", mod="MR", title="PROSTATEx-Seg-HiRes", source="TCIA", commercial_use="Y", root="PROSTATEx-Seg-HiRes", form="ProstateX-NNNN"),
+ "NSCLC-Radiomics": A("Lung1", "MAASTRO Lung1", "NSCLC Radiomics", "LUNG1-001", e=117, reg="THX", title="NSCLC-Radiomics (Lung1)", source="TCIA", commercial_use="N", root="NSCLC-Radiomics", form="LUNG1-NNN"),      # 422 of 422 studies found in Central with CT + RTSTRUCT, 2026-12-24
+ "Prostate-Anatomical-Edge-Cases": A("Prostate-AEC", "Prostate-AEC-001", e=254, reg="PEL", title="Prostate-Anatomical-Edge-Cases", source="TCIA", commercial_use="Y", root="Prostate-Anatomical-Edge-Cases", form="Prostate-AEC-NNN")}      # 131 of 131
 # catalogue entry -> (the dataset that holds the same images, what was compared): not uploaded
 COPIES = {
  6: ("MSD-Liver", "LiTS: 서버의 Training Batch 1 (28건) 중 4건을 MSD-Liver와 대조 (2026-12-23): 3건은 픽셀까지 같고 volume-0은 크기만 같고 픽셀이 다름"),

@@ -37,8 +37,8 @@ def collect():
     return names, copies, ent, sent
 
 PLANNED = {'MSD-Colon': (126, 13612), 'MSD-HepaticVessel': (303, 21423), 'MSD-Pancreas': (281, 27000), 'MSD-Liver': (131, 58769), 'WORD': (150, 30645), 'BraTS-TCGA-GBM': (97, 60000), 'BraTS-TCGA-LGG': (62, 38500)}      # planned before the plan files were kept
-QUEUE = "PericardialEffusion-USB HNTSMRG24 WORD SPIDER BraTS-TCGA-LGG BraTS-TCGA-GBM Colorectal-Liver-Metastases Adrenal-ACC-Ki67-Seg LCTSC CC-Radiomics-Phantom CC-Tumor-Heterogeneity HCC-TACE-Seg Prostate-Anatomical-Edge-Cases Pancreatic-CT-CBCT-SEG CC-Radiomics-Phantom-3 Soft-tissue-Sarcoma MSD-Liver Vestibular-Schwannoma-SEG Mediastinal-Lymph-Node-SEG UPENN-GBM-NIfTI KiTS23 CT-Lymph-Nodes Pediatric-CT-SEG Pretreat-MetsToBrain MSD-BrainTumour".split()
-LATER = "NSCLC-Interobserver1 NSCLC-Radiomics Breast-MRI-NACT-Pilot QIBA-VolCT-1B TCIA-4D-Lung ISPY1 NSCLC-Radiogenomics QIN-PROSTATE-Repeatability".split()
+QUEUE = "PericardialEffusion-USB HNTSMRG24 WORD SPIDER BraTS-TCGA-LGG BraTS-TCGA-GBM Colorectal-Liver-Metastases Adrenal-ACC-Ki67-Seg LCTSC CC-Radiomics-Phantom CC-Tumor-Heterogeneity HCC-TACE-Seg Pancreatic-CT-CBCT-SEG CC-Radiomics-Phantom-3 Soft-tissue-Sarcoma MSD-Liver Vestibular-Schwannoma-SEG Mediastinal-Lymph-Node-SEG UPENN-GBM-NIfTI KiTS23 CT-Lymph-Nodes Pediatric-CT-SEG Pretreat-MetsToBrain MSD-BrainTumour".split()
+LATER = "NSCLC-Interobserver1 Breast-MRI-NACT-Pilot QIBA-VolCT-1B TCIA-4D-Lung ISPY1 NSCLC-Radiogenomics QIN-PROSTATE-Repeatability".split()
 RECIPE = ["AbdomenCT-1K, CT-ORG (다른 세트와 겹치는 영상 확인 중)", "TotalSegmentator-CT", "TotalSegmentator-MR", "WAW-TACE", "Freeman-Sarcopenia"]
 
 def plans():
