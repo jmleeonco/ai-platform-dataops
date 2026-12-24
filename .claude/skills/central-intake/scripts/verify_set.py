@@ -29,6 +29,16 @@ def solid(cs, A, nested=False):
             if nested: g = abs(ar) * dz * (-1) ** sum(inside_poly(f[i], f[j][0]) for i in range(len(f)) if i != j and abs(ps[i][0]) > abs(ar))
             tot += g; mom += g * (ce[0] * u + ce[1] * w + (z[j][0] @ n) * n)
     return abs(tot), mom / (tot or 1e-9)
+def redraw(cs, mask, A):
+    """Dice of the ORIGINAL mask and the contours drawn back onto its grid. For a ROI of tiny islands the polygon area is too
+    small (corners are cut) although every voxel is right; this decides."""
+    from skimage.draw import polygon2mask
+    inv = np.linalg.inv(A[:3, :3]).T; Q = [(c - A[:3, 3]) @ inv for c in cs]; k = int(np.argmin([max(np.ptp(q[:, i]) for q in Q) for i in range(3)])); ij = [i for i in range(3) if i != k]
+    m = np.moveaxis(mask, k, 2); rec = np.zeros(m.shape, bool)
+    for q in Q:
+        z = int(round(float(np.median(q[:, k]))))
+        if 0 <= z < m.shape[2]: rec[:, :, z] ^= polygon2mask(m.shape[:2], q[:, ij])
+    return 2 * int((rec & m).sum()) / max(int(rec.sum()) + int(m.sum()), 1)
 def read(path):
     """(array ijk, LPS affine) by nibabel / SimpleITK"""
     if str(path).endswith((".nii", ".nii.gz")):
@@ -105,6 +115,9 @@ def main(run_id, n_get=12):
                     t, c = solid(vol[nm], A, nested); e = abs(t - V) / V; dc = float(np.linalg.norm(c - C))
                     if e <= 0.05 and dc <= 1.5: break
                 nroi += 1
+                if e > 0.05 or dc > 1.5:
+                    d = redraw(vol[nm], mask, A)
+                    if d >= 0.99: print("voxel check", s["patient_id"], nm, nv, "voxels: area", round(e, 3), "but Dice", round(d, 4)); continue
                 if nv >= 200:
                     worst = [max(worst[0], e), max(worst[1], dc)]
                     if e > 0.05 or dc > 1.5: bad.append(("geometry", s["patient_id"], nm, round(e, 3), round(dc, 2), nv))
