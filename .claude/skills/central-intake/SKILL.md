@@ -37,7 +37,7 @@ The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Cent
    goes on; two in a row, or any problem at or after the Central send, stop the queue. Do not run `fullplan.py` while a
    dataset is being sent: it cut the send rate to a third.
 5. **Look, before Central** (user 2026-12-24: "너가 직접 다 살펴봐야해 쏘기 전에"). The queue stops after the full freeze. Run
-   `$PY scripts/look.py RUN 16`, open every sheet yourself (orientation, contours on the right structure, names, odd cases) and
+   `$PY scripts/look.py RUN 3` (2-3 cases are enough, user 2026-12-24: smallest, largest, one at random; more only when something looks odd), open every sheet yourself (orientation, contours on the right structure, names, odd cases) and
    compare with the provider's description. Then `look.py RUN --ok "<what you saw>"` and `publish_set.py NAME --resume RUN`, then
    `verify_set.py RUN 25`. `step.sh NAME RUN NEXT` does the send, the verification, the report and the freeze of the next set in one background job.
    Never write the note without having opened the sheets, and never script it.

@@ -10,4 +10,4 @@ if [ "$1" != "-" ]; then
 fi
 [ "$3" = "-" ] && exit 0
 n=${3%%:*}; bash queue.sh "$3"; grep -q "WAITING for the agent" "$n.log" || { tail -3 "$n.log" | cut -c1-900; exit 1; }
-r=$(grep -o " run [0-9T]*-[0-9a-f]*" "$n.log" | head -1 | cut -d' ' -f3); grep " run \| full series" "$n.log" | cut -c1-900; $PY look.py "$r" 12; page
+r=$(grep -o " run [0-9T]*-[0-9a-f]*" "$n.log" | head -1 | cut -d' ' -f3); grep " run \| full series" "$n.log" | cut -c1-900; $PY look.py "$r" 3; page

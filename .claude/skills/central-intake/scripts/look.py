@@ -43,7 +43,7 @@ def tile(D, m, rs, files, W=460, skip=()):
     for n in ids[:12]: s = f"{names[n]}{'' if n in area[best] else '(-)'}"; g.text((x, 18 + 9 * (ids.index(n) // 4)), s[:18], fill=COL[pal.index(n) % 16]); x = 4 if ids.index(n) % 4 == 3 else x + 112
     return T, set(area[best])
 
-def main(rid, n=16, seed=1):
+def main(rid, n=3, seed=1):
     D = RUNS / rid; m = json.loads((D / "manifest.json").read_text()); files = {}
     for i in m["instances"]: files.setdefault(i["series_uid"], []).append(i["path"])
     p = {s["series_uid"]: s for s in json.loads((D / "plan.json").read_text())["series"]}; rt = [s for s in m["series"] if p[s["series_uid"]]["modality"] == "RTSTRUCT"]
