@@ -225,3 +225,23 @@ def test_backup_tool_checks_manifests_and_prunes_old_pixels(tmp_path):
     assert not (base / "2026-11-08" / "20261109T000000-abcdef01" / "artifacts").exists()
     assert (base / "2026-11-08" / "20261109T000000-abcdef01" / "run.json").is_file()
     assert (base / "not-a-date" / "keep.dcm").is_file()                      # only dated snapshots
+
+
+def test_header_with_a_wrong_length_element_is_kept(tmp_path):
+    """Philips CT, implicit VR: (01F1,1026) holds text although the private dictionary says FD."""
+    import pydicom
+    from pydicom.dataset import Dataset, FileMetaDataset
+    from pydicom.uid import ImplicitVRLittleEndian
+
+    from dataops import retention
+    ds = Dataset()
+    ds.file_meta = FileMetaDataset()
+    ds.file_meta.TransferSyntaxUID = ImplicitVRLittleEndian
+    ds.SOPClassUID, ds.SOPInstanceUID = "1.2.840.10008.5.1.4.1.1.2", "1.2.3"
+    ds.file_meta.MediaStorageSOPClassUID, ds.file_meta.MediaStorageSOPInstanceUID = ds.SOPClassUID, ds.SOPInstanceUID
+    ds.add_new(0x01F10010, "LO", "ELSCINT1")
+    ds.add_new(0x01F11026, "UN", b"0.813 ")
+    ds.save_as(tmp_path / "a.dcm", enforce_file_format=True)
+    js = retention._header_json(pydicom.dcmread(tmp_path / "a.dcm"))
+    assert js["01F11026"]["vr"] == "UN" and js["00080018"]["Value"] == ["1.2.3"]
+    assert not pydicom.config.convert_wrong_length_to_UN

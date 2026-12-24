@@ -22,6 +22,7 @@ import functools
 import json
 import os
 import shutil
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -124,6 +125,19 @@ def _first_instances(manifest: dict) -> list[dict]:
     return list({i["path"]: i for i in [*first.values(), *low.values()]}.values())
 
 
+def _header_json(ds) -> dict:
+    """An element whose bytes do not fit its VR (Philips (01F1,1026): text where the private dictionary says FD) is kept
+    as UN with its bytes; it must not stop the purge."""
+    old = pydicom.config.convert_wrong_length_to_UN
+    pydicom.config.convert_wrong_length_to_UN = True
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return ds.to_json_dict(bulk_data_threshold=1 << 20, bulk_data_element_handler=lambda el: "")
+    finally:
+        pydicom.config.convert_wrong_length_to_UN = old
+
+
 def _save_headers(run: Run) -> int:
     """Keep the header (no pixel data, no contour data) of the first instance of every frozen series."""
     cache = run.load(PURGED_HEADERS) or {"files": {}}
@@ -140,8 +154,7 @@ def _save_headers(run: Run) -> int:
             for kw in _DROP:
                 if kw in ds:
                     delattr(ds, kw)
-            cache["files"][inst["path"]] = ds.to_json_dict(bulk_data_threshold=1 << 20,
-                                                            bulk_data_element_handler=lambda el: "")
+            cache["files"][inst["path"]] = _header_json(ds)
     cache["saved_at"] = now_iso()
     run.save(PURGED_HEADERS, cache)
     return len(cache["files"])
