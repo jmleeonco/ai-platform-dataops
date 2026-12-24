@@ -41,6 +41,8 @@ The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Cent
    compare with the provider's description. Then `look.py RUN --ok "<what you saw>"` and `publish_set.py NAME --resume RUN`, then
    `verify_set.py RUN 25`. `step.sh NAME RUN NEXT` does the send, the verification, the report and the freeze of the next set in one background job.
    Never write the note without having opened the sheets, and never script it.
+   Check that each ROI NAME says what the provider's label value means (paper, its feature table), not only that the contour fits: BraTS-TCGA
+   label 1 is the non-enhancing core, not necrosis alone.
    On the sheet, compare the header's `right=/down=` with the anatomy you see: MSD-Heart says axial but shows sagittal slices (the
    provider's NIfTI has a default orientation); such a set gets a note in the registry. A set already in Central: `look_central.py RUN 8`.
    **Read** `runtime/central/NAME.log` and `NAME.verify` yourself before you call it done.

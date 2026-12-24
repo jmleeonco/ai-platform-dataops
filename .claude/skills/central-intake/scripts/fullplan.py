@@ -13,7 +13,8 @@ from dataops.runs import Run
 P = Path("/mnt2/data/Public_dataset"); L = "image", "label"
 def src(path, role, pat="", split="none", note=""): return {"path": path, "role": role, "split": split, "pattern": pat, "note": note}
 def pats(img, lab, path="."): return [src(path, "image", x) for x in img] + [src(path, "label", x) for x in lab]
-G = {1: "necrotic_core", 2: "edema", 4: "enhancing_tumor"}; PT = {1: "NETC", 2: "SNFH", 3: "ET", 4: "RC"}
+G = {1: "necrotic_core", 2: "edema", 4: "enhancing_tumor"}; NET = {**G, 1: "non_enhancing_tumor_core"};      # BraTS-TCGA: label 1 = VOLUME_NET of the provider's table (non-enhancing tumour AND necrosis, Bakas 2017)
+PT = {1: "NETC", 2: "SNFH", 3: "ET", 4: "RC"}
 SP = {**{i: f"vertebra_{i}" for i in range(1, 26)}, 100: "spinal_canal", **{200 + i: f"disc_{i}" for i in range(1, 26)}}
 msd = lambda t: {int(k): v.replace(" ", "_") for k, v in json.load(open(P / "Decathlon" / t / "dataset.json"))["labels"].items() if int(k)}
 TCGA = ["*_flair.nii.gz", "*_t1.nii.gz", "*_t1Gd.nii.gz", "*_t2.nii.gz"]; KTS = {1: "kidney", 2: "tumor", 3: "cyst"}
@@ -23,8 +24,8 @@ tr = lambda: [src("imagesTr", "image", split="train"), src("labelsTr", "label", 
 N = {  # name: root, provider, commercial use, sources, case regex, modality, label names, extra
  "MSD-BrainTumour": ("Decathlon/Task01_BrainTumour", MSDS, "Y", tr, r"^(BRATS_\d+)", "MR", lambda: msd("Task01_BrainTumour"), dict(channel_names=["FLAIR", "T1w", "T1gd", "T2w"], label_reference_regex="#T1gd$")),
  "MSD-Prostate": ("Decathlon/Task05_Prostate", MSDS, "Y", tr, r"^(prostate_\d+)", "MR", lambda: msd("Task05_Prostate"), dict(channel_names=["T2", "ADC"], label_reference_regex="#T2$")),
- "BraTS-TCGA-GBM": ("BraTS-TCGA-GBM/BraTS-TCGA-GBM/Pre-operative_TCGA_GBM_NIfTI_and_Segmentations", "TCIA", "Y", lambda: pats(TCGA, ["*_GlistrBoost_ManuallyCorrected.nii.gz"]), r"^(TCGA-\w\w-\w{4})", "MR", lambda: G, dict(label_reference_regex=r"_t1Gd\.nii")),
- "BraTS-TCGA-LGG": ("BraTS-TCGA-LGG/BraTS-TCGA-LGG/Pre-operative_TCGA_LGG_NIfTI_and_Segmentations", "TCIA", "Y", lambda: pats(TCGA, ["*_GlistrBoost_ManuallyCorrected.nii.gz"]), r"^(TCGA-\w\w-\w{4})", "MR", lambda: G, dict(label_reference_regex=r"_t1Gd\.nii")),
+ "BraTS-TCGA-GBM": ("BraTS-TCGA-GBM/BraTS-TCGA-GBM/Pre-operative_TCGA_GBM_NIfTI_and_Segmentations", "TCIA", "Y", lambda: pats(TCGA, ["*_GlistrBoost_ManuallyCorrected.nii.gz"]), r"^(TCGA-\w\w-\w{4})", "MR", lambda: NET, dict(label_reference_regex=r"_t1Gd\.nii")),
+ "BraTS-TCGA-LGG": ("BraTS-TCGA-LGG/BraTS-TCGA-LGG/Pre-operative_TCGA_LGG_NIfTI_and_Segmentations", "TCIA", "Y", lambda: pats(TCGA, ["*_GlistrBoost_ManuallyCorrected.nii.gz"]), r"^(TCGA-\w\w-\w{4})", "MR", lambda: NET, dict(label_reference_regex=r"_t1Gd\.nii")),
  "MU-Glioma-Post": ("MU-Golima-Post/MU-Glioma-Post", "TCIA", "Y", lambda: pats(["*_brain_t1c.nii.gz", "*_brain_t1n.nii.gz", "*_brain_t2f.nii.gz", "*_brain_t2w.nii.gz"], ["*_tumorMask.nii.gz"]), r"^(PatientID_\d+)", "MR", lambda: PT, dict(label_pairing="same_folder", label_reference_regex=r"_t1c\.nii")),
  "PericardialEffusion-USB": ("PericardialEffusion_USB(pleural_pericard_effusion)_totalseg_subtask/PericardialEffusion_USB/pericardeffusion", "Zenodo", "Y", tr, r"^periDown_(\d+)", "CT", lambda: {1: "pericardial_effusion"}, {}),
  "Pretreat-MetsToBrain": ("Pretreat-MetsToBrain-Masks/Pretreat-MetsToBrain-Masks", "TCIA", "Y", lambda: pats(["*-t1c.nii.gz", "*-t1n.nii.gz", "*-t2f.nii.gz", "*-t2w.nii.gz"], ["*-seg.nii.gz"]), r"^(BraTS-MET-\d+-\d+)", "MR", lambda: {1: "NETC", 2: "SNFH", 3: "ET"}, dict(label_reference_regex=r"-t1c\.nii")),
