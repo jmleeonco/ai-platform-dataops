@@ -35,6 +35,7 @@ COPIES = {
  6: ("MSD-Liver", "LiTS: 서버의 Training Batch 1 (28건) 중 4건을 MSD-Liver와 대조 (2026-12-23): 3건은 픽셀까지 같고 volume-0은 크기만 같고 픽셀이 다름"),
  275: ("KiTS23", "KiTS19: 4건을 KiTS23의 같은 번호 증례와 대조, 4건 모두 픽셀까지 같음 (2026-12-23)"),
  95: ("KiTS23", "C4KC-KiTS: 목록에 'KiTS 2019와 동일'로 적혀 있음. 우리가 픽셀을 대조하지는 않음")}
+META["MSD-Heart"]["note"] = "[방향 주의] 원본 NIfTI 헤더에 방향 정보가 없음(기본값 RAS). 헤더는 축상면이라 하지만 실제 단면은 시상면. 영상과 윤곽은 서로 일치함. 좌우·앞뒤를 쓰는 작업 전에는 방향 보정 필요."
 def fields(name):
     m = dict(META.get(name) or {}); return dict(aliases=m.get("aliases", ()), catalog_entry_id=m.get("entry"), region=m.get("region"), modality=", ".join(filter(None, [m.get("modality"), "RTSTRUCT"])) if m else None), m.get("note", "")
 def main(write):
