@@ -52,6 +52,7 @@ def main(write):
             print("own", n, f, note)
             if write: naming.register(c, n, title=r["title"], source=r["source"], dataset_uuid=r["dataset_uuid"], input_root=r["input_root"], by="ai-platform-dataops", note=note, licence=r["licence"], commercial_use=r["commercial_use"], real_synthetic="real", **f)
         for n, m in OLD.items():
+            if (have.get(n) or {}).get("central_patient_id"): continue      # recorded already; keep what a person entered
             note = f"[Central에 이미 있음] 이 시스템 이전에 PatientID '{m['form']}' 로 올라감. 중복을 피해 PUBLIC_ 이름으로 다시 올리지 않음 (사용자 결정 2026-12-23)"
             print("old", n, m["aliases"], note)
             if write: naming.register(c, n, title=m["title"], source=m["source"], aliases=m["aliases"], catalog_entry_id=m["entry"], input_root="/mnt2/data/Public_dataset/" + m["root"], by="ai-platform-dataops", note=note, licence=m.get("licence"), commercial_use=m["commercial_use"], region=m["region"], modality=m["modality"] + ", RTSTRUCT", real_synthetic="real", central_patient_id=m["form"])
