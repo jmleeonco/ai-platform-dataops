@@ -106,10 +106,14 @@ def labelled_only(plan, root):
         else: w = f"CT / MR / 라벨이 아님 ({s['modality']})"
         s["excluded"], s["needs_review"] = True, False; s["exclude_reason"] = w; why[w] += 1
     return why
+BAD = {"Adrenal-ACC-Ki67-Seg": {"Adrenal_Ki67_Seg_014": "제공처 라벨이 한 단면 밀려 있음 (CT에 0.5 mm 간격의 겹친 단면이 있는데 라벨은 5 mm 간격으로 저장됨, 눈으로 확인 2026-12-24)"}}
 def build(name, runs_dir, pilots=(), held=None):
     root, p = proposal(name); p["pilot_subjects"] = list(pilots); uid = dataset_uuid_for(str(root)); run = Run.create(Path(runs_dir), uid, str(root))
     plan, inv = spec.build_spec_plan(root, p, run.id, uid, {"model": "none (hand-written proposal)"}, log=lambda m: None)
     why = labelled_only(plan, root)
+    for s in plan["series"]:                             # cases whose provider data is wrong, seen by the agent
+        w = BAD.get(name, {}).get(s["subject_key"])
+        if w and not s.get("excluded"): s["excluded"], s["needs_review"], s["exclude_reason"] = True, False, w; why[w] += 1
     if held:                                             # cases whose study Central already has (another PatientID): never twice
         gone = held(plan)
         for s in plan["series"]:
