@@ -88,3 +88,4 @@
 2026-12-24T03:31:29Z USER: resume the Central upload (after the 2026-12-24 pause); the agent looks at every dataset itself before Central
 2026-12-24T05:15:10Z USER: the look before Central is 2-3 cases per dataset, not more
 2026-12-24T07:46:37Z USER: finish the current dataset (Pancreatic-CT-CBCT-SEG) and then pause the public upload to Central (2026-12-24 16:47)
+2026-12-24T08:08:20Z MILESTONE public-to-Central part 3: 21 datasets in Central + DB, each verified RESULT OK; since part 2 (HNTSMRG24) WORD, SPIDER, BraTS-TCGA-LGG/GBM, Colorectal-Liver-Metastases, Adrenal-ACC-Ki67-Seg, LCTSC, CC-Radiomics-Phantom, CC-Tumor-Heterogeneity, HCC-TACE-Seg, Pancreatic-CT-CBCT-SEG; NSCLC-Radiomics and Prostate-Anatomical-Edge-Cases were already in Central and are recorded so. PAUSED on the user's order (runtime/central/HOLD_ALL); next CC-Radiomics-Phantom-3, Soft-tissue-Sarcoma. Skill at c854748
