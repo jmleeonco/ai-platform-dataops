@@ -33,7 +33,7 @@ def collect():
             for r in db.query(c, "SELECT DISTINCT se.roi_names r FROM dataset_series d JOIN series se ON se.series_uid=d.series_uid WHERE d.dataset_uuid=%s AND se.modality='RTSTRUCT'", (s["u"],)):
                 v = r["r"]; v = json.loads(v) if isinstance(v, str) and v.startswith("[") else (v or "").split("\\") if isinstance(v, str) else v or []
                 roi |= {x if isinstance(x, str) else str(x.get("name")) for x in v}
-            s["roi"] = sorted(roi); s["v"] = verify(s["name"])
+            s["roi"] = sorted(roi); s["v"] = verify(s["name"]); lk = RT / "look" / f"{s['run']}.json"; s["look"] = json.loads(lk.read_text()) if lk.exists() else None
     return names, copies, ent, sent
 
 PLANNED = {'MSD-Colon': (126, 13612), 'MSD-HepaticVessel': (303, 21423), 'MSD-Pancreas': (281, 27000), 'MSD-Liver': (131, 58769), 'WORD': (150, 30645), 'BraTS-TCGA-GBM': (97, 60000), 'BraTS-TCGA-LGG': (62, 38500)}      # planned before the plan files were kept
@@ -59,6 +59,7 @@ def stage(name):
         n = sum(1 for f in (D / "transfers").glob("*central*") for _ in [0]); tot = len(json.loads((D / "manifest.json").read_text())["instances"]); ok = 0
         for f in (D / "transfers").glob("*central*"): ok = max(ok, f.read_text(errors="ignore").count('"accepted"'))
         return "4/5 Central로 보내는 중", f"{min(ok, tot):,} / {tot:,}", min(ok / tot, 1) if tot else 0
+    if "WAITING for the agent" in t: return "3/5 변환 끝, 보내기 전 영상·윤곽 확인 중", "", 0
     if "approved on" in t:
         tot = len([s for s in json.loads((D / "plan.json").read_text())["series"] if not s.get("excluded")]); return "3/5 전체 변환 중", f"{len(list((D / 'artifacts').glob('*'))):,} / {tot:,} 시리즈", 0
     return ("2/5 시험 전송 중" if run else "1/5 계획·중복 확인 중"), "", 0
@@ -109,6 +110,10 @@ def page(d):
 
 - 모든 시리즈의 파일 수와 환자 ID를 Central에 직접 물어 확인했습니다.
 - RTSTRUCT는 데이터셋마다 최대 25개를 Central에서 다시 받아, 변환 프로그램과 별개인 코드로 **원본 라벨과** 부피와 위치를 비교했습니다. 허용 기준은 부피 5 %, 위치 1.5 mm입니다.
+
+- **눈으로 확인:** 처음 10개 세트는 전송이 시작된 뒤에 봤습니다. WORD부터는 보내기 전에 보고, 확인 기록이 있어야만 전송됩니다.
+
+{tab(["데이터셋", "영상과 윤곽을 본 결과", "본 시각"], [[esc(s['name']), esc(s['look']['seen']), esc(s['look']['at'][5:16])] for s in sent if s.get('look')])}
 
 ### 3. 이미 Central에 있어 다시 올리지 않은 데이터셋
 {tab(["데이터셋", "Central의 환자 ID", "다른 이름", "영상"], [[f"**{esc(o['name'])}**", f"`{o['central_patient_id']}`", esc(', '.join(o['aliases'])), esc(o['modality'])] for o in old])}
