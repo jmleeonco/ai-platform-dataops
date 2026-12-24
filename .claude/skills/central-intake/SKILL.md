@@ -36,7 +36,11 @@ The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Cent
    `discard.py` (allowed by the user 2026-12-24, only for these runs and only when nothing went to Central) and the next one
    goes on; two in a row, or any problem at or after the Central send, stop the queue. Do not run `fullplan.py` while a
    dataset is being sent: it cut the send rate to a third.
-5. **Read** `runtime/central/NAME.log` and `NAME.verify` yourself before you call it done.
+5. **Look, before Central** (user 2026-12-24: "너가 직접 다 살펴봐야해 쏘기 전에"). The queue stops after the full freeze. Run
+   `$PY scripts/look.py RUN 16`, open every sheet yourself (orientation, contours on the right structure, names, odd cases) and
+   compare with the provider's description. Then `look.py RUN --ok "<what you saw>"` and `publish_set.py NAME --resume RUN`, then
+   `verify_set.py RUN 25`. Never write the note without having opened the sheets, and never script it.
+   **Read** `runtime/central/NAME.log` and `NAME.verify` yourself before you call it done.
 
 `verify_set.py RUN [n]` shares no code with the converter: C-FIND of every series (count, PatientID), the DB rows, and
 n RTSTRUCTs read back from Central. Converted labels are compared with the original label file in volume (5 %) and centre

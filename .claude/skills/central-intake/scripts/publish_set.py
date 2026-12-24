@@ -5,7 +5,7 @@ import sys, json, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from fullplan import build, proposal
-import names
+import look, names
 from dataops import naming, db as dbmod, retention
 from dataops.config import load_settings
 from dataops.jobs import _publish
@@ -71,6 +71,7 @@ def resume(name, rid):
     if plan["dataset"]["name"] != name and plan["dataset"].get("dataset_name") != name or run.meta["status"] != "PREPARED": stop("not a stopped run of this dataset")
     say("run", rid, "resumed")
     if check(run.load("manifest.json"), "full", run.meta["input_root"]): stop("full check: approved but NOT sent, images kept")
+    if not look.reviewed(run.id): say("WAITING for the agent to look: python look.py", run.id); sys.exit(3)
     r = _publish(st, run, {}, say); say("DONE", r.get("counts"), r["status"], "registered", r.get("registered"), "purged", bool(r.get("purged")))
 def main(name, pilots, go):
     if go and (HERE / 'HOLD_ALL').exists(): stop('queue held: ' + (HERE / 'HOLD_ALL').read_text().strip())
@@ -97,6 +98,7 @@ def main(name, pilots, go):
     approve(run, "ljm", plan["dataset"]["name"], NOTE); say("approved on the owner's instruction")
     m = prepare(run, "full")
     if check(m, "full", root): stop("full check: approved but NOT sent, images kept")
+    if not look.reviewed(run.id): say("WAITING for the agent to look: python look.py", run.id); sys.exit(3)
     r = _publish(st, run, {}, say); say("DONE", r.get("counts"), r["status"], "registered", r.get("registered"), "purged", bool(r.get("purged")))
 if __name__ == "__main__" and "--resume" in sys.argv: resume(sys.argv[1], sys.argv[sys.argv.index("--resume") + 1])
 elif __name__ == "__main__": main(sys.argv[1], [x for x in sys.argv[2:] if not x.startswith("--")], "--go" in sys.argv)
