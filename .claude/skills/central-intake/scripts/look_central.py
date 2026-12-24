@@ -25,7 +25,7 @@ def main(rid, n=8, seed=1):
             s = [x.Status if x else None for x, _ in a.send_c_get(q, GET)][-1]; assert s == 0 and len(files.get(u, [])) == cnt[u], (u[-12:], s, len(files.get(u, [])), cnt[u])
         import pydicom
         for s in pick:
-            u = s["series_uid"]; get(u); d = pydicom.dcmread(tmp / files[u][0]); r = str(d.ReferencedFrameOfReferenceSequence[0].RTReferencedStudySequence[0].RTReferencedSeriesSequence[0].SeriesInstanceUID); get(r); t = look.tile(tmp, m, s, files); t and T.append(t)
+            u = s["series_uid"]; get(u); d = pydicom.dcmread(tmp / files[u][0]); r = str(d.ReferencedFrameOfReferenceSequence[0].RTReferencedStudySequence[0].RTReferencedSeriesSequence[0].SeriesInstanceUID); get(r); T += look.tiles(tmp, m, s, files)
         a.release()
     look.OUT.mkdir(exist_ok=True)
     for k in range(0, len(T), 8):
