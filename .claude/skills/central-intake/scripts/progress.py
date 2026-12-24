@@ -78,14 +78,16 @@ def page(d):
     order = [n for n in QUEUE + LATER if not verify(n)]; order = now + [n for n in order if n not in now]; left = lambda n: (P.get(n, {}).get("instances") or 0) * ((1 - st[2]) if now and n == now[0] else 1); left = {n: left(n) for n in order}
     rate = send_rate(); hours = sum(left.values()) / rate / 3600; lo, hi = hours * 1.5, hours * 2.2; T0 = dt.datetime.utcnow() + dt.timedelta(hours=9); at = lambda h: (T0 + dt.timedelta(hours=h)).strftime("%m-%d %H시"); unk = [n for n in order if not P.get(n, {}).get("instances")]
     ndone = len(ok_ := [n for n in QUEUE + LATER if verify(n)]); alln = len(sent) + len([n for n in order if n not in done]); sentf = sum(s["files"] for s in sent); allf = sentf + sum(left.values())
+    if (RT / "HOLD_ALL").exists(): now = []
     board = [[f"**{esc(s['name'])}**", "완료", f"{s['cases']:,}", f"{s['files']:,}", kst(s["last"])] for s in sent if s["v"]]
     board += [[f"**{esc(n)}**", ("**" + st[0] + "**") if now and n == now[0] else "대기" if n in QUEUE else "다음 묶음 (계획 완료)" if P.get(n, {}).get("instances") else "다음 묶음 (계획 전)", f"{P[n]['subjects']:,}" if n in P else "-", f"{P[n]['instances']:,}" if P.get(n, {}).get("instances") else "-", st[1] if now and n == now[0] else ""] for n in order]
+    state_md = f"- 지금: **{esc(now[0]) if now else '-'}** {st[0]} {st[1]}\n- **예상 완료: {at(lo)} ~ {at(hi)}** (앞으로 약 {lo:.0f}~{hi:.0f}시간). 멈춤 없이 진행될 때의 추정이며, 세트마다 눈으로 확인하는 시간은 넣지 않았습니다."
+    if (RT / "HOLD_ALL").exists(): state_md = f"- **지금: 일시 중지.** 다시 시작하면 전송과 변환에 약 {lo:.0f}~{hi:.0f}시간이 더 걸립니다 (세트마다 눈으로 확인하는 시간은 별도)."
     md = f"""### 결론
 - **{len(sent)}개 데이터셋, 환자 {tot('cases'):,}명, DICOM {tot('files'):,}개**를 Central과 DB에 올렸습니다 ({kst(dt.datetime.utcnow())} 기준).
 - 이 중 {len(ok)}개는 올린 뒤 별도 검증까지 통과했습니다.{' 검증 진행 중: ' + ', '.join(esc(b) for b in bad) + '.' if bad else ''}
 - **진행률: 데이터셋 {len(ok)} / {alln}개, DICOM {sentf:,} / 약 {allf:,.0f}개 ({sentf / allf * 100:.0f} %)**
-- 지금: **{esc(now[0]) if now else '-'}** {st[0]} {st[1]}
-- **예상 완료: {at(lo)} ~ {at(hi)}** (앞으로 약 {lo:.0f}~{hi:.0f}시간). 멈춤 없이 진행될 때의 추정입니다.
+{state_md}
 - 이미 Central에 있거나 다른 세트와 같은 영상은 다시 올리지 않습니다 (3번, 4번 표).
 
 ### 전체 목록과 현재 단계
