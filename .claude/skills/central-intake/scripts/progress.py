@@ -54,7 +54,7 @@ def stage(name):
     """(stage, detail, share sent) of the dataset being worked on, from its log and its transfer journal."""
     t = (RT / f"{name}.log").read_text(); run = re.search(r" run (\S+)", t); D = ROOT / "runtime/runs" / (run[1] if run else "-")
     if "DONE" in t: return "5/5 검증 중", "", 1.0
-    if "sending to central" not in t and ("STOP" in t.rstrip().splitlines()[-1] or "Traceback" in t): return "멈춤 (확인 중)", "", 0
+    if "sending to central" not in t and ("STOP" in (t.rstrip().splitlines() or [""])[-1] or "Traceback" in t): return "멈춤 (확인 중)", "", 0
     if "sending to central" in t:
         n = sum(1 for f in (D / "transfers").glob("*central*") for _ in [0]); tot = len(json.loads((D / "manifest.json").read_text())["instances"]); ok = 0
         for f in (D / "transfers").glob("*central*"): ok = max(ok, f.read_text(errors="ignore").count('"accepted"'))
@@ -127,7 +127,8 @@ def page(d):
     f.write_text(s, encoding="utf-8"); return len(sent), len(ok), len(wait)
 
 if __name__ == "__main__":
-    d = sys.argv[1]; print(page(d))
+    d = sys.argv[1]
+    if "--watch" not in sys.argv: print(page(d))
     seen, last = None, 0
     while "--watch" in sys.argv:                 # after every verified dataset, and every 15 minutes
         now = {f.name: f.stat().st_mtime for f in RT.glob("*.verify") if "RESULT" in f.read_text()}
