@@ -19,6 +19,7 @@ import json
 import logging
 import socket
 import sys
+import warnings
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -333,6 +334,25 @@ def _assoc_failure(assoc, dest: Destination) -> str:
     return "연결 실패 (타임아웃)"
 
 
+def _send_keeping_bytes(assoc, it: SendItem):
+    """Second try for a file that cannot be encoded in the accepted transfer syntax because an element's bytes do not
+    fit its VR (Philips (01F1,1026): text where the private dictionary says FD): such an element goes out as UN with
+    its original bytes. None = still not possible."""
+    old = pydicom.config.convert_wrong_length_to_UN
+    pydicom.config.convert_wrong_length_to_UN = True
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ds = pydicom.dcmread(it.path, force=True)
+            if "TransferSyntaxUID" not in ds.file_meta:
+                ds.file_meta.TransferSyntaxUID = it.ts
+            return assoc.send_c_store(ds)
+    except Exception:  # noqa: BLE001 - the first error is the one reported
+        return None
+    finally:
+        pydicom.config.convert_wrong_length_to_UN = old
+
+
 def _send_one(assoc, it: SendItem) -> None:
     ds = pydicom.dcmread(it.path, force=True)
     if "TransferSyntaxUID" not in ds.file_meta:      # raw dataset without file meta (in memory only)
@@ -350,8 +370,11 @@ def _send_one(assoc, it: SendItem) -> None:
                 it.status, it.detail = "failed", f"SCP가 {ts.name} 미수락, 압축 해제 실패: {e2}"
                 return
         else:
-            it.status, it.detail = "failed", f"presentation context 없음: {e}"
-            return
+            status = _send_keeping_bytes(assoc, it)
+            if status is None:
+                it.status, it.detail = "failed", f"presentation context 없음: {e}"
+                return
+            it.detail = "형식이 틀린 태그는 원래 바이트 그대로 UN으로 전송"
     if not status or "Status" not in status:
         it.status, it.detail = "failed", "응답 없음 (타임아웃/연결 끊김)"
         return

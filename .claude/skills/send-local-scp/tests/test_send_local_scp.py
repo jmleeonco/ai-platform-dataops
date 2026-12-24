@@ -581,3 +581,27 @@ def test_modality_auto_inference(tmp_path, scp, capsys):
     assert run(cfg, inp, tmp_path / "runs", "--modality", "MR") == 0
     assert len({str(d.SeriesDescription) for d in scp.received.values()}) == 8
     assert {d.Modality for d in scp.received.values()} == {"MR"}
+
+
+def test_element_with_wrong_length_goes_out_with_its_bytes(scp, tmp_path):
+    """Philips CT, implicit VR: (01F1,1026) holds text although the private dictionary says FD. The file is still sent."""
+    src = tmp_path / "in"
+    src.mkdir()
+    ds = Dataset()
+    ds.file_meta = FileMetaDataset()
+    ds.file_meta.TransferSyntaxUID = ImplicitVRLittleEndian
+    ds.SOPClassUID, ds.Modality = CTImageStorage, "CT"
+    ds.file_meta.MediaStorageSOPClassUID = CTImageStorage
+    ds.SOPInstanceUID = ds.file_meta.MediaStorageSOPInstanceUID = generate_uid()
+    ds.StudyInstanceUID, ds.SeriesInstanceUID, ds.PatientID = generate_uid(), generate_uid(), "PUBLIC_X_1"
+    ds.add_new(0x01F10010, "LO", "ELSCINT1")
+    ds.add_new(0x01F11026, "UN", b"0.813 ")
+    ds.Rows = ds.Columns = 2
+    ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation, ds.SamplesPerPixel = 16, 16, 15, 0, 1
+    ds.PhotometricInterpretation, ds.PixelData = "MONOCHROME2", bytes(range(8))
+    ds.save_as(src / "a.dcm", enforce_file_format=True)
+    assert run(write_config(tmp_path / "c.json", scp.port), src, tmp_path / "out") == 0
+    got = scp.received[str(ds.SOPInstanceUID)]
+    assert got.get_item(0x01F11026).value == b"0.813 "
+    assert got.PixelData == bytes(range(8))
+    assert not pydicom.config.convert_wrong_length_to_UN
