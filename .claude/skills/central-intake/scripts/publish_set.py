@@ -32,7 +32,7 @@ def rescaled_mr(s, root):
     import SimpleITK as sitk
     r = MR_RESCALED.get(Path(root).name)
     if not r: return False
-    a = sitk.GetArrayViewFromImage(sitk.ReadImage(str(Path(root) / next(iter(s["sources"]))))); return (int(a.min()), int(a.max())) == r
+    a = sitk.GetArrayFromImage(sitk.ReadImage(str(Path(root) / next(iter(s["sources"]))))); return (int(a.min()), int(a.max())) == r
 def check(m, what, root=None):
     bad = []; n = 0
     for s in m["series"]:
