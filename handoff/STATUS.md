@@ -83,3 +83,4 @@
 2026-12-23T14:55:55Z USER: put the dataset list and the state (done, current stage, what is left, ETA) of the public upload on plreport
 2026-12-23T16:08:31Z BLOCKED: public upload stopped at PericardialEffusion-USB (158 of 316 label maps are empty; nothing of it sent to Central); 8 datasets done and verified; the planner now leaves empty labels out; the stopped approved run 20261224T005853-4b97d111 holds the image slot and needs the user's OK to be cleared
 2026-12-24T01:16:29Z USER: a public-upload run that stopped before anything went to Central may be cleared and remade without asking (2026-12-24)
+2026-12-24T01:46:07Z USER: finish the current dataset (PericardialEffusion-USB) and stop the public upload; every dataset must be looked at by the agent itself before it is sent
