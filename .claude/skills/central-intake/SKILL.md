@@ -44,6 +44,7 @@ The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Cent
    agent's own eyes for every dataset; passing automatic checks never replaces it (user 2026-12-24).
    Check that each ROI NAME says what the provider's label value means (paper, its feature table), not only that the contour fits: BraTS-TCGA
    label 1 is the non-enhancing core, not necrosis alone.
+   A case that looks odd (tumour in a strange place, ROI not visible, CBCT too dark): `lookcase.py RUN CASE OUT.png [ROI]` draws all its series, zoomed on the ROI.
    DICOM SEG sets: `segcheck.py RUN` (after the plan, ~1 min) lists labels that miss their slices; draw those with `segdraw.py RUN OUT.png CASE...`,
    look, and put a case whose provider label is wrong in `BAD` of fullplan.py with the reason.
    On the sheet, compare the header's `right=/down=` with the anatomy you see: MSD-Heart says axial but shows sagittal slices (the
