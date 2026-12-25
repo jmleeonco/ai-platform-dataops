@@ -53,7 +53,7 @@ def main(write):
     with db.connection(load_settings().db) as c:
         have = {r["name"]: r for r in naming.all_names(c)}
         for n, r in have.items():
-            if n not in META: continue
+            if n not in META or n in OLD or not r["dataset_uuid"]: continue      # OLD = in Central before this system: its record must not become "sent by us"
             f, note = fields(n); note = " ".join(x for x in (note, "Central 전송 2026-12-23 이후, PatientID PUBLIC_" + n + "_<증례>") if x)
             print("own", n, f, note)
             if write: naming.register(c, n, title=r["title"], source=r["source"], dataset_uuid=r["dataset_uuid"], input_root=r["input_root"], by="ai-platform-dataops", note=note, licence=r["licence"], commercial_use=r["commercial_use"], real_synthetic="real", **f)
