@@ -425,7 +425,8 @@ def _convert_seg(root: Path, s: dict, sdir: Path, run_dir: Path, image: dict, pi
     out = sdir / "RS0001.dcm"
     try:
         report = segmentation.build_from_seg([root / r for r in s["sources"]], heads, ctx, series_uid, sop_uid,
-                                             int(s["series_number"]), s["description"], out)
+                                             int(s["series_number"]), s["description"], out,
+                                             s["conversion"].get("rename"))
     except RtstructError as e:
         raise RunError(f"SEG → RTSTRUCT 변환 실패 {s['sources'][0]}: {e}") from None
     tags = {**dicom_tags.effective(plan, s), **_v1_tags(plan, s)}

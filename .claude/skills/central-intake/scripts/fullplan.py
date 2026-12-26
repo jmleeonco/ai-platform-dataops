@@ -89,8 +89,10 @@ def labelled_only(plan, root):
     why = Counter(); S = plan["series"]; byuid = {s["source_ids"]["series_uid"] if s.get("source_ids") else s["series_key"]: s for s in S}; keep = set()
     lab = [s for s in S if s["kind"] == "dicom" and s["modality"] in ("RTSTRUCT", "SEG")]
     with ThreadPoolExecutor(12) as ex: R = list(ex.map(lambda s: refs(root / s["sources"][0]), lab))
+    gate = lambda s: next(iter(re.findall(r"([\d.]+)\s*%", s.get("description") or "")), None); other = set()      # 4D CT: the breathing phase in the description
     for s, r in zip(lab, R):
         im = [byuid[u] for u in r if u in byuid and byuid[u]["modality"] in ("CT", "MR")]
+        if s["modality"] == "RTSTRUCT" and any(gate(s) and gate(x) and gate(s) != gate(x) for x in im): other.add(s["series_key"]); continue
         if im and len(im) == len(r): keep |= {s["series_key"], *(x["series_key"] for x in im)}
     empty = empty_labels(plan, root)
     for s in S:
@@ -105,6 +107,7 @@ def labelled_only(plan, root):
         if s["series_key"] in empty: w = "라벨이 비어 있음 (표시된 구조물이 없는 증례)"
         elif s["modality"] in ("CT", "MR") and s["kind"] in ("dicom", "nifti"): w = "라벨이 없는 영상 시리즈"
         elif s["modality"] == "PT": w = "PET은 이번 범위가 아님"
+        elif s["series_key"] in other: w = "제공처 라벨이 다른 호흡 위상의 CT를 가리킴 (라벨 설명의 위상과 CT의 위상이 다름)"
         elif s in lab: w = "라벨이 가리키는 CT / MR 시리즈가 폴더에 없음 (또는 PET)"
         else: w = f"CT / MR / 라벨이 아님 ({s['modality']})"
         s["excluded"], s["needs_review"] = True, False; s["exclude_reason"] = w; why[w] += 1
@@ -112,6 +115,15 @@ def labelled_only(plan, root):
 BAD = {"Adrenal-ACC-Ki67-Seg": {"Adrenal_Ki67_Seg_014": "제공처 라벨이 한 단면 밀려 있음 (CT에 0.5 mm 간격의 겹친 단면이 있는데 라벨은 5 mm 간격으로 저장됨, 눈으로 확인 2026-12-24)"},
  "HCC-TACE-Seg": {"HCC_089": "제공처 라벨이 다른 CT를 가리킴 (라벨은 간 위치, 가리키는 시리즈는 골반, 눈으로 확인 2026-12-24)"}}
 BAD["MSD-BrainTumour"] = json.loads((Path(__file__).parent / "msd_braintumour_copies.json").read_text())      # 340 of 484: the same images as BraTS-TCGA / UPENN-GBM or repeated inside MSD
+def rename_rois(name, plan):
+    """ROI names of converted SEGs: a wrong or repeated provider name is replaced; the provider's own words stay in the series description."""
+    for s in plan["series"]:
+        c = s.get("conversion") or {}; old = c.get("label_names") or {}
+        if not c.get("seg") or name not in ("NSCLC-Radiogenomics", "ISPY1"): continue
+        folder = s["sources"][0].split("/")[-2].split("-", 1)[1].rsplit("-", 1)[0]              # the SEG's series description
+        if name == "NSCLC-Radiogenomics": new = {v: "Tumor" for v in old.values()}; s["description"] = f"Tumor (SEG label: {', '.join(old.values())})"[:64]
+        else: new = {v: v + " VOI" for v in old.values()} if folder.startswith("VOI") else {}; s["description"] = folder[:64]
+        if new: c["rename"] = new; c["label_names"] = {k: new[v] for k, v in old.items()}
 def build(name, runs_dir, pilots=(), held=None):
     root, p = proposal(name); p["pilot_subjects"] = list(pilots); uid = dataset_uuid_for(str(root)); run = Run.create(Path(runs_dir), uid, str(root))
     plan, inv = spec.build_spec_plan(root, p, run.id, uid, {"model": "none (hand-written proposal)"}, log=lambda m: None)
@@ -125,7 +137,7 @@ def build(name, runs_dir, pilots=(), held=None):
             if s["subject_key"] in gone and not s.get("excluded"): s["excluded"], s["exclude_reason"] = True, HELD; why[HELD] += 1
         plan["analysis"]["findings"] += [f"이미 Central에 있어 제외한 증례 {len(gone)}건: " + ", ".join(f"{k} (Central: {v})" for k, v in sorted(gone.items()))[:500]] if gone else []
     plan["analysis"]["findings"] += [f"제외: {w} {k}개 시리즈 (사용자 지시 2026-12-23: 라벨이 있는 CT/MR만)" for w, k in why.items()]
-    plan, err = spec.validate_plan(plan, inv)
+    rename_rois(name, plan); plan, err = spec.validate_plan(plan, inv)
     act = [s for s in plan["series"] if not s.get("excluded")]; subj = {s["subject_key"] for s in act}; labd = {s["subject_key"] for s in act if s["modality"] in ("RTSTRUCT", "SEG")}
     pil = [x for x in plan["pilot"]["subjects"] if x in labd]; pil += [x for x in sorted(labd) if x not in pil][: max(0, 2 - len(pil))]; plan["pilot"]["subjects"] = pil[:3]
     gone = {s["series_key"] for s in plan["series"] if s.get("excluded")}

@@ -115,6 +115,20 @@ def test_seg_becomes_rtstruct_on_its_image(tmp_path, run, ref):
     assert rep["frames_between_slices"] == 0 and rep["min_dice_roundtrip"] > 0.95
 
 
+def test_wrong_provider_name_is_replaced_and_kept_in_the_description(tmp_path, run):
+    root = tmp_path / "in"
+    ct = write_ct_series(root / "ct", "P1")
+    write_seg(root / "seg/s.dcm", ct, [("Heart", "", {2.5: box(4, 12, 6, 20)})])
+    plan, inv = plan_of(root, run)
+    s = next(s for s in plan["series"] if s["kind"] == "rtstruct")
+    s["conversion"]["rename"], s["description"] = {"Heart": "Tumor"}, "Tumor (SEG label: Heart)"
+    store(run, plan, inv)
+    row = next(i for i in prepare(run, "pilot")["instances"] if i["source"]["kind"] == "rtstruct")
+    ds = pydicom.dcmread(run.dir / row["path"])
+    assert [r.ROIName for r in ds.StructureSetROISequence] == ["Tumor"]
+    assert ds.SeriesDescription == "Tumor (SEG label: Heart)"
+
+
 def test_frames_between_slices_are_counted_not_merged(tmp_path, run):
     root = tmp_path / "in"
     ct = write_ct_series(root / "ct", "P1")

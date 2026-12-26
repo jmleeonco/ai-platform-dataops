@@ -154,13 +154,15 @@ def pick_image(info: dict, study_uid: str, images: list[dict], header_of) -> tup
 
 
 def build_from_seg(seg_paths: list[Path], headers: list[dict], image: dict, series_uid: str, sop_uid: str,
-                   series_number: int, description: str, out_path: Path) -> dict:
-    """headers: per image instance {sop_uid (outgoing), number, ipp, iop}. image: the context of rtstruct.write_rtstruct."""
+                   series_number: int, description: str, out_path: Path, rename: dict | None = None) -> dict:
+    """headers: per image instance {sop_uid (outgoing), number, ipp, iop}. image: the context of rtstruct.write_rtstruct.
+    rename: {name in the SEG: ROI name}, for a provider label that is wrong or not unique."""
     rois, report, dropped, far, number = [], [], 0, 0.0, 0
     used_names: set[str] = set()
     for path in seg_paths:
         ds = nfs.call(pydicom.dcmread, path)
-        fr, px, names = frames(ds), _binary(ds), segment_names(ds)
+        fr, px = frames(ds), _binary(ds)
+        names = {k: (rename or {}).get(v, v) for k, v in segment_names(ds).items()}
         if len(fr) != len(px):
             raise RtstructError(f"SEG 프레임 수 불일치 (머리말 {len(fr)}, 화소 {len(px)})")
         n, _, _ = _slices(headers)
