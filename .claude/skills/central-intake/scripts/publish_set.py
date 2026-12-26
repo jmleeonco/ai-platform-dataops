@@ -25,7 +25,9 @@ def really_ct(s, root):
     a = np.asarray(nib.load(nfs.readable(Path(root) / next(iter(s["sources"])))).dataobj, dtype=np.float32); c = tuple(slice(n * 3 // 8, n * 5 // 8 + 1) for n in a.shape[:2])
     air, soft, low, top = float(np.mean(a <= -900)), float(np.mean((a[c] > -150) & (a[c] < 250))), float(a.min()), float(a.max())
     say("second look", s["subject_key"], "air", round(air, 3), "soft tissue in the middle", round(soft, 3), "min", low, "max", top)
-    return air >= 0.05 and soft >= 0.4 and low >= -3100
+    deep = a[a < -3100]; filler = deep.size and float(np.mean(deep == low)) > 0.99      # one filler value outside the scan circle, or a few voxels beside metal (KiTS23 00015/00419, 00097/00166: looked at 2026-12-26)
+    if deep.size: say("  below -3100:", deep.size, "voxels,", "one filler value" if filler else "metal streaks" if deep.size < 1e-4 * a.size else "NOT explained")
+    return air >= 0.05 and soft >= 0.4 and (not deep.size or bool(filler) or deep.size < 1e-4 * a.size)
 MR_RESCALED = {"SPIDER": (-1000, 3096)}      # folder name: the range the provider scaled its MR to; images looked at by the agent (T1/T2 spine, 2026-12-24)
 def rescaled_mr(s, root):
     """An MR whose values look like CT numbers only because the provider rescaled them: the ORIGINAL file must span exactly that range."""
