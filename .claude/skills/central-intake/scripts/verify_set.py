@@ -62,7 +62,7 @@ def masks(root, s):
             o = min(pos.values(), key=lambda p: p @ n); A = np.eye(4); A[:3, 0], A[:3, 1], A[:3, 2], A[:3, 3] = io[:3] * ps[1], io[3:] * ps[0], n * dz, o
             m = np.zeros((px.shape[2], px.shape[1], int(round((t[-1] - t[0]) / dz)) + 1), bool)
             for i in ix: m[:, :, int(round((pos[i] @ n - t[0]) / dz))] |= px[i].T > 0
-            yield str(sg.SegmentLabel), m, A
+            yield s["conversion"]["label_names"].get(str(int(sg.SegmentNumber)), str(sg.SegmentLabel)), m, A      # the planned name of this segment NUMBER: a provider may give every segment the same label (CT-Lymph-Nodes)
     else:
         a, A = read(root / s["sources"][0]); a = np.round(a)
         for k, nm in names.items(): yield nm, a == int(k), A
