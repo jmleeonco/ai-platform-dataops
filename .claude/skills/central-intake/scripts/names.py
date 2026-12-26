@@ -45,6 +45,7 @@ META["MSD-Liver"]["note"] = "[ROI 뜻] liver에는 종양 자리가 빠져 있�
 META["HCC-TACE-Seg"]["note"] = "[주의] Portal vein 라벨은 제공처 원본부터 거칠고 작은 조각이 많음. HCC_089는 라벨이 다른 CT를 가리켜 제외 (눈으로 확인 2026-12-24)."
 META["Pancreatic-CT-CBCT-SEG"]["note"] = "[주의] CBCT의 폐 윤곽은 CBCT가 찍히지 않은 빈 영역까지 이어짐. CBCT 밝기 값은 HU와 다름 (제공처 원본, 눈으로 확인 2026-12-24)."
 META["Vestibular-Schwannoma-SEG"]["note"] = "[ROI 뜻] TV = 종양, *Skull = 머리 둘레를 두른 선 (머리뼈 분할 아님)."
+META["KiTS23"]["note"] = "[ROI 뜻] kidney에는 종양과 낭종 자리가 빠져 있음. 신장 전체 = kidney + tumor + cyst."
 def fields(name):
     m = dict(META.get(name) or {}); return dict(aliases=m.get("aliases", ()), catalog_entry_id=m.get("entry"), region=m.get("region"), modality=", ".join(filter(None, [m.get("modality"), "RTSTRUCT"])) if m else None), m.get("note", "")
 def main(write):
