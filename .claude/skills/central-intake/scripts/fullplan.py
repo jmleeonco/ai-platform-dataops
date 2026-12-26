@@ -83,6 +83,7 @@ def empty_labels(plan, root):
     L = [s for s in plan["series"] if s["kind"] == "rtstruct" and len(s["sources"]) == 1]
     if not L: return set()
     with ProcessPoolExecutor(4) as ex: return {s["series_key"] for s, ok in zip(L, ex.map(has_voxels, [str(root / s["sources"][0]) for s in L], chunksize=4)) if not ok}
+SEG_COPIES = {"NSCLC-Interobserver1": "같은 윤곽이 제공처 RTSTRUCT에 이름과 함께 있음 (21명 모두 대조, Dice 1.0, 2026-12-27)"}      # DICOM SEGs that repeat the RTSTRUCT
 def labelled_only(plan, root):
     """Exclude every series that is not CT / MR with a label, or the label of one. Returns the reasons."""
     why = Counter(); S = plan["series"]; byuid = {s["source_ids"]["series_uid"] if s.get("source_ids") else s["series_key"]: s for s in S}; keep = set()
@@ -97,7 +98,9 @@ def labelled_only(plan, root):
     # co-registered channels of one NIfTI case (same folder / 4D file) stay with the labelled one
     folder = lambda s: s["sources"][0].rsplit("/", 1)[0] if s["kind"] == "nifti" and plan["analysis"]["label_reference_regex"] else None
     kf = {(s["subject_key"], folder(s)) for s in S if s["series_key"] in keep and folder(s)}
+    copy = SEG_COPIES.get(plan["dataset"].get("dataset_name") or plan["dataset"]["name"])
     for s in S:
+        if copy and s in lab and s["modality"] == "SEG": s["excluded"], s["needs_review"], s["exclude_reason"] = True, False, copy; why[copy] += 1; continue
         if s["series_key"] in keep or (folder(s) and (s["subject_key"], folder(s)) in kf): continue
         if s["series_key"] in empty: w = "라벨이 비어 있음 (표시된 구조물이 없는 증례)"
         elif s["modality"] in ("CT", "MR") and s["kind"] in ("dicom", "nifti"): w = "라벨이 없는 영상 시리즈"
