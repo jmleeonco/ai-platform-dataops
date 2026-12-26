@@ -48,6 +48,8 @@ def plans():
             if line.startswith("{"):
                 r = json.loads(line)
                 if "subjects" in r and not r.get("n_err"): out[r["name"]] = r
+    b = out.get("MSD-BrainTumour")                      # planned before its copies were known; every case has 4 x 155 images + 1 RTSTRUCT
+    if b and b["subjects"] == 484: n = 484 - len(json.loads((Path(__file__).parent / "msd_braintumour_copies.json").read_text())); out["MSD-BrainTumour"] = {**b, "subjects": n, "instances": n * 621}
     return out
 
 def stage(name):
@@ -123,7 +125,7 @@ def page(d):
 ### 4. 다른 세트와 같은 영상이라 올리지 않는 데이터셋
 {tab(["목록 이름", "대신 쓰는 데이터셋", "확인한 내용"], [[esc(ent.get(e)), esc(c['held_by']), esc(c['evidence'])] for e, c in copies.items()])}
 
-- DB에는 상태 "중복"으로 기록되어 있어 데이터셋 화면에서 걸러 볼 수 있습니다.
+- **MSD-BrainTumour는 484건 중 144건만 올립니다.** 229건은 BraTS-TCGA-GBM / LGG와 같은 영상, 86건은 UPENN-GBM-NIfTI와 같은 촬영, 25건은 같은 데이터셋 안의 반복입니다 (영상과 라벨 비교, 12-26).\n- DB에는 상태 "중복"으로 기록되어 있어 데이터셋 화면에서 걸러 볼 수 있습니다.
 
 ### 5. 보류한 데이터셋
 {tab(["데이터셋", "이유"], [[esc(a), esc(b)] for a, b in HELD])}
