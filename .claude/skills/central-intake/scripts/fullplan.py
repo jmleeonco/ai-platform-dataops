@@ -115,6 +115,7 @@ def labelled_only(plan, root):
 BAD = {"Adrenal-ACC-Ki67-Seg": {"Adrenal_Ki67_Seg_014": "제공처 라벨이 한 단면 밀려 있음 (CT에 0.5 mm 간격의 겹친 단면이 있는데 라벨은 5 mm 간격으로 저장됨, 눈으로 확인 2026-12-24)"},
  "HCC-TACE-Seg": {"HCC_089": "제공처 라벨이 다른 CT를 가리킴 (라벨은 간 위치, 가리키는 시리즈는 골반, 눈으로 확인 2026-12-24)"}}
 BAD["MSD-BrainTumour"] = json.loads((Path(__file__).parent / "msd_braintumour_copies.json").read_text())      # 340 of 484: the same images as BraTS-TCGA / UPENN-GBM or repeated inside MSD
+BAD["NSCLC-Radiogenomics"] = json.loads((Path(__file__).parent / "nsclc_radiogenomics_copies.json").read_text())      # 63 of 144: the same CT as MSD-Lung, in Central with its label
 def rename_rois(name, plan):
     """ROI names of converted SEGs: a wrong or repeated provider name is replaced; the provider's own words stay in the series description."""
     for s in plan["series"]:

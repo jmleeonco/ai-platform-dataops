@@ -48,6 +48,9 @@ META["Vestibular-Schwannoma-SEG"]["note"] = "[ROI 뜻] TV = 종양, *Skull = 머
 META["KiTS23"]["note"] = "[ROI 뜻] kidney에는 종양과 낭종 자리가 빠져 있음. 신장 전체 = kidney + tumor + cyst."
 META["CT-Lymph-Nodes"]["note"] = "[ROI 이름] 림프절이 여러 개인 증례는 림프절마다 'Lymph node segmentation ID : N', 하나뿐인 증례는 'abdominal lymph node' 또는 'mediastinal lymph node'. 림프절 전체 = 한 환자의 ROI를 모두 합침."
 META["NSCLC-Interobserver1"]["note"] = "[ROI] 같은 종양을 관찰자 5명이 각각 그림: GTV-1vis-1~5 = 손으로 그림, GTV-1auto-1~5 = 반자동. GTV-2… 등은 다른 병변 (림프절 등). treshold / suv는 역치로 만든 윤곽. 학습에 쓸 때는 한 벌만 고르거나 합의 윤곽을 만들 것. 제공처의 SEG는 같은 윤곽이라 올리지 않음"
+META["NSCLC-Radiogenomics"]["note"] = "[ROI] Tumor = 폐종양 (TCIA: segmentation maps of tumors). 제공처 파일의 이름은 Heart / Tissue / Segmentation으로 잘못되어 있어 바꿈, 원래 이름은 시리즈 설명에 있음. [중복] 144명 중 63명은 Central의 MSD-Lung(lung_NNN)과 같은 CT라 올리지 않음. MSD-Lung 시험용 32건(라벨 없음)과 같은 CT는 여기에 라벨과 함께 있음"
+META["ISPY1"]["note"] = "[ROI] 역치로 자동 생성한 라벨 (사람이 그린 윤곽이 아님): PE Tumor = 조영 증가가 역치 이상인 부분 (역치 70~140 %는 시리즈 설명의 thresh), Breast = 유선 조직. 이름 끝의 VOI = 관심영역 상자 안만, 없는 것 = 영상 전체"
+META["TCIA-4D-Lung"]["note"] = "[ROI] 이름 끝의 _cNN = 호흡 위상 NN %. 같은 위상의 CT에 연결됨. 118_HM10395는 제공처 라벨 60개 중 54개가 다른 위상의 CT를 가리켜 제외. 114, 106번에 다른 위상의 이름이 섞인 ROI가 일부 있음"
 META["Breast-MRI-NACT-Pilot"]["note"] = "[ROI] 역치로 자동 생성한 라벨 (사람이 그린 윤곽이 아님): PE Tumor = 조영 증가 70 % 이상인 부분, Breast = 유선 조직. 환자마다 치료 전후 여러 날짜의 MR. [영상] MR 189개 중 178개는 한 시리즈에 조영 전후 3~7 시점이 함께 있음 (같은 위치의 영상이 시점 수만큼 반복): 3D로 읽을 때 InstanceNumber 순서로 시점을 나눌 것. 윤곽은 첫 시점에 연결됨"
 META["MSD-BrainTumour"]["note"] = "[중복 제외] 484건 중 144건만 올림. 229건은 BraTS-TCGA-GBM/LGG와 같은 영상, 86건은 UPENN-GBM-NIfTI와 같은 촬영, 25건은 같은 데이터셋 안의 반복 (픽셀·라벨 비교 2026-12-26, 짝 목록은 skill central-intake의 msd_braintumour_copies.json). 남은 증례에는 같은 환자를 다른 날 찍은 추적 영상이 섞여 있으니 학습/검증을 나눌 때 주의."
 def fields(name):
