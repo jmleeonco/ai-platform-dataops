@@ -29,6 +29,8 @@ def collect():
         for s in sent:
             rows = db.query(c, "SELECT se.modality m, COUNT(*) n, COUNT(DISTINCT st.subject_uuid) p FROM dataset_series d JOIN series se ON se.series_uid=d.series_uid JOIN studies st ON st.study_uid=se.study_uid WHERE d.dataset_uuid=%s GROUP BY se.modality", (s["u"],))
             s["mods"] = {r["m"]: r["n"] for r in rows}; s["cases"] = max(r["p"] for r in rows)
+            ids = sorted(r["p"] for r in db.query(c, "SELECT patient_id p FROM subjects WHERE dataset_uuid=%s", (s["u"],))); s["prefix"], s["ex"] = f"PUBLIC_{s['name']}_", ids[0]
+            assert all(i.startswith(s["prefix"]) for i in ids), f"{s['name']}: a PatientID without the prefix the page would show"
             roi = set()
             for r in db.query(c, "SELECT DISTINCT se.roi_names r FROM dataset_series d JOIN series se ON se.series_uid=d.series_uid WHERE d.dataset_uuid=%s AND se.modality='RTSTRUCT'", (s["u"],)):
                 v = r["r"]; v = json.loads(v) if isinstance(v, str) and v.startswith("[") else (v or "").split("\\") if isinstance(v, str) else v or []
@@ -82,8 +84,8 @@ def page(d):
     rate = send_rate(); hours = sum(left.values()) / rate / 3600; lo, hi = hours * 1.5, hours * 2.2; T0 = dt.datetime.utcnow() + dt.timedelta(hours=9); at = lambda h: (T0 + dt.timedelta(hours=h)).strftime("%m-%d %H시"); unk = [n for n in order if not P.get(n, {}).get("instances")]
     ndone = len(ok_ := [n for n in QUEUE + LATER if verify(n)]); alln = len(sent) + len([n for n in order if n not in done]); sentf = sum(s["files"] for s in sent); allf = sentf + sum(left.values())
     if (RT / "HOLD_ALL").exists(): now = []
-    board = [[f"**{esc(s['name'])}**", "완료", f"{s['cases']:,}", f"{s['files']:,}", kst(s["last"])] for s in sent if s["v"]]
-    board += [[f"**{esc(n)}**", ("**" + st[0] + "**") if now and n == now[0] else "대기" if n in QUEUE else "다음 묶음 (계획 완료)" if P.get(n, {}).get("instances") else "다음 묶음 (계획 전)", f"{P[n]['subjects']:,}" if n in P else "-", f"{P[n]['instances']:,}" if P.get(n, {}).get("instances") else "-", st[1] if now and n == now[0] else ""] for n in order]
+    board = [[f"**{esc(s['name'])}**", f"`{s['prefix']}`", "완료", f"{s['cases']:,}", f"{s['files']:,}", kst(s["last"])] for s in sent if s["v"]]
+    board += [[f"**{esc(n)}**", f"`PUBLIC_{n}_`", ("**" + st[0] + "**") if now and n == now[0] else "대기" if n in QUEUE else "다음 묶음 (계획 완료)" if P.get(n, {}).get("instances") else "다음 묶음 (계획 전)", f"{P[n]['subjects']:,}" if n in P else "-", f"{P[n]['instances']:,}" if P.get(n, {}).get("instances") else "-", st[1] if now and n == now[0] else ""] for n in order]
     state_md = f"- 지금: **{esc(now[0]) if now else '-'}** {st[0]} {st[1]}\n- **예상 완료: {at(lo)} ~ {at(hi)}** (앞으로 약 {lo:.0f}~{hi:.0f}시간). 멈춤 없이 진행될 때의 추정이며, 세트마다 눈으로 확인하는 시간은 넣지 않았습니다."
     if (RT / "HOLD_ALL").exists(): state_md = f"- **지금: 일시 중지.** 다시 시작하면 전송과 변환에 약 {lo:.0f}~{hi:.0f}시간이 더 걸립니다 (세트마다 눈으로 확인하는 시간은 별도)."
     md = f"""### 결론
@@ -94,16 +96,17 @@ def page(d):
 - 이미 Central에 있거나 다른 세트와 같은 영상은 다시 올리지 않습니다 (3번, 4번 표).
 
 ### 전체 목록과 현재 단계
-{tab(["데이터셋", "단계", "환자", "DICOM", "완료 시각 / 진행"], board)}
+{tab(["데이터셋", "환자 ID prefix", "단계", "환자", "DICOM", "완료 시각 / 진행"], board)}
 
 - 단계: 1 계획·중복 확인 → 2 시험 전송 → 3 전체 변환 → 4 Central 전송과 DB 등록 → 5 올린 뒤 검증
 - 예상 시간 계산: 남은 DICOM 수를 실제 전송 속도(초당 {rate:.0f}개)로 나누고, 변환과 검증 시간을 더해 1.5~2.2배로 잡은 추정치입니다. 아직 계획을 세우지 않은 {len(unk)}개는 개수를 몰라 빠져 있으므로 더 늘어날 수 있습니다.
 - 라이선스를 확인했고 변환 설정이 남은 것 (예상 시간에 넣지 않음): {esc('; '.join(RECIPE))}
 
 ### 1. 올린 데이터셋
-{tab(["데이터셋", "다른 이름", "영상 / 부위", "환자", "시리즈", "DICOM", "ROI", "라이선스", "상업적 이용", "완료"], [[f"**{esc(s['name'])}**", esc(', '.join(names[s['name']]['aliases'])), esc('+'.join(m for m in s['mods'] if m != 'RTSTRUCT')) + ' / ' + esc(names[s['name']]['region']), f"{s['cases']:,}", f"{sum(s['mods'].values()):,}", f"{s['files']:,}", f"{len(s['roi'])}개: " + esc(', '.join(s['roi'][:5])) + (' …' if len(s['roi']) > 5 else ''), esc(names[s['name']]['licence']), {'Y': '가능', 'N': '불가'}.get(names[s['name']]['commercial_use'], '-'), kst(s['last'])] for s in sent])}
+{tab(["데이터셋", "환자 ID prefix", "환자 ID 예", "다른 이름", "영상 / 부위", "환자", "시리즈", "DICOM", "ROI", "라이선스", "상업적 이용", "완료"], [[f"**{esc(s['name'])}**", f"`{s['prefix']}`", f"`{s['ex']}`", esc(', '.join(names[s['name']]['aliases'])), esc('+'.join(m for m in s['mods'] if m != 'RTSTRUCT')) + ' / ' + esc(names[s['name']]['region']), f"{s['cases']:,}", f"{sum(s['mods'].values()):,}", f"{s['files']:,}", f"{len(s['roi'])}개: " + esc(', '.join(s['roi'][:5])) + (' …' if len(s['roi']) > 5 else ''), esc(names[s['name']]['licence']), {'Y': '가능', 'N': '불가'}.get(names[s['name']]['commercial_use'], '-'), kst(s['last'])] for s in sent])}
 
 - Central과 OncoStudio에서는 환자 ID `PUBLIC_<데이터셋>_<증례 번호>`로 찾습니다.
+- **Central에서 한 데이터셋을 모두 찾기:** 환자 ID 칸에 prefix와 `*`를 넣습니다. 예: `PUBLIC_WORD_*` → 150명. 마지막 `_`까지 넣어야 이름이 비슷한 데이터셋과 섞이지 않습니다 (예: `PUBLIC_CC-Radiomics-Phantom_`과 `PUBLIC_CC-Radiomics-Phantom-3_`).
 - 데이터 관리 화면의 검색창은 위 "다른 이름"으로도 찾습니다.
 - AMOS 2022(환자 600명, DICOM 98,975개)는 11월 2일에 이전 이름 규칙(`AMOS_ABD_MRCT_PUB_…`)으로 올라가 있어 이 표에 넣지 않았습니다.
 
