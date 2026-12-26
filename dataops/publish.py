@@ -18,6 +18,7 @@ from .util import now_iso, sha256_json
 
 PUBLISH_STATES = {"PREPARED", "LOCAL_SENT", "LOCAL_PARTIAL", "LOCAL_FAILED", "CENTRAL_SENT", "CENTRAL_PARTIAL",
                   "CENTRAL_FAILED"}
+RESPONSE_TIMEOUT_S = 300.0      # Central needs ~0.5 s per MB before it answers; an RTSTRUCT can have 85 MB
 
 
 def coverage(run: Run, plan: dict | None = None, manifest: dict | None = None) -> dict:
@@ -126,7 +127,8 @@ def publish_central(run: Run, settings: Settings, dry_run: bool = False) -> dict
         raise RunError(why)
     c = settings.central
     dest = sender.Destination(host=c.host, port=int(c.port), called_ae=sender._check_ae("central.called_ae", c.called_ae),
-                              calling_ae=sender._check_ae("central.calling_ae", c.calling_ae))
+                              calling_ae=sender._check_ae("central.calling_ae", c.calling_ae),
+                              timeout_s=RESPONSE_TIMEOUT_S)
     with run.lock():
         meta = run.meta
         if meta["status"] not in PUBLISH_STATES:

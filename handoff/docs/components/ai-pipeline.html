@@ -51,7 +51,8 @@
   <ol>
     <li><b>Queue.</b> 추론 관리 (<code>/spec/manage</code>) lists pairs that need numbers; 실행 enqueues them. Jobs live in a
     durable SQLite queue (<code>instance/inference_queue.sqlite</code>): they run detached from the web server, survive a
-    restart (the worker re-adopts a running job by pid, start time and job tag) and run one at a time.</li>
+    restart (the worker re-adopts a running job by pid, start time and job tag) and run one at a time. A job that died together with the server
+    (no exit code) is recorded as failed (<code>failure: lost</code>) when the server is back: it does not hold up the queue and automation does not repeat it.</li>
     <li><b>Admission.</b> Before a job starts the worker waits until the host has ≥ 12 GB free memory (D51) and takes the
     shared GPU lock <code>~/.cache/onco-gpu/admission.lock</code> (§7.7, also used by the executor's GPU stages). The lock is
     held by the job's process for exactly as long as it runs. Training is never pre-empted; evaluation waits.</li>
@@ -813,6 +814,23 @@
     path, api_path, site_path}], classes, data, metrics, evaluation, …}]}</code> and
     <code>…/releases/detected/{family}/{version}/files/{name}</code>; both are for signed-in roles, and the public principal gets 401.
     The <code>dashboard</code> reply carries <code>detected_releases[]</code>.</li>
+    <li><b>A draft on request (U401 — A-REL-TV-ABD, 2026-12-25).</b> A version the rule leaves out (a last-number bump such as
+    TotalVessels 2.0.7) gets the same documents, page and candidate entry with <code>scripts/release_draft_request.py &lt;family&gt;
+    &lt;version&gt; --by … --order … [--notes file.md]</code>. The notes file (summary, known limits) goes at the top of the draft. The
+    marker carries <code>request {by, order, at, notes}</code>. A requested draft never queues an evaluation, and the detector keeps
+    it up to date until a released package ships the version. Refused: a version that is not above the shipped one, has the shipped
+    weights, is hidden or has no folder.</li>
+    <li><b>Usage flags.</b> Every draft holds <code>usage_flags.csv</code>: per structure the flag shipped today (and by which model),
+    the flag in the store and the flag of the draft. A changed structure stays at its shipped flag in the draft; one that nothing
+    ships starts at research. Both are listed in the notes, on the page and as <code>usage_decisions[]</code> for a person to decide.
+    The draft changes no fingerprint: a package made from the store version carries the store's flags. The metrics comparison
+    matches the two versions' structures by registry name, since older results carry older names (<code>Clavicula_L</code>).</li>
+    <li><b>A decided supplier (A-PRESET-CORTEX, D496, 2026-12-25).</b> <code>release_draft_request.py … --route &lt;ROI&gt;</code>
+    (repeatable) records that a person chose this family for a structure. The draft then holds
+    <code>default_roi_presets.json</code>: the base package's file with that structure's <code>default_model</code> changed and every
+    other byte the same (document <code>kind: routed_presets</code>, <code>changes[{roi, from, to}]</code>; the request carries
+    <code>routes[]</code>), and the structure leaves <code>usage_decisions[]</code>. A structure the version does not make is refused.
+    The file goes into the new package through <a href="../guides/release-flow.html#two-models-one-roi">the wizard's folder step</a>.</li>
   </ul>
 
   <h2 id="a-withdraw">A version taken out of the model store (U367, D473 — A-WITHDRAW-3, 2026-12-14)</h2>
@@ -910,7 +928,7 @@
   <b>Kidney 2.1.1</b> (ships 2.0.0, documents only). Tests: <code>test_releases</code> <code>MinorReleaseTests</code>.</p>
   <p><b>Found on the way (2026-12-03).</b> (1) :5000 was down from 03:02 to the restart: it had been started from an agent's ORCA
   terminal, and <code>setsid</code> alone kept it in that terminal's cgroup, so it was killed when systemd stopped the terminal's scope
-  (user journal 03:02:45 KST, <code>orca_pty_…_155.scope</code>). <code>restart_server.sh</code> now starts it in a systemd user scope of
+  (user journal 03:02:45 KST, <code>orca_pty_…_155.scope</code>). <code>restart_server.sh</code> then started it (until 2026-12-25, now <a href="#supervisor">a supervised unit</a>) in a systemd user scope of
   its own (<code>systemd-run --user --scope</code>, <code>ai-pipeline-5000-&lt;time&gt;</code>), with plain <code>setsid</code> as the
   fallback. (2) At 02:14 KST the auto-enqueue (D36) queued every old model folder as new. The saved deploy snapshot had lost them,
   because the snapshot was taken during the 2026-12-02 NAS fault, when <code>Path.is_file()</code> answers False. Now the snapshot is
@@ -1080,7 +1098,8 @@
 
   <h2>Run, test, deploy</h2>
   <div class="tbl"><table><thead><tr><th></th><th>Command (in <code>/drive/project/ai-pipeline</code>)</th><th>Notes</th></tr></thead><tbody>
-  <tr><td>Production :5000</td><td><code>scripts/prod_window.sh &amp;&amp; ./restart_server.sh</code></td><td>runs from this working tree; restart only when the window check says YES (20:00–07:00 KST, or no hub session for 30 min, and the queue idle); log <code>logs/server.log</code></td></tr>
+  <tr><td>Production :5000</td><td><code>scripts/prod_window.sh &amp;&amp; ./restart_server.sh</code></td><td>runs from this working tree; restart only when the window check says YES (20:00–07:00 KST, or no hub session for 30 min, and the queue idle); log <code>logs/server.log</code>; supervised, see <a href="#supervisor">below</a></td></tr>
+  <tr><td id="supervisor">:5000 stays up (A-5000-SUPERVISOR, 2026-12-25)</td><td><code>systemctl --user status ai-pipeline-5000</code></td><td>:5000 is the systemd user unit <code>ai-pipeline-5000</code> (template <code>deploy/user/</code>, linger on, no sudo). It starts again 5 s after any exit and after a host reboot. Five starts within 10 min end in the state <code>failed</code>; after the fix, <code>./restart_server.sh</code> clears it. That script is the only way to start :5000: it installs or updates the unit, stops a server started by hand, refuses when another program holds the port, and exits 0 only when the site answers 200. To stop :5000 on purpose: <code>systemctl --user stop ai-pipeline-5000</code>. Every exit adds its code or signal, the free memory and the last log lines to <code>logs/server_exits.log</code> (also <code>journalctl --user -u ai-pipeline-5000</code>); an exit without a “restart asked” line just before it was not asked for by the script. Not covered: a server that runs but no longer answers.</td></tr>
   <tr><td>Dev :5001</td><td><code>scripts/run_dev.sh [start|stop|status]</code></td><td>own users DB, outbox, queue and caches in <code>instance/dev/</code>; no queue worker; hub off, the mock with <code>DEV_HUB_URL=…</code>, or the dev hub with <code>DEV_HUB_PAIR=1</code>; a scratch release root and config repo (<a href="#releases-api">above</a>) and a scratch models root for the model release (<a href="#a16-model-release">above</a>); still reads the real <code>/mnt/deploy</code> models, data and metrics</td></tr>
   <tr><td>Tests</td><td><code>scripts/run_tests.sh</code></td><td>unit/contract suites against the mock, the smoke test (real data, read-only) and the docs gate; ≈ 1 min</td></tr>
   <tr><td>Hub outbox</td><td><code>python3 scripts/hub_register.py status</code></td><td>read-only; targets the production hub unless <code>AIPIPELINE_HUB=dev</code></td></tr>

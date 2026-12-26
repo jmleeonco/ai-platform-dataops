@@ -118,6 +118,7 @@
   <span id="server-models"></span>Since v1.79 (§91.2, U188, D358) a model version <b>already deployed on the server</b> is a
   second source of the same wizard (새 릴리즈 › 서버의 모델: pick a version per family, or leave a family out), so the
   older 새 패키지 form is retired: its routes answer <code>410 use_release_flow</code> (A21b, 2026-11-16). How to: <a href="release-flow.html#server-models">the release flow</a>.
+  A model that newly makes a structure another model already supplies gets a <a href="release-flow.html#two-models-one-roi">warning</a> until the presets name it.
   How to: <a href="release-flow.html">the release flow</a>; the API:
   <a href="../components/ai-pipeline.html#releases-api">ai-pipeline component page</a>. Hiding or unhiding a model and every state change are in the next read of the 배포 pages: the reads are kept as snapshots, marked by the write and rebuilt by the next read (§93.3, <a href="../components/ai-pipeline.html#a24-fast-reads">fast reads</a>).</p>
 </section>
@@ -200,14 +201,16 @@
     always wins over an estimate. A release diamond that happened carries its package and the model version in it
     (<i>wsch_1.3.0 · v1.0.2</i>).</li>
     <li><b>The table</b>: ROI · Stage · Labels (labeled items holding the ROI against the goal, with a bar) · Projects ·
-    Best model by that ROI's own DSC (or, without a DSC for it, the latest model holding it; and the release it is in) · Target date (<i>in 12 days</i> / <i>3 days late</i>) ·
+    Best model in the model store by that ROI's own DSC (or, without a DSC for it, the latest one there holding it; and the release it is in) · Target date (<i>in 12 days</i> / <i>3 days late</i>) ·
     Owner · Note; the release named with its package and model version (<i>In release wsch_1.3.0 · v1.0.2</i>). Filters
     (both views): <i>All</i> · <i>GTV</i> · <i>CT</i> · <i>MR</i> — <i>GTV</i> keeps the target volumes and combines with
     a modality: the registry category when it has one (<i>target</i>, <i>target volume</i>, <i>GTV</i>, <i>CTV</i>,
     <i>PTV</i>, <i>ITV</i>), else (the registry has no categories yet, 2026-10-18) a GTV / CTV / PTV / ITV / IGTV part in
     the name (<i>GTV_Liver</i>, <i>CTVn_L2_L</i>, <i>CTV_Cervix^HR</i>, <i>LN_GTV</i>, <i>Prostate_CTV</i>: 25 rows on the
     hub); and a search (ROI, owner, project); the ROIs that are moving come first, released ones last.</li>
-    <li><b>A row</b> opens the ROI: its projects (labeled of items, goal), its best and latest model, its release, and the
+    <li><b>A row</b> opens the ROI: its projects (labeled of items, goal), its best and latest model (both only
+    from the model store: the highest DSC and the newest version there; a training job's model that is not deployed, is
+    held for comparison or was withdrawn is neither, its score is on its job page), its release, and the
     <b>plan</b> — stage (or automatic), when <i>Labeling</i>, <i>Training</i> and <i>Validating</i> should be done, the
     target release date, owner, labels needed, a note everyone sees (a later stage ending before an earlier one is
     flagged). A lead saves it;

@@ -112,9 +112,17 @@
     <code>pseudo_fill/records/&lt;sample&gt;.json</code> (classes named before, filled with voxels and ml, left un-named,
     the source model's name, version, path and md5), and the stage writes <code>train_valid_dict.filled.json</code>,
     which only preprocess reads — the split the evaluation, the viewer and the registrations read stays the labels.
-    Resumable: an entry with a record is not predicted again. Version-1 entries (a bundle's, every channel named) are
-    left as they are. ~2–5 min per entry on the RTX A6000 (TotalBone). A model that is not deployed, has no class list
+    Resumable: an entry with a record is not predicted again. An entry without <code>relevant-classes</code> names every channel and is
+    left as it is. ~2–5 min per entry on the RTX A6000 (TotalBone). A model that is not deployed, has no class list
     or is not readable is refused at creation (422). Tests: <code>test_pseudo_fill.py</code>.</li>
+    <li id="pseudo-fill-select"><b>Fill only some classes, or only one side</b> (E-FILL-SELECT, U401, 2026-12-25): two more
+    optional lists beside them, both empty by default, which is the fill as it was. <code>preprocess.fill_classes</code> (e.g.
+    <code>["Bone_Marrow"]</code>) fills only those classes; a class it leaves out stays un-named, so an entry that still lacks
+    one gets no background channel. <code>preprocess.fill_sides</code> (<code>["train"]</code>, <code>["valid"]</code> or both)
+    fills only those entries; with <code>["train"]</code> the validation labels stay as people drew them. A model data
+    bundle's version-1 entries (mask stored channel, Z, Y, X) with <code>relevant-classes</code> are filled too, in their own
+    layout; before, the stage stopped at the first one. On hub job 156's split, Bone_Marrow for train plans 340 train and 0
+    validation entries.</li>
     <li id="pseudo-fill-hub"><b>In the hub's wizards</b> (S-TB-FILL, U347, D464, 2026-12-10): the two keys are on the
     Parameters step of the project wizard (group <i>Preprocess (NPZ)</i>), in the items and From-a-model wizards'
     parameter form and in 관리 › Pipelines, as the executor lists them — text fields, empty = off. The hub checks they
@@ -338,6 +346,11 @@
     evaluation case labels is a warning in the step's log, not a refusal. The job parameter
     <code>deploy.allow_dead_classes</code> (bool, default <b>false</b>, every template with the deploy step) deploys
     anyway and the log names what it overrode. Details: <a href="../components/executor.html#dead-class-gate">executor</a>.</li>
+    <li id="compare-hold">A new version of a model that is already in the store is not deployed by the job (CONTRACT
+    §146, U401, D495): the <code>deploy_model</code> step ends as skipped, <i>held for comparison with …</i>, and the job
+    succeeds. The new version is compared with the one in use on the same scans, then a person deploys it with the
+    manual Deploy. The first version of a new model deploys as before. The automatic deploy of a training loop above
+    its score threshold is held in the same way (D498).</li>
     <li id="roadmap-live">While a job runs or waits in the queue, the <a href="releases.html#roadmap">ROI roadmap</a>
     shows its ROIs as <i>training</i> — also an ROI that is already released — and its project under <i>Projects in
     progress</i>, with the current stage; each new stage reaches the page within seconds (v1.36 §49).</li>
@@ -352,9 +365,11 @@
   <h3 id="loop-deploy">Automatic deploy</h3>
   <p>When the evaluation is in, the hub compares the mean DSC over the validation set (the mean of the per-ROI means)
   with the project's <code>deploy_threshold</code> (0.85 by default). At or above it, and once the job has ended, the hub
-  deploys the model to <code>/mnt/deploy/models/&lt;model name&gt;/&lt;next version&gt;</code> — the family's highest
-  version plus one patch, <code>1.0.0</code> for a new family — with the memo <i>auto-deploy: project &lt;code&gt;
-  iteration &lt;n&gt;, DSC &lt;x&gt; on &lt;v&gt; validation items, job &lt;id&gt;</i>. An iteration deploys at most
+  deploys the <b>first version</b> of a model to <code>/mnt/deploy/models/&lt;model name&gt;/&lt;next version&gt;</code> — <code>0.0.0</code> for a new model — with the memo <i>auto-deploy: project &lt;code&gt;
+  iteration &lt;n&gt;, DSC &lt;x&gt; on &lt;v&gt; validation items, job &lt;id&gt;</i>. When the store already holds a
+  version of the model, withdrawn ones included, the hub does not deploy (CONTRACT v2.23 §146, D498): the iteration
+  shows <i>held for comparison with &lt;model&gt; &lt;version&gt;</i>, and a person deploys after the comparison. If
+  <code>/mnt/deploy</code> cannot be read it does not deploy either, and the reason says so. An iteration deploys at most
   once. The deployed model is registered by the next <code>sync_deploy</code> run, so it appears in the app's
   <i>Auto-contour…</i> model picker and ai-pipeline evaluates it. Below the threshold nothing is deployed; a lead may
   still deploy from the job page (<a href="deploy.html">Deploy</a>; since v1.38 the version and the memo are prefilled).
@@ -362,7 +377,8 @@
   (<code>deploy.enabled</code> on, as the seeded <i>Default</i> does), the iteration's job deploys itself instead — its
   <i>Deploy to the server</i> stage runs after <i>Evaluate</i> with the next version and the memo <i>loop: project
   &lt;code&gt; iteration &lt;n&gt; · by &lt;presser&gt;</i>, whatever the DSC, at most once; the strip says
-  <i>deploying</i> while that stage runs and <i>deployed</i> / <i>failed</i> from its end, and the threshold deploy
+  <i>deploying</i> while that stage runs and <i>deployed</i> / <i>failed</i> from its end (<i>none</i> with the executor's
+  reason when the stage was held for comparison), and the threshold deploy
   above does not run for that iteration.</p>
   <h3 id="loop-settings">Settings (<i>Automation… › Training loop</i>, lead)</h3>
   <div class="tbl"><table><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
