@@ -5,7 +5,8 @@ from pathlib import Path
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "dataops").is_dir()); sys.path.insert(0, str(ROOT)); RT = ROOT / "runtime/central"
 from dataops import db, naming
 from dataops.config import load_settings
-HELD = [("MU-Glioma-Post", "서버에 받은 파일이 불완전함 (라벨 있는 447개 시점 중 159개만 네 가지 영상이 모두 있음)"), ("UCSD-PTGBM", "서버에 받은 파일이 불완전함 (영상 채널 누락)"),
+HELD = [("QIBA-VolCT-1B", "40명 중 34명은 같은 검사가 이미 Central에 있음 (RIDER-… 32명, UNK_FULL_CT_OAR_IO_… 2명). 남은 6명의 라벨(판독자 5명, 이름은 모두 Test Label)에는 어느 CT의 것인지 연결 정보가 없음. 한 검사에 CT가 여러 벌이라 짝을 추측해야 함 (2026-12-27)"),
+ ("MU-Glioma-Post", "서버에 받은 파일이 불완전함 (라벨 있는 447개 시점 중 159개만 네 가지 영상이 모두 있음)"), ("UCSD-PTGBM", "서버에 받은 파일이 불완전함 (영상 채널 누락)"),
  ("ISPY1-Tumor-SEG-Radiomics", "라벨이 원본이 아닌 가공 영상 격자에만 맞음"), ("BTCV-Abdomen", "파일에 방향 정보가 없어 좌우를 보장할 수 없음"), ("BTCV-Cervix", "영상 방향이 의심스럽고 라이선스 미확인"),
  ("ACRIN-6698, ISPY2", "라벨 값이 코드 방식이라 일반 변환 불가"), ("PROSTATEx-Seg-Zones", "서버의 라벨 폴더가 비어 있음"), ("FLARE23", "영상과 라벨 격자가 다름 (123건 중 7건만 일치)"),
  ("Pancreas-CT, PleThora, Prostate-3T, PROSTATE-DIAGNOSIS, CPTAC-PDA, CTPelvic1K, CHAOS", "라벨이 별도 파일이라 영상과 짝짓는 기능이 더 필요함"), ("PLC-CECT", "조영 시기 4개별로 라벨을 짝짓는 기능이 필요함"),
@@ -40,7 +41,7 @@ def collect():
 
 PLANNED = {'MSD-Colon': (126, 13612), 'MSD-HepaticVessel': (303, 21423), 'MSD-Pancreas': (281, 27000), 'MSD-Liver': (131, 58769), 'WORD': (150, 30645), 'BraTS-TCGA-GBM': (97, 60000), 'BraTS-TCGA-LGG': (62, 38500)}      # planned before the plan files were kept
 QUEUE = "PericardialEffusion-USB HNTSMRG24 WORD SPIDER BraTS-TCGA-LGG BraTS-TCGA-GBM Colorectal-Liver-Metastases Adrenal-ACC-Ki67-Seg LCTSC CC-Radiomics-Phantom CC-Tumor-Heterogeneity HCC-TACE-Seg Pancreatic-CT-CBCT-SEG CC-Radiomics-Phantom-3 Soft-tissue-Sarcoma MSD-Liver Vestibular-Schwannoma-SEG Mediastinal-Lymph-Node-SEG UPENN-GBM-NIfTI KiTS23 CT-Lymph-Nodes Pediatric-CT-SEG Pretreat-MetsToBrain MSD-BrainTumour".split()
-LATER = "NSCLC-Interobserver1 Breast-MRI-NACT-Pilot QIBA-VolCT-1B TCIA-4D-Lung ISPY1 NSCLC-Radiogenomics QIN-PROSTATE-Repeatability".split()
+LATER = "NSCLC-Interobserver1 Breast-MRI-NACT-Pilot TCIA-4D-Lung ISPY1 NSCLC-Radiogenomics QIN-PROSTATE-Repeatability".split()
 RECIPE = ["AbdomenCT-1K, CT-ORG (다른 세트와 겹치는 영상 확인 중)", "TotalSegmentator-CT", "TotalSegmentator-MR", "WAW-TACE", "Freeman-Sarcopenia"]
 
 def plans():
