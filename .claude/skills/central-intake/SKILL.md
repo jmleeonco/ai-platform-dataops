@@ -39,7 +39,7 @@ The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Cent
 5. **Look, before Central** (user 2026-12-24: "너가 직접 다 살펴봐야해 쏘기 전에"). The queue stops after the full freeze. Run
    `$PY scripts/look.py RUN 3` (2-3 cases are enough, user 2026-12-24: smallest, largest, one at random; more only when something looks odd), open every sheet yourself (orientation, contours on the right structure, names, odd cases) and
    compare with the provider's description. Then `look.py RUN --ok "<what you saw>"` and `publish_set.py NAME --resume RUN`, then
-   `verify_set.py RUN 25`. `step.sh NAME RUN NEXT` does the send, the verification, the report and the freeze of the next set in one background job.
+   `verify_set.py RUN 25`. Run long jobs as `job.sh step.sh …` / `job.sh segcheck.py RUN` (own scope: systemd-oomd took the terminal with the job twice). `step.sh NAME RUN NEXT` does the send, the verification, the report and the freeze of the next set in one background job.
    Never write the note without having opened the sheets, and never script it. All 3 cases MUST be seen by the
    agent's own eyes for every dataset; passing automatic checks never replaces it (user 2026-12-24).
    Check that each ROI NAME says what the provider's label value means (paper, its feature table), not only that the contour fits: BraTS-TCGA

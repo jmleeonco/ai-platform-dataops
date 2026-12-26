@@ -23,6 +23,6 @@ def main(rid):
         if s["modality"] == "RTSTRUCT" and c.get("seg") and not s.get("excluded"):
             im = S.get(s.get("reference"))
             todo += [(root, s["subject_key"], f, im["sources"] if im else []) for f in s["sources"]]
-    with ProcessPoolExecutor(6) as e: R = list(e.map(one, todo, chunksize=2))
+    with ProcessPoolExecutor(3) as e: R = list(e.map(one, todo, chunksize=2))
     bad = [r for r in R if r[-1] or not r[2] or r[3] or (r[4] or 0) > 0.05]; print("SEG files", len(R), "cases", len({r[0] for r in R}), "to look at", len(bad)); [print(" ", r) for r in bad]
 if __name__ == "__main__": main(sys.argv[1])
