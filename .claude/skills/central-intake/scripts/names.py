@@ -47,6 +47,7 @@ META["Pancreatic-CT-CBCT-SEG"]["note"] = "[주의] CBCT의 폐 윤곽은 CBCT가
 META["Vestibular-Schwannoma-SEG"]["note"] = "[ROI 뜻] TV = 종양, *Skull = 머리 둘레를 두른 선 (머리뼈 분할 아님)."
 META["KiTS23"]["note"] = "[ROI 뜻] kidney에는 종양과 낭종 자리가 빠져 있음. 신장 전체 = kidney + tumor + cyst."
 META["CT-Lymph-Nodes"]["note"] = "[ROI 이름] 림프절이 여러 개인 증례는 림프절마다 'Lymph node segmentation ID : N', 하나뿐인 증례는 'abdominal lymph node' 또는 'mediastinal lymph node'. 림프절 전체 = 한 환자의 ROI를 모두 합침."
+META["MSD-BrainTumour"]["note"] = "[중복 제외] 484건 중 144건만 올림. 229건은 BraTS-TCGA-GBM/LGG와 같은 영상, 86건은 UPENN-GBM-NIfTI와 같은 촬영, 25건은 같은 데이터셋 안의 반복 (픽셀·라벨 비교 2026-12-26, 짝 목록은 skill central-intake의 msd_braintumour_copies.json). 남은 증례에는 같은 환자를 다른 날 찍은 추적 영상이 섞여 있으니 학습/검증을 나눌 때 주의."
 def fields(name):
     m = dict(META.get(name) or {}); return dict(aliases=m.get("aliases", ()), catalog_entry_id=m.get("entry"), region=m.get("region"), modality=", ".join(filter(None, [m.get("modality"), "RTSTRUCT"])) if m else None), m.get("note", "")
 def main(write):
