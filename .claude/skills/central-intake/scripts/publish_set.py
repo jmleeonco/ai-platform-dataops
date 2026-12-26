@@ -76,9 +76,9 @@ def bare_ids(st, plan, n=15):
     a.release(); say("bare case IDs asked", len(K), "found", len(set(hit)), sorted(set(hit))[:4]); return hit
 def resume(name, rid):
     """Go on with a run that stopped at the full check (approved, frozen, nothing sent), or whose send was partial
-    (only what Central has not accepted goes again): check again, then publish."""
+    (only what Central has not accepted goes again), or that was sent but not registered: check again, then publish."""
     st = load_settings(); run = Run(st.runs_dir, rid); plan = run.load("plan.json")
-    if plan["dataset"]["name"] != name and plan["dataset"].get("dataset_name") != name or run.meta["status"] not in ("PREPARED", "CENTRAL_PARTIAL"): stop("not a stopped run of this dataset")
+    if plan["dataset"]["name"] != name and plan["dataset"].get("dataset_name") != name or run.meta["status"] not in ("PREPARED", "CENTRAL_PARTIAL", "CENTRAL_SENT") or run.meta["status"] == "CENTRAL_SENT" and run.load("registration.json"): stop("not a stopped run of this dataset")
     say("run", rid, "resumed")
     if check(run.load("manifest.json"), "full", run.meta["input_root"]): stop("full check: approved but NOT sent, images kept")
     if not look.reviewed(run.id): say("WAITING for the agent to look: python look.py", run.id); sys.exit(3)

@@ -146,3 +146,8 @@ def test_unreadable_source_is_reported(tmp_path, monkeypatch, challenge):  # noq
 def test_csv_cells_never_become_formulas():
     assert _cell("=HYPERLINK(1)") == "'=HYPERLINK(1)" and _cell(-3.5) == "-3.5"
     assert _cell([1, None, "a"]) == "1  a" and _cell(True) == "Y"
+
+
+def test_field_strength_in_gauss_is_stored_in_tesla():
+    from dataops.records import series_columns
+    assert [series_columns({}, {"MagneticFieldStrength": v})["magnetic_field_strength"] for v in (15000, "1.5", 3, None)] == [1.5, 1.5, 3.0, None]

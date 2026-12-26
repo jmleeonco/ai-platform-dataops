@@ -224,6 +224,9 @@ def series_columns(s: dict, h: dict) -> dict:
             out[col] = json.dumps(v, ensure_ascii=False) if v else None
         else:
             out[col] = _text(v, int(how[4:]))
+    t = out["magnetic_field_strength"]
+    if t and t > 100:                 # old GE scanners write gauss (15000); the column is tesla, the DICOM file keeps its value
+        out["magnetic_field_strength"] = round(t / 10000, 3)
     if not out["sop_class_uid"] and s.get("sop_class_uids"):
         out["sop_class_uid"] = s["sop_class_uids"][0]
     return out
