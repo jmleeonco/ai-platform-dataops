@@ -41,12 +41,12 @@ def collect():
 
 PLANNED = {'MSD-Colon': (126, 13612), 'MSD-HepaticVessel': (303, 21423), 'MSD-Pancreas': (281, 27000), 'MSD-Liver': (131, 58769), 'WORD': (150, 30645), 'BraTS-TCGA-GBM': (97, 60000), 'BraTS-TCGA-LGG': (62, 38500)}      # planned before the plan files were kept
 QUEUE = "PericardialEffusion-USB HNTSMRG24 WORD SPIDER BraTS-TCGA-LGG BraTS-TCGA-GBM Colorectal-Liver-Metastases Adrenal-ACC-Ki67-Seg LCTSC CC-Radiomics-Phantom CC-Tumor-Heterogeneity HCC-TACE-Seg Pancreatic-CT-CBCT-SEG CC-Radiomics-Phantom-3 Soft-tissue-Sarcoma MSD-Liver Vestibular-Schwannoma-SEG Mediastinal-Lymph-Node-SEG UPENN-GBM-NIfTI KiTS23 CT-Lymph-Nodes Pediatric-CT-SEG Pretreat-MetsToBrain MSD-BrainTumour".split()
-LATER = "NSCLC-Interobserver1 Breast-MRI-NACT-Pilot TCIA-4D-Lung ISPY1 NSCLC-Radiogenomics QIN-PROSTATE-Repeatability".split()
-RECIPE = ["AbdomenCT-1K, CT-ORG (다른 세트와 겹치는 영상 확인 중)", "TotalSegmentator-CT", "TotalSegmentator-MR", "WAW-TACE", "Freeman-Sarcopenia"]
+LATER = "NSCLC-Interobserver1 Breast-MRI-NACT-Pilot TCIA-4D-Lung ISPY1 NSCLC-Radiogenomics QIN-PROSTATE-Repeatability Freeman-Sarcopenia WAW-TACE TotalSegmentator-MR".split()
+RECIPE = ["CT-ORG (140건 중 131건은 MSD-Liver와 같은 CT, 8건은 방향 정보 없음: 라벨만 더할지 사용자 결정 대기)", "AbdomenCT-1K (라이선스 미표기, 목록에 '신규 ROI가 없어서 패스': 올리지 않음)"]
 
 def plans():
     out = {n: dict(name=n, subjects=k, instances=i) for n, (k, i) in PLANNED.items()}
-    for f in sorted(RT.glob("plan_[abcde].jsonl")):
+    for f in sorted(RT.glob("plan_[a-f].jsonl")):
         for line in f.read_text().splitlines():
             if line.startswith("{"):
                 r = json.loads(line)

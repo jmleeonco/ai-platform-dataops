@@ -44,6 +44,7 @@ def waw():      # the tumour masks of a patient are all drawn on ONE of the four
     T = "tumor_masks_wawtace_v1_08_05_2024"; R = P / "WAW-TACE"; ph = {d.name: {f.name.split("_")[1] for f in d.glob("*.nrrd")} for d in (R / T).iterdir() if d.is_dir()}
     return [src(p, "image", f"{p}_{k}_scan.nii.gz") for p, v in sorted(ph.items()) for k in v] + [src(T, "label", "*.nrrd")]
 N["WAW-TACE"] = ("WAW-TACE", "Zenodo", "N", waw, r"^(\d+)_", "CT", dict, dict(label_kind="binary_masks", label_pairing="subject", roi_name_regex=r"^\d+_\d_(\d+)"))      # CC BY 4.0, but the page says "for scientific research purposes only"
+N["CT-ORG"] = ("CT-ORG/PKG - CT-ORG/CT-ORG/OrganSegmentations", "TCIA", "Y", lambda: pats(["volume-*.nii.gz"], ["labels-*.nii.gz"]), r"^(?:volume|labels)-(\d+)", "CT", lambda: {1: "liver", 2: "bladder", 3: "lungs", 4: "kidneys", 5: "bone", 6: "brain"}, {})
 N["Freeman-Sarcopenia"] = ("Freeman_Sarcopenia/FreemanSarcopeniaDataMasksGeneration/SMIT_data", "Zenodo", "Y", lambda: [src("org", "image"), src("mask", "label")], r"^(\d+)", "CT", lambda: {1: "skeletal_muscle"}, {})
 for _n, _t, _m in (("MSD-Heart", "Task02_Heart", "MR"), ("MSD-Hippocampus", "Task04_Hippocampus", "MR"), ("MSD-Spleen", "Task09_Spleen", "CT"), ("MSD-Lung", "Task06_Lung", "CT"), ("MSD-Colon", "Task10_Colon", "CT"),
                   ("MSD-Pancreas", "Task07_Pancreas", "CT"), ("MSD-HepaticVessel", "Task08_HepaticVessel", "CT"), ("MSD-Liver", "Task03_Liver", "CT")):
@@ -57,7 +58,7 @@ D = {  # original DICOM: root, commercial use
  "LCTSC": ("TCIA/LCTSC", "Y"), "CC-Radiomics-Phantom": ("TCIA/CC-Radiomics-Phantom", "Y"), "CC-Radiomics-Phantom-3": ("TCIA/CC-Radiomics-Phantom-3", "Y"), "Pancreatic-CT-CBCT-SEG": ("TCIA/Pancreatic-CT-CBCT-SEG", "Y"),
  "QIN-PROSTATE-Repeatability": ("TCIA/QIN-PROSTATE-Repeatability", "Y"), "Vestibular-Schwannoma-SEG": ("TCIA/Vestibular-Schwannoma-SEG", "Y"), "NSCLC-Interobserver1": ("TCIA/NSCLC-Radiomics-Interobserver1", "N")}
 LIC = {"LCTSC": "CC BY 3.0", "CC-Radiomics-Phantom": "CC BY 3.0", "CC-Radiomics-Phantom-3": "CC BY 3.0", "Pancreatic-CT-CBCT-SEG": "CC BY 4.0", "QIN-PROSTATE-Repeatability": "CC BY 4.0", "Vestibular-Schwannoma-SEG": "CC BY 4.0",
-       "NSCLC-Interobserver1": "CC BY-NC 3.0", "Mediastinal-Lymph-Node-SEG": "CC BY 4.0", "TotalSegmentator-CT": "CC BY 4.0", "TotalSegmentator-MR": "CC BY-NC-SA 2.0", "WAW-TACE": "CC BY 4.0 (research only)", "Freeman-Sarcopenia": "CC BY 4.0"}
+       "NSCLC-Interobserver1": "CC BY-NC 3.0", "Mediastinal-Lymph-Node-SEG": "CC BY 4.0", "TotalSegmentator-CT": "CC BY 4.0", "TotalSegmentator-MR": "CC BY-NC-SA 2.0", "CT-ORG": "CC BY 3.0", "WAW-TACE": "CC BY 4.0 (research only)", "Freeman-Sarcopenia": "CC BY 4.0"}
 TITLE = {"NSCLC-Interobserver1": "NSCLC-Radiomics-Interobserver1", "IRCADb-01": "3D-IRCADb-01", "TCIA-4D-Lung": "4D-Lung"}
 def proposal(name):
     if name in N:
@@ -126,6 +127,10 @@ BAD = {"Adrenal-ACC-Ki67-Seg": {"Adrenal_Ki67_Seg_014": "제공처 라벨이 한
  "HCC-TACE-Seg": {"HCC_089": "제공처 라벨이 다른 CT를 가리킴 (라벨은 간 위치, 가리키는 시리즈는 골반, 눈으로 확인 2026-12-24)"}}
 BAD["MSD-BrainTumour"] = json.loads((Path(__file__).parent / "msd_braintumour_copies.json").read_text())      # 340 of 484: the same images as BraTS-TCGA / UPENN-GBM or repeated inside MSD
 BAD["NSCLC-Radiogenomics"] = json.loads((Path(__file__).parent / "nsclc_radiogenomics_copies.json").read_text())      # 63 of 144: the same CT as MSD-Lung, in Central with its label
+BAD["TotalSegmentator-MR"] = {k: "라벨 일부(대장, 장골 혈관 등)의 격자가 영상과 달라 장기가 빠진 라벨이 됨 (2026-12-27)" for k in ("s0164", "s0259", "s0298")}
+BAD["WAW-TACE"] = {k: "종양 마스크 일부의 격자가 CT와 달라 종양이 빠진 라벨이 됨 (2026-12-27)" for k in ("27", "44", "53", "88")}
+CTORG_NEW = {"20", "131", "132", "133", "135", "136", "137", "138", "139"}      # the 9 CTs of PET-CT exams; the other 131 have the grid of an MSD-Liver (LiTS) volume, 12 compared: the same pixels but for the padding outside the scan
+BAD["CT-ORG"] = {str(i): "MSD-Liver(LiTS)와 같은 CT: 이미 Central에 있음 (2026-12-27)" for i in range(140) if str(i) not in CTORG_NEW}
 def rename_rois(name, plan):
     """ROI names of converted SEGs: a wrong or repeated provider name is replaced; the provider's own words stay in the series description."""
     if name == "WAW-TACE":                               # mask number of the provider (from 0) -> HCC_<number>
