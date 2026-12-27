@@ -9,7 +9,7 @@ HELD = [("QIBA-VolCT-1B", "40명 중 34명은 같은 검사가 이미 Central에
  ("MU-Glioma-Post", "서버에 받은 파일이 불완전함 (라벨 있는 447개 시점 중 159개만 네 가지 영상이 모두 있음)"), ("UCSD-PTGBM", "서버에 받은 파일이 불완전함 (영상 채널 누락)"),
  ("ISPY1-Tumor-SEG-Radiomics", "라벨이 원본이 아닌 가공 영상 격자에만 맞음"), ("BTCV-Abdomen", "파일에 방향 정보가 없어 좌우를 보장할 수 없음"), ("BTCV-Cervix", "영상 방향이 의심스럽고 라이선스 미확인"),
  ("ACRIN-6698, ISPY2", "라벨 값이 코드 방식이라 일반 변환 불가"), ("PROSTATEx-Seg-Zones", "서버의 라벨 폴더가 비어 있음"), ("FLARE23", "영상과 라벨 격자가 다름 (123건 중 7건만 일치)"),
- ("Pancreas-CT, PleThora, Prostate-3T, PROSTATE-DIAGNOSIS, CTPelvic1K, CHAOS", "라벨이 별도 파일이라 영상과 짝짓는 기능이 더 필요함"), ("PLC-CECT", "조영 시기 4개별로 라벨을 짝짓는 기능이 필요함"),
+ ("Pancreas-CT, PleThora, Prostate-3T, PROSTATE-DIAGNOSIS, CTPelvic1K, CHAOS", "라벨이 별도 파일이라 영상과 짝짓는 기능이 더 필요함"), ("PLC-CECT", "제공 파일이 0~255로 바꾼 그림이고 절반은 색 3채널이며, 확인한 파일의 화소 간격이 모두 1 mm로 적혀 있음. HU도 실제 크기도 알 수 없어 CT로 쓸 수 없음 (361명, 1,444건 확인 2026-12-27)"),
  ("PanTS, PANORAMA, ENHANCE-PET, CADS", "용량이 커서 나눠 보내기 기능이 필요함 (191~569 GB)"), ("SLAWT, MCT-LTDiag, SegRap2023", "제공처에서 데이터 라이선스를 찾지 못함"), ("SAROS", "원본 영상마다 라이선스가 다르고 일부는 접근 제한"), ("autoPET-III", "PET 병변 라벨이고, FDG 원본 일부는 접근 제한"),
  ("SynthRAD2023, SynthRAD2025", "라벨이 몸 윤곽 마스크뿐이고, 2025는 일부 병원 자료가 대회용으로만 허용됨"), ("LNQ2023", "Mediastinal-Lymph-Node-SEG와 같은 데이터셋이라 그쪽으로 올림"), ("HECKTOR2025, MM-WHS, L2R22", "사용 제한 데이터라 제외")]
 esc = lambda s: str(s if s not in (None, "") else "-").replace("|", "/").replace("_", "\\_").replace("*", "\\*").replace("<", "&lt;")

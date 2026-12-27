@@ -80,9 +80,17 @@ def refs(path):
         for y in f.get("RTReferencedStudySequence", []): out |= {str(x.SeriesInstanceUID) for x in y.get("RTReferencedSeriesSequence", [])}
     return out
 def drawn(path):
-    """False when a provider RTSTRUCT holds no closed contour: seed points only, or "No Findings"."""
-    d = pydicom.dcmread(path, stop_before_pixels=True)
-    return any(str(c.ContourGeometricType) != "POINT" for r in d.get("ROIContourSequence", []) for c in r.get("ContourSequence", []))
+    """False when a provider RTSTRUCT holds no real contour: a seed point file, "No Findings", or only specks (all closed contours together under 1 mm2).
+    CPTAC: some seed point files hold a closed speck beside the points, C3N-01907 has a lesion file with one speck (seen 2026-12-27)."""
+    import numpy as np
+    d = pydicom.dcmread(path, stop_before_pixels=True); names = [str(x.ROIName) for x in d.get("StructureSetROISequence", [])]; area = 0.0
+    if names and all("SEED POINT" in n.upper() for n in names): return False
+    for r in d.get("ROIContourSequence", []):
+        for c in r.get("ContourSequence", []):
+            if str(c.ContourGeometricType) == "POINT": continue
+            p = np.array(c.ContourData, float).reshape(-1, 3); q = p - p.mean(0); area += np.linalg.norm(np.cross(q, np.roll(q, -1, 0)).sum(0)) / 2
+            if area >= 1: return True
+    return False
 def has_voxels(path):
     """False when a label file holds nothing but zeros (a case where the structure is absent)."""
     import numpy as np
@@ -125,7 +133,7 @@ def labelled_only(plan, root):
         elif s["modality"] in ("CT", "MR") and s["kind"] in ("dicom", "nifti"): w = "라벨이 없는 영상 시리즈"
         elif s["modality"] == "PT": w = "PET은 이번 범위가 아님"
         elif s["series_key"] in other: w = "제공처 라벨이 다른 호흡 위상의 CT를 가리킴 (라벨 설명의 위상과 CT의 위상이 다름)"
-        elif s["series_key"] in nodraw: w = "윤곽이 없는 RTSTRUCT (시작점 표시 또는 No Findings)"
+        elif s["series_key"] in nodraw: w = "실제 윤곽이 없는 RTSTRUCT (시작점 표시, No Findings, 1 mm² 미만의 점)"
         elif s in lab: w = "라벨이 가리키는 CT / MR 시리즈가 폴더에 없음 (또는 PET)"
         else: w = f"CT / MR / 라벨이 아님 ({s['modality']})"
         s["excluded"], s["needs_review"] = True, False; s["exclude_reason"] = w; why[w] += 1
