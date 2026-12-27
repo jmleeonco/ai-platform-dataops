@@ -99,14 +99,17 @@ def build_rtstruct(label_path: Path | list[Path], layout: str, image: dict, labe
     """label_path: one label map (one ROI per non-zero value), or a list of binary masks (one ROI per file, its
     non-zero voxels; ROI i is label_names[i]). image: patient_id, patient_name, study_uid, study_description,
     series_uid, frame_of_reference_uid, sop_class_uid, sop_uids (one per canonical slice k), affine (4x4
-    canonical LPS), shape (ni, nj, nk)."""
+    canonical LPS), shape (ni, nj, nk). Arrays instead of paths: already on the image grid (labels_on_dicom.py), then
+    image["origins"] may give every slice's own ImagePositionPatient."""
     if isinstance(label_path, list):            # read one at a time: 117 masks of a large CT do not fit in memory
         affine = np.asarray(image["affine"], float)
-        volumes = ((i, _on_grid(p, layout, image)[0] != 0) for i, p in enumerate(label_path, start=1))
+        volumes = ((i, p if isinstance(p, np.ndarray) else _on_grid(p, layout, image)[0] != 0)
+                   for i, p in enumerate(label_path, start=1))
     else:
-        data, affine = _on_grid(label_path, layout, image)
+        data, affine = (label_path, np.asarray(image["affine"], float)) if isinstance(label_path, np.ndarray) \
+            else _on_grid(label_path, layout, image)
         volumes = ((int(v), data == v) for v in np.unique(data) if v != 0)
-    rois, report_rois, values = [], [], []
+    rois, report_rois, values, origins = [], [], [], image.get("origins")
     for value, vol in volumes:
         if not vol.any():
             continue
@@ -127,6 +130,8 @@ def build_rtstruct(label_path: Path | list[Path], layout: str, image: dict, labe
             for c in cs:
                 ijk = np.column_stack([c[:, 0], c[:, 1], np.full(len(c), float(k)), np.ones(len(c))])
                 xyz = (affine @ ijk.T).T[:, :3]
+                if origins is not None:            # an original series: exactly on the slice's own position
+                    xyz += np.asarray(origins[k], float) - (affine @ [0, 0, k, 1])[:3]
                 contours.append((int(k), xyz))
         dice = 2.0 * inter / (total_mask + total_raster) if total_mask + total_raster else 0.0
         rois.append((number, name, value, contours))

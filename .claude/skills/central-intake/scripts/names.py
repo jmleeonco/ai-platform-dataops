@@ -13,6 +13,9 @@ META = {
  "MSD-HepaticVessel": M(8, "HepaticVessel", 20, "ABD", "CT"), "MSD-Spleen": M(9, "Spleen", 21, "ABD", "CT"), "MSD-Colon": M(10, "Colon", 22, "ABD", "CT"),
  "CT-ORG": A("CTORG", "CT Organ Segmentation", e=23, reg="HN, THX, ABD, PEL"),
  "WAW-TACE": A("WAWTACE", "Warsaw TACE HCC", reg="ABD"), "CPTAC-CCRCC": A("CPTAC-CCRCC-Tumor-Annotations", "Clear Cell Renal Cell Carcinoma", reg="THX, ABD", mod="CT, MR"), "CPTAC-PDA": A("CPTAC-PDA-Tumor-Annotations", "Pancreatic Ductal Adenocarcinoma", reg="ABD", mod="CT, MR"),
+ "Pancreas-CT": A("NIH Pancreas-CT", "TCIA Pancreas-CT", "NIH-82", reg="ABD"), "ISBI-MR-Prostate-2013": A("NCI-ISBI 2013", "ISBI 2013 Prostate", "Prostate3T", "ProstateDx", reg="PEL", mod="MR"),
+ "Prostate-3T": A("Prostate3T", "Prostate 3T SV NVB", reg="PEL", mod="MR"), "PROSTATE-DIAGNOSIS": A("ProstateDx", reg="PEL", mod="MR"),
+ "CHAOS-CT": A("CHAOS", "Combined Healthy Abdominal Organ Segmentation", reg="ABD"), "CHAOS-MR": A("CHAOS", "Combined Healthy Abdominal Organ Segmentation", "CHAOS T1-DUAL T2-SPIR", reg="ABD", mod="MR"),
  "Freeman-Sarcopenia": A("Freeman Sarcopenia Detection Dataset", "SMIT_data", "L3 skeletal muscle", reg="ABD"),
  "TotalSegmentator-MR": A("TotalSegmentator MRI", "TotalsegmentatorMRI_dataset_v200", reg="HN, THX, ABD, PEL", mod="MR"),
  "IRCADb-01": A("3D-IRCADb-01", "3D-IRCADb", "3Dircadb", e=8, reg="ABD"), "WORD": A("WORD-V0.1.0", "Whole abdominal ORgan Dataset", e=9, reg="ABD"),
@@ -60,6 +63,12 @@ META["CT-ORG"]["note"] = "[중복] 140건 중 131건은 MSD-Liver(LiTS)와 같�
 META["WAW-TACE"]["note"] = "[ROI] HCC_<번호> = 간세포암 하나씩, 영상의학과 의사가 그림 (번호는 제공처 번호, 0부터). [영상] 환자마다 종양을 그린 한 시점의 CT만 올림 (시리즈 출처 파일명의 숫자: 0 비조영, 1 동맥기, 2 문맥기, 3 지연기). 라벨이 없는 나머지 시점과, 사람이 고치지 않은 TotalSegmentator 자동 장기 라벨은 올리지 않음. [사용 조건] CC BY 4.0이지만 제공처 페이지에 '과학 연구 목적으로만'이라 적혀 있어 상업적 이용 N"
 META["CPTAC-CCRCC"]["note"] = "[ROI 주의] ROI 이름은 병변이 있는 장기: 'RT KIDNEY - 1'은 신장이 아니라 오른쪽 신장의 1번 병변 (장기 전체 윤곽은 없음). RECIST 1.1에 따라 검사마다 최대 5개, 장기마다 2개까지만 그렸으므로 병변이 모두 표시된 것은 아님. 영상의학과 의사가 그리고 다른 전문의가 검토 (TCIA CPTAC-CCRCC-Tumor-Annotations). RTSTRUCT 하나에 병변 하나. [제외] 시작점(SEED POINT) 파일, No Findings 파일, 라벨이 없는 시리즈"
 META["CPTAC-PDA"]["note"] = "[ROI 주의] ROI 이름은 병변이 있는 장기: 'RT KIDNEY - 1'은 신장이 아니라 오른쪽 신장의 1번 병변 (장기 전체 윤곽은 없음). RECIST 1.1에 따라 검사마다 최대 5개, 장기마다 2개까지만 그렸으므로 병변이 모두 표시된 것은 아님. 영상의학과 의사가 그리고 다른 전문의가 검토 (TCIA CPTAC-PDA-Tumor-Annotations). RTSTRUCT 하나에 병변 하나. [제외] 시작점(SEED POINT) 파일, No Findings 파일, 라벨이 없는 시리즈, PET에 그린 라벨"
+META["Pancreas-CT"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. 의대생이 그리고 영상의학과 의사가 확인. 라벨 파일의 방향 정보가 틀려 있어 80명 모두 화소로 대조해 맞춤. 췌장만 있음"
+META["ISBI-MR-Prostate-2013"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. peripheral_zone / central_gland. Prostate-3T와 PROSTATE-DIAGNOSIS 두 컬렉션에서 온 80명 (증례 이름 Prostate3T-, ProstateDx-)"
+META["Prostate-3T"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. seminal_vesicles / neurovascular_bundles 라벨이 있는 15명만. 전립선(PZ / CG) 라벨이 있는 다른 환자는 ISBI-MR-Prostate-2013에 있음"
+META["PROSTATE-DIAGNOSIS"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. seminal_vesicles / neurovascular_bundles 라벨. ISBI-MR-Prostate-2013과 같은 환자는 다시 올리지 않음"
+META["CHAOS-CT"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. 간만 있음 (간 기증자, 건강한 간). CHAOS-MR과는 다른 환자이므로 번호가 같아도 같은 사람이 아님"
+META["CHAOS-MR"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. liver / kidney_right / kidney_left / spleen. T1-DUAL 시리즈에는 In-phase와 Out-phase 영상이 함께 들어 있고 라벨은 In-phase 영상에 붙음 (위치는 같음). CHAOS-CT와는 다른 환자"
 META["Freeman-Sarcopenia"]["note"] = "[ROI] skeletal_muscle = 요추 3번 높이의 골격근 단면 (임상의가 그림). [영상] 증례마다 CT 5단면뿐, 2건은 10단면 (전체 CT가 아님)"
 META["ISPY1"]["note"] = "[ROI] 역치로 자동 생성한 라벨 (사람이 그린 윤곽이 아님). 종양은 'PE Tumor VOI'를 쓸 것 (207명 중 161명에 있음): 관심영역 상자 안에서 조영 증가가 역치 이상인 부분 (역치 70~140 %는 시리즈 설명의 thresh). 'PE Tumor' = 같은 역치를 영상 전체에 적용한 것이라 심장, 혈관, 간 등 종양이 아닌 조영 부위도 들어 있음. 'Breast' = 배경 역치보다 밝은 부분 (유선 조직용, 유방 윤곽이 아님): 피부가 들어가고, 신호가 약한 MR에서는 몸 밖 잡음까지 덮음 (708개 중 234개가 영상의 20 % 이상을 덮음). 'Breast VOI' = 그 상자 안만, 잡음이 있을 수 있음. 제공처 원본이 그러함. 비어 있는 PE Tumor 라벨 66개는 올리지 않음. [영상] 시리즈의 약 절반은 조영 전후 3 또는 6 시점이 함께 있음 (같은 위치의 영상이 시점 수만큼 반복, 40개 표본 중 19개): 3D로 읽을 때 시점을 나눌 것"
 META["TCIA-4D-Lung"]["note"] = "[ROI] 이름 끝의 _cNN = 호흡 위상 NN %. 같은 위상의 CT에 연결됨. 118_HM10395는 제공처 라벨 60개 중 54개가 다른 위상의 CT를 가리켜 제외. 114, 106번에 다른 위상의 이름이 섞인 ROI가 일부 있음"

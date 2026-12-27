@@ -45,10 +45,19 @@ def read(path):
         im = nib.load(path); return np.asarray(im.dataobj), np.diag([-1, -1, 1, 1]) @ im.affine
     import SimpleITK as sitk
     im = sitk.ReadImage(str(path)); A = np.eye(4); A[:3, :3] = np.array(im.GetDirection()).reshape(3, 3) * np.array(im.GetSpacing()); A[:3, 3] = im.GetOrigin(); return sitk.GetArrayFromImage(im).transpose(2, 1, 0), A
-def masks(root, s):
+def masks(root, s, plan):
     """(ROI name, mask, LPS affine) of the ORIGINAL label"""
     names = s["conversion"]["label_names"] if not s["conversion"].get("seg") else {}
-    if s["conversion"].get("masks"):
+    if s["conversion"].get("on_dicom"):                  # label files laid on the original DICOM series
+        from dataops import labels_on_dicom as lod; from dataops.inventory import read_dicom_header
+        src = next(x for x in plan["series"] if x["series_key"] == s["reference"])["sources"]; how = s["conversion"]["on_dicom"]; L = s["conversion"]["label_names"]
+        v, _, A, _ = lod.place([root / r for r in s["sources"]], lod.image_heads([read_dicom_header(root / r) for r in src], src), how)
+        if how.get("masks"):
+            for i, a in enumerate(v, 1): yield L[str(i)], a > 0, A
+        else:
+            for k, nm in L.items():
+                if (v[0] == int(k)).any(): yield nm, v[0] == int(k), A
+    elif s["conversion"].get("masks"):
         for i, r in enumerate(s["sources"], 1): a, A = read(root / r); yield names[str(i)], a > 0, A
     elif s["conversion"].get("seg"):
         import pydicom
@@ -104,7 +113,7 @@ def main(run_id, n_get=12):
                 nroi += len(names); continue
             vol = {}
             for rc in ds.ROIContourSequence: vol[names[int(rc.ReferencedROINumber)]] = [np.array(c.ContourData, float).reshape(-1, 3) for c in rc.get("ContourSequence", [])]
-            for nm, mask, A in masks(root, s):
+            for nm, mask, A in masks(root, s, plan):
                 nv = int(np.count_nonzero(mask))
                 if not nv:
                     if vol.get(nm): bad.append(("empty label has a ROI", s["patient_id"], nm))

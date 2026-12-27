@@ -278,7 +278,7 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
         if s["kind"] == "rtstruct":
             conv, rel = s["conversion"], s["sources"][0]
             ref = all_by_key.get(s.get("reference"))
-            seg = bool(conv.get("seg"))          # a DICOM SEG drawn on an original DICOM series (segmentation.py)
+            seg = bool(conv.get("seg"))          # drawn on an original DICOM series: a DICOM SEG, or label files (on_dicom)
             if ref is None or ref["kind"] != ("dicom" if seg else "nifti"):
                 errors.append(f"{key}: 참조 영상 시리즈 {s.get('reference')!r} 가 없습니다")
                 continue
@@ -294,14 +294,14 @@ def validate_plan(plan: dict, inv: dict) -> tuple[dict, list[str]]:
             uid, _ = rtstruct_ids(ref["series_uid"], conv["identity"])
             s.update(subject_key=ref["subject_key"], patient_id=ref["patient_id"], study_uid=ref["study_uid"],
                      series_uid=uid, series_number=1000 + int(ref["series_number"] or 0),
-                     description=s.get("description") or ("SEG labels" if seg else n2d._clip(f"{ref['description']} labels")))
+                     description=s.get("description") or ("SEG labels" if seg and not conv.get("on_dicom") else "labels" if seg else n2d._clip(f"{ref['description']} labels")))
             if ref.get("case_original") is not None:
                 s["case_original"] = ref["case_original"]
             if s.get("excluded"):
                 continue
             for r in s["sources"]:
                 f = inv_files.get(r)
-                if f is None or f["kind"] != ("dicom" if seg else "nifti"):
+                if f is None or f["kind"] not in (("nifti", "label") if conv.get("on_dicom") else ("dicom",) if seg else ("nifti",)):
                     errors.append(f"{key}: 입력 목록에 없는 라벨 {'SEG' if seg else 'NIfTI'} {r}")
                 if our_label(r):
                     errors.append(f"{key}: {r}: {OUR_LABEL_REASON}")

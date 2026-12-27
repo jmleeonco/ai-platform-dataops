@@ -23,7 +23,7 @@ from .inventory import read_dicom_header
 from .legacy import n2d
 from .plan import validate_plan
 from .retention import check_slot
-from . import segmentation
+from . import labels_on_dicom, segmentation
 from .rtstruct import RtstructError, build_rtstruct, rtstruct_ids
 from .runs import Run, RunError
 from .util import IO_WORKERS, copy_hashed, now_iso, pmap, safe_name, sha256_file, sha256_json
@@ -403,7 +403,9 @@ def _convert_rtstruct(root: Path, s: dict, sdir: Path, run_dir: Path, image: dic
 
 
 def _convert_seg(root: Path, s: dict, sdir: Path, run_dir: Path, image: dict, pins: dict, plan: dict):
-    """One RTSTRUCT from the DICOM SEG object(s) of a series, on the original DICOM image series they belong to."""
+    """One RTSTRUCT from the DICOM SEG object(s) of a series, or from label files kept apart from it
+    (conversion["on_dicom"], labels_on_dicom.py), on the original DICOM image series they belong to."""
+    on = s["conversion"].get("on_dicom")
     files = {r: _pin(pins, root, r) for r in s["sources"]}
     hdrs = [ds for ds in pmap(lambda r: read_dicom_header(root / r), image["sources"], IO_WORKERS) if ds is not None]
     if len(hdrs) != len(image["sources"]) or any(ds.get("ImagePositionPatient") is None for ds in hdrs):
@@ -424,11 +426,17 @@ def _convert_seg(root: Path, s: dict, sdir: Path, run_dir: Path, image: dict, pi
         raise RunError(f"RTSTRUCT UID 불일치: {s['series_key']}")
     out = sdir / "RS0001.dcm"
     try:
-        report = segmentation.build_from_seg([root / r for r in s["sources"]], heads, ctx, series_uid, sop_uid,
-                                             int(s["series_number"]), s["description"], out,
-                                             s["conversion"].get("rename"))
+        if on:
+            report = labels_on_dicom.build(
+                [root / r for r in s["sources"]], on, labels_on_dicom.image_heads(hdrs, image["sources"]),
+                [h["sop_uid"] for h in heads], {int(k): v for k, v in s["conversion"]["label_names"].items()}, ctx,
+                series_uid, sop_uid, int(s["series_number"]), s["description"], out)
+        else:
+            report = segmentation.build_from_seg([root / r for r in s["sources"]], heads, ctx, series_uid, sop_uid,
+                                                 int(s["series_number"]), s["description"], out,
+                                                 s["conversion"].get("rename"))
     except RtstructError as e:
-        raise RunError(f"SEG → RTSTRUCT 변환 실패 {s['sources'][0]}: {e}") from None
+        raise RunError(f"{'라벨' if on else 'SEG'} → RTSTRUCT 변환 실패 {s['sources'][0]}: {e}") from None
     tags = {**dicom_tags.effective(plan, s), **_v1_tags(plan, s)}
     dicom_tags.apply(out, tags)
     if tags:

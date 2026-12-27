@@ -61,12 +61,51 @@ D = {  # original DICOM: root, commercial use
 LIC = {"CPTAC-CCRCC": "CC BY 4.0", "CPTAC-PDA": "CC BY 4.0", "LCTSC": "CC BY 3.0", "CC-Radiomics-Phantom": "CC BY 3.0", "CC-Radiomics-Phantom-3": "CC BY 3.0", "Pancreatic-CT-CBCT-SEG": "CC BY 4.0", "QIN-PROSTATE-Repeatability": "CC BY 4.0", "Vestibular-Schwannoma-SEG": "CC BY 4.0",
        "NSCLC-Interobserver1": "CC BY-NC 3.0", "Mediastinal-Lymph-Node-SEG": "CC BY 4.0", "TotalSegmentator-CT": "CC BY 4.0", "TotalSegmentator-MR": "CC BY-NC-SA 2.0", "CT-ORG": "CC BY 3.0", "WAW-TACE": "CC BY 4.0 (research only)", "Freeman-Sarcopenia": "CC BY 4.0"}
 TITLE = {"NSCLC-Interobserver1": "NSCLC-Radiomics-Interobserver1", "IRCADb-01": "3D-IRCADb-01", "TCIA-4D-Lung": "4D-Lung"}
+# DICOM images whose labels lie apart from them: name: root, commercial use, image folder, case regex, files(root, series) -> [(label files, how, {value: ROI})]
+_num = lambda s: s["subject_key"].split("_")[-1]
+def _isbi(root, s):
+    f = next(iter(x for d in ("Training", "Leaderboard", "Test") for x in sorted((root / d).glob(s["subject_key"] + "*.nrrd"))), None)
+    return [([str(f.relative_to(root))], {"mode": "grid"}, {1: "peripheral_zone", 2: "central_gland"})] if f else []
+def _svnvb(d): 
+    def files(root, s):
+        m = {k: root / d / f"{s['subject_key']}_{k}.mha" for k in ("SV", "NVB")}; m = {k: f for k, f in m.items() if f.exists()}
+        return [([str(f.relative_to(root)) for f in m.values()], {"mode": "grid", "masks": True}, dict(enumerate(({"SV": "seminal_vesicles", "NVB": "neurovascular_bundles"}[k] for k in m), 1)))] if m else []
+    return files
+def _chaos_ct(root, s): return [(sorted(str(p.relative_to(root)) for p in (root / s["subject_key"] / "Ground").glob("*.png")), {"mode": "slices", "match": "number"}, {1: "liver", 255: "liver"})]
+def _chaos_mr(root, s):
+    k = s["sources"][0].split("/")[1]; return [(sorted(str(p.relative_to(root)) for p in (root / s["subject_key"] / k / "Ground").glob("*.png")), {"mode": "slices", "match": "stem", "subset": True}, {63: "liver", 126: "kidney_right", 189: "kidney_left", 252: "spleen"})]
+CH = "03 Combined Healthy Abdominal Organ Segmentation (CHAOS)/CHAOS_Train_Sets/Train_Sets/"
+A = {
+ "Pancreas-CT": ("02 Pancreas-CT TCIA", "Y", "Pancreas-CT", "(.+)", lambda root, s: [([f"TCIA_pancreas_labels-02-05-2017/label{_num(s)}.nii.gz"], {"mode": "index", "flip": "z"}, {1: "pancreas"})] if (root / f"TCIA_pancreas_labels-02-05-2017/label{_num(s)}.nii.gz").exists() else []),
+ "ISBI-MR-Prostate-2013": ("ISBI-MR-Prostate-2013", "Y", ".", "(.+)", _isbi),
+ "Prostate-3T": ("Prostate-3T", "Y", "manifest-La6DeDkm568029047075601590", "(.+)", _svnvb("Prostate3T_Training_Segmentations")),
+ "PROSTATE-DIAGNOSIS": ("PROSTATE-DIAGNOSIS", "Y", "MR_images", "(.+)", _svnvb("ProstateDx_Training_Segmentations")),
+ "CHAOS-CT": (CH + "CT", "N", ".", r"^(\d+)$", _chaos_ct), "CHAOS-MR": (CH + "MR", "N", ".", r"^(\d+)$", _chaos_mr)}
+LIC.update({"Pancreas-CT": "CC BY 3.0", "ISBI-MR-Prostate-2013": "CC BY 3.0", "Prostate-3T": "CC BY 3.0", "PROSTATE-DIAGNOSIS": "CC BY 3.0", "CHAOS-CT": "CC BY-NC-SA 4.0", "CHAOS-MR": "CC BY-NC-SA 4.0"})
+def attach(name, plan, inv, root):
+    """Label files of the provider onto the DICOM series they were drawn on: only a series of the same size and place takes them."""
+    from dataops import labels_on_dicom as lod; from dataops.inventory import read_dicom_header; from dataops.rtstruct import RtstructError
+    if name not in A: return
+    by = {}
+    for s in [s for s in plan["series"] if s["kind"] == "dicom" and s["modality"] in ("CT", "MR")]:
+        for files, how, names in A[name][4](root, s): by.setdefault((tuple(files), json.dumps(how, sort_keys=True)), (names, []))[1].append(s)
+    for (files, how), (names, ims) in by.items():
+        ok = []; how = json.loads(how); why = ""
+        for s in ims:
+            with ThreadPoolExecutor(6) as ex: h = list(ex.map(lambda r: read_dicom_header(root / r), s["sources"]))
+            try: lod.place([root / f for f in files], lod.image_heads(h, s["sources"]), how); ok.append(s)
+            except (RtstructError, KeyError, AttributeError, TypeError) as e: why = str(e)
+        if len(ok) == 1: lod.add_series(plan, inv, root, ok[0], list(files), how, names)
+        else: plan["analysis"]["findings"].append(f"라벨을 붙이지 못함 {files[0]}: 맞는 시리즈 {len(ok)}개 (후보 {len(ims)}개) {why}"); print("NOT ATTACHED", files[0], len(ok), "of", len(ims), why, flush=True)
 def proposal(name):
     if name in N:
         r, prov, cu, s, rx, mod, names, kw = N[name]; root = P / r
         rules = [("IMG_MR", "MR"), (".", "CT")] if mod == "HN" else [(".", mod)]
         p = {"sources": s(), "subject_pattern": {"regex": rx}, "modality_rules": [{"regex": a, "modality": b, "basis": "dataset documentation"} for a, b in rules], "label_pairing": "subject", "label_kind": "label_map",
              "label_names": [{"value": k, "name": v} for k, v in names().items()], **kw}
+    elif name in A:
+        r, cu, img, rx, _ = A[name]; root, prov = P / r, "Zenodo" if name.startswith("CHAOS") else "TCIA"
+        p = {"sources": [src(img, "image", "*.dcm")], "subject_pattern": {"regex": rx}, "modality_rules": [], "label_pairing": "subject", "label_kind": "label_map", "label_names": []}
     else:
         r, cu = D[name]; root, prov = P / r, "TCIA"
         p = {"sources": [src(".", "image")], "subject_pattern": {"regex": "(.+)"}, "modality_rules": [], "label_pairing": "subject", "label_kind": "label_map", "label_names": []}
@@ -162,7 +201,7 @@ def rename_rois(name, plan):
 def build(name, runs_dir, pilots=(), held=None):
     root, p = proposal(name); p["pilot_subjects"] = list(pilots); uid = dataset_uuid_for(str(root)); run = Run.create(Path(runs_dir), uid, str(root))
     plan, inv = spec.build_spec_plan(root, p, run.id, uid, {"model": "none (hand-written proposal)"}, log=lambda m: None)
-    why = labelled_only(plan, root)
+    attach(name, plan, inv, root); why = labelled_only(plan, root)
     for s in plan["series"]:                             # cases whose provider data is wrong, seen by the agent
         w = BAD.get(name, {}).get(s["subject_key"])
         if w and not s.get("excluded"): s["excluded"], s["needs_review"], s["exclude_reason"] = True, False, w; why[w] += 1
