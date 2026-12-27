@@ -74,7 +74,8 @@ def has_voxels(path):
     import numpy as np
     from dataops import nfs
     path = nfs.readable(Path(path))
-    if not str(path).endswith((".nii", ".nii.gz")): return True                                      # DICOM SEG, MHA, NRRD: the freeze refuses an empty one
+    if str(path).endswith(".dcm"): return bool(pydicom.dcmread(path).pixel_array.any())                # DICOM SEG
+    if not str(path).endswith((".nii", ".nii.gz")): return True                                      # MHA, NRRD: the freeze refuses an empty one
     import nibabel as nib
     return bool(np.any(np.asanyarray(nib.load(path).dataobj)))
 def empty_labels(plan, root):
