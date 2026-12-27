@@ -11,6 +11,8 @@ META = {
  "MSD-Liver": dict(M(3, "Liver", 15, "ABD", "CT", "LiTS", "LiTS17", "Liver Tumor Segmentation Challenge"), note="[중복 정리] LiTS(서버 사본 28건)는 같은 영상이라 따로 올리지 않음 (표본 4건 대조 2026-12-23)"),
  "MSD-Hippocampus": M(4, "Hippocampus", 16, "HNN", "MR"), "MSD-Prostate": M(5, "Prostate", 17, "PEL", "MR"), "MSD-Pancreas": M(7, "Pancreas", 19, "ABD", "CT"),
  "MSD-HepaticVessel": M(8, "HepaticVessel", 20, "ABD", "CT"), "MSD-Spleen": M(9, "Spleen", 21, "ABD", "CT"), "MSD-Colon": M(10, "Colon", 22, "ABD", "CT"),
+ "WAW-TACE": A("WAWTACE", "Warsaw TACE HCC", reg="ABD"), "Freeman-Sarcopenia": A("Freeman Sarcopenia Detection Dataset", "SMIT_data", "L3 skeletal muscle", reg="ABD"),
+ "TotalSegmentator-MR": A("TotalSegmentator MRI", "TotalsegmentatorMRI_dataset_v200", reg="HN, THX, ABD, PEL", mod="MR"),
  "IRCADb-01": A("3D-IRCADb-01", "3D-IRCADb", "3Dircadb", e=8, reg="ABD"), "WORD": A("WORD-V0.1.0", "Whole abdominal ORgan Dataset", e=9, reg="ABD"),
  "KiTS23": A("KiTS 2023", "KiTS19", "KiTS 2019", "C4KC-KiTS", "Kidney Tumor Segmentation", e=7, reg="ABD", note="[중복 정리] KiTS19는 같은 영상이라 따로 올리지 않음 (증례 번호 동일, 표본 4건 대조 2026-12-23)"),
  "PericardialEffusion-USB": A("PericardialEffusion_USB", "pleural_pericard_effusion", "periDown", e=33, reg="THX"), "HNTSMRG24": A("HNTS-MRG", "HNTS-MRG 2024", e=112, reg="HNN", mod="MR"),
@@ -27,6 +29,7 @@ META = {
  "QIN-PROSTATE-Repeatability": A("PCAMPMRI", "QIN Prostate", reg="PEL", mod="MR"), "Vestibular-Schwannoma-SEG": A("VS-SEG", "Vestibular Schwannoma", reg="HNN", mod="MR")}
 # in Central since before this system, under the bare case ID; not sent again
 OLD = {
+ "TotalSegmentator-CT": A("TotalSegmentator v2", "Totalsegmentator_dataset_v201", "TotalSegmentator dataset", "s0001", reg="HN, THX, ABD, PEL", title="TotalSegmentator CT dataset v2.0.1", source="Zenodo", licence="CC BY 4.0", commercial_use="Y", root="Totalsegmentator_dataset_v201", form="sNNNN", note="[ROI] 장기 117종 중 그 CT에 있는 것만. RTSTRUCT 5개: 시리즈 설명 4_total = 전부, bones / vessels / muscles / soft_tissue = 나눈 것 (같은 윤곽이 두 번 나오므로 하나만 쓸 것). [영상] 1.5 mm 등방으로 다시 표본화된 CT, 일부는 몸의 일부만 있음"),      # 1,228 of 1,228 case IDs in Central, 60 of 60 with the same slice count, s1366 with all 79 non-empty ROIs, 2026-12-27
  "MSD-Lung": dict(M(6, "Lung", 18, "THX", "CT", "lung_001"), title="Medical Segmentation Decathlon Task06_Lung", source="Medical Segmentation Decathlon", licence="CC-BY-SA 4.0", commercial_use="Y", root="Decathlon/Task06_Lung", form="lung_NNN"),
  "HaN-Seg": A("HaN-Seg 2023", "HaN-Seg2023", "case_01 (HaN-Seg)", e=28, reg="HNN", mod="CT, MR", title="HaN-Seg: head and neck organ-at-risk CT & MR", source="Grand Challenge", commercial_use="N", root="HaN-Seg The head and neck organ-at-risk CT&MR segmentation dataset/HaN-Seg", form="case_NN"),
  "PROSTATEx-Seg-HiRes": A("PROSTATEx HiRes", "ProstateX-0004", e=211, reg="PEL", mod="MR", title="PROSTATEx-Seg-HiRes", source="TCIA", commercial_use="Y", root="PROSTATEx-Seg-HiRes", form="ProstateX-NNNN"),
@@ -50,6 +53,9 @@ META["CT-Lymph-Nodes"]["note"] = "[ROI 이름] 림프절이 여러 개인 증례
 META["NSCLC-Interobserver1"]["note"] = "[ROI] 같은 종양을 관찰자 5명이 각각 그림: GTV-1vis-1~5 = 손으로 그림, GTV-1auto-1~5 = 반자동. GTV-2… 등은 다른 병변 (림프절 등). treshold / suv는 역치로 만든 윤곽. 학습에 쓸 때는 한 벌만 고르거나 합의 윤곽을 만들 것. 제공처의 SEG는 같은 윤곽이라 올리지 않음"
 META["NSCLC-Radiogenomics"]["note"] = "[ROI] Tumor = 폐종양 (TCIA: segmentation maps of tumors). 제공처 파일의 이름은 Heart / Tissue / Segmentation으로 잘못되어 있어 바꿈, 원래 이름은 시리즈 설명에 있음. [중복] 144명 중 63명은 Central의 MSD-Lung(lung_NNN)과 같은 CT라 올리지 않음. MSD-Lung 시험용 32건(라벨 없음)과 같은 CT는 여기에 라벨과 함께 있음"
 META["QIN-PROSTATE-Repeatability"]["note"] = "[ROI] Lesion = 의심 병변, Normal = 말초대 안의 정상 조직 표본 (정상 장기 전체가 아님), Prostate = 전립선 전체. 같은 환자를 두 번 촬영한 재현성 자료: T2, ADC, DCE subtraction 각각에 따로 그린 윤곽"
+META["TotalSegmentator-MR"]["note"] = "[ROI] 장기 50종, 제공처가 모델과 사람 수정을 되풀이해 만든 라벨. MR에 없는 장기는 ROI가 없음 (빈 마스크). [영상] 여러 시퀀스와 촬영 방향이 섞여 있음; 616개 중 127개는 IDC(미국 NCI 공개 자료)의 영상 (제공처 meta.csv의 source)"
+META["WAW-TACE"]["note"] = "[ROI] HCC_<번호> = 간세포암 하나씩, 영상의학과 의사가 그림 (번호는 제공처 번호, 0부터). [영상] 환자마다 종양을 그린 한 시점의 CT만 올림 (시리즈 출처 파일명의 숫자: 0 비조영, 1 동맥기, 2 문맥기, 3 지연기). 라벨이 없는 나머지 시점과, 사람이 고치지 않은 TotalSegmentator 자동 장기 라벨은 올리지 않음. [사용 조건] CC BY 4.0이지만 제공처 페이지에 '과학 연구 목적으로만'이라 적혀 있어 상업적 이용 N"
+META["Freeman-Sarcopenia"]["note"] = "[ROI] skeletal_muscle = 요추 3번 높이의 골격근 단면 (임상의가 그림). [영상] 증례마다 CT 5단면뿐 (전체 CT가 아님)"
 META["ISPY1"]["note"] = "[ROI] 역치로 자동 생성한 라벨 (사람이 그린 윤곽이 아님). 종양은 'PE Tumor VOI'를 쓸 것 (207명 중 161명에 있음): 관심영역 상자 안에서 조영 증가가 역치 이상인 부분 (역치 70~140 %는 시리즈 설명의 thresh). 'PE Tumor' = 같은 역치를 영상 전체에 적용한 것이라 심장, 혈관, 간 등 종양이 아닌 조영 부위도 들어 있음. 'Breast' = 배경 역치보다 밝은 부분 (유선 조직용, 유방 윤곽이 아님): 피부가 들어가고, 신호가 약한 MR에서는 몸 밖 잡음까지 덮음 (708개 중 234개가 영상의 20 % 이상을 덮음). 'Breast VOI' = 그 상자 안만, 잡음이 있을 수 있음. 제공처 원본이 그러함. 비어 있는 PE Tumor 라벨 66개는 올리지 않음. [영상] 시리즈의 약 절반은 조영 전후 3 또는 6 시점이 함께 있음 (같은 위치의 영상이 시점 수만큼 반복, 40개 표본 중 19개): 3D로 읽을 때 시점을 나눌 것"
 META["TCIA-4D-Lung"]["note"] = "[ROI] 이름 끝의 _cNN = 호흡 위상 NN %. 같은 위상의 CT에 연결됨. 118_HM10395는 제공처 라벨 60개 중 54개가 다른 위상의 CT를 가리켜 제외. 114, 106번에 다른 위상의 이름이 섞인 ROI가 일부 있음"
 META["Breast-MRI-NACT-Pilot"]["note"] = "[ROI] 역치로 자동 생성한 라벨 (사람이 그린 윤곽이 아님): PE Tumor = 조영 증가 70 % 이상인 부분, Breast = 유선 조직. 환자마다 치료 전후 여러 날짜의 MR. [영상] MR 189개 중 178개는 한 시리즈에 조영 전후 3~7 시점이 함께 있음 (같은 위치의 영상이 시점 수만큼 반복): 3D로 읽을 때 InstanceNumber 순서로 시점을 나눌 것. 윤곽은 첫 시점에 연결됨"
@@ -68,7 +74,7 @@ def main(write):
             if write: naming.register(c, n, title=r["title"], source=r["source"], dataset_uuid=r["dataset_uuid"], input_root=r["input_root"], by="ai-platform-dataops", note=note, licence=r["licence"], commercial_use=r["commercial_use"], real_synthetic="real", **f)
         for n, m in OLD.items():
             if (have.get(n) or {}).get("central_patient_id"): continue      # recorded already; keep what a person entered
-            note = f"[Central에 이미 있음] 이 시스템 이전에 PatientID '{m['form']}' 로 올라감. 중복을 피해 PUBLIC_ 이름으로 다시 올리지 않음 (사용자 결정 2026-12-23)"
+            note = f"[Central에 이미 있음] 이 시스템 이전에 PatientID '{m['form']}' 로 올라감. 중복을 피해 PUBLIC_ 이름으로 다시 올리지 않음 (사용자 결정 2026-12-23)" + (" " + m["note"] if m.get("note") else "")
             print("old", n, m["aliases"], note)
             if write: naming.register(c, n, title=m["title"], source=m["source"], aliases=m["aliases"], catalog_entry_id=m["entry"], input_root="/mnt2/data/Public_dataset/" + m["root"], by="ai-platform-dataops", note=note, licence=m.get("licence"), commercial_use=m["commercial_use"], region=m["region"], modality=m["modality"] + ", RTSTRUCT", real_synthetic="real", central_patient_id=m["form"])
         for e, (held, ev) in COPIES.items():

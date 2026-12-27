@@ -37,6 +37,14 @@ N = {  # name: root, provider, commercial use, sources, case regex, modality, la
  "KiTS23": ("05 Kidney and Kidney Tumor Segmentation (KiTS)/kits23-v0.1.2/kits23/dataset", "Grand Challenge", "N", lambda: pats(["imaging.nii.gz"], ["segmentation.nii.gz"]), r"^(case_\d+)$", "CT", lambda: KTS, dict(label_pairing="same_folder")),
  "WORD": ("07 WORD A large scale dataset, benchmark and clinical applicable study for abdominal organ segmentation from CT image/WORD-V0.1.0", "GitHub (HiLab)", "N", lambda: [src(a + b, r, split=s) for b, s in (("Tr", "train"), ("Val", "validation"), ("Ts", "test")) for a, r in (("images", "image"), ("labels", "label"))], r"^(word_\d+)", "CT", lambda: dict(enumerate(WORD, 1)), {}),
  "HaN-Seg": ("HaN-Seg The head and neck organ-at-risk CT&MR segmentation dataset/HaN-Seg/set_1", "Grand Challenge", "N", lambda: pats(["*_IMG_CT.nrrd"], ["*_OAR_*.nrrd"]), r"^(case_\d+)", "CT", dict, dict(label_kind="binary_masks", roi_name_regex=r"_OAR_(.+)\.seg"))}
+TS = dict(label_kind="binary_masks", label_pairing="subject"); tsd = lambda img: lambda: [src(".", "image", img), src(".", "label", "*.nii.gz")]
+N["TotalSegmentator-CT"] = ("Totalsegmentator_dataset_v201", "Zenodo", "Y", tsd("ct.nii.gz"), r"^(s\d{4})$", "CT", dict, TS)
+N["TotalSegmentator-MR"] = ("TotalsegmentatorMRI_dataset_v200", "Zenodo", "N", tsd("mri.nii.gz"), r"^(s\d{4})$", "MR", dict, TS)
+def waw():      # the tumour masks of a patient are all drawn on ONE of the four phases: only that CT; the organ maps are plain TotalSegmentator output, not used
+    T = "tumor_masks_wawtace_v1_08_05_2024"; R = P / "WAW-TACE"; ph = {d.name: {f.name.split("_")[1] for f in d.glob("*.nrrd")} for d in (R / T).iterdir() if d.is_dir()}
+    return [src(p, "image", f"{p}_{k}_scan.nii.gz") for p, v in sorted(ph.items()) for k in v] + [src(T, "label", "*.nrrd")]
+N["WAW-TACE"] = ("WAW-TACE", "Zenodo", "N", waw, r"^(\d+)_", "CT", dict, dict(label_kind="binary_masks", label_pairing="subject", roi_name_regex=r"^\d+_\d_(\d+)"))      # CC BY 4.0, but the page says "for scientific research purposes only"
+N["Freeman-Sarcopenia"] = ("Freeman_Sarcopenia/FreemanSarcopeniaDataMasksGeneration/SMIT_data", "Zenodo", "Y", lambda: [src("org", "image"), src("mask", "label")], r"^(\d+)", "CT", lambda: {1: "skeletal_muscle"}, {})
 for _n, _t, _m in (("MSD-Heart", "Task02_Heart", "MR"), ("MSD-Hippocampus", "Task04_Hippocampus", "MR"), ("MSD-Spleen", "Task09_Spleen", "CT"), ("MSD-Lung", "Task06_Lung", "CT"), ("MSD-Colon", "Task10_Colon", "CT"),
                   ("MSD-Pancreas", "Task07_Pancreas", "CT"), ("MSD-HepaticVessel", "Task08_HepaticVessel", "CT"), ("MSD-Liver", "Task03_Liver", "CT")):
     N[_n] = ("Decathlon/" + _t, MSDS, "Y", tr, r"^([A-Za-z]+_\d+)\.nii", _m, (lambda t: lambda: msd(t))(_t), {})
@@ -49,7 +57,7 @@ D = {  # original DICOM: root, commercial use
  "LCTSC": ("TCIA/LCTSC", "Y"), "CC-Radiomics-Phantom": ("TCIA/CC-Radiomics-Phantom", "Y"), "CC-Radiomics-Phantom-3": ("TCIA/CC-Radiomics-Phantom-3", "Y"), "Pancreatic-CT-CBCT-SEG": ("TCIA/Pancreatic-CT-CBCT-SEG", "Y"),
  "QIN-PROSTATE-Repeatability": ("TCIA/QIN-PROSTATE-Repeatability", "Y"), "Vestibular-Schwannoma-SEG": ("TCIA/Vestibular-Schwannoma-SEG", "Y"), "NSCLC-Interobserver1": ("TCIA/NSCLC-Radiomics-Interobserver1", "N")}
 LIC = {"LCTSC": "CC BY 3.0", "CC-Radiomics-Phantom": "CC BY 3.0", "CC-Radiomics-Phantom-3": "CC BY 3.0", "Pancreatic-CT-CBCT-SEG": "CC BY 4.0", "QIN-PROSTATE-Repeatability": "CC BY 4.0", "Vestibular-Schwannoma-SEG": "CC BY 4.0",
-       "NSCLC-Interobserver1": "CC BY-NC 3.0", "Mediastinal-Lymph-Node-SEG": "CC BY 4.0"}
+       "NSCLC-Interobserver1": "CC BY-NC 3.0", "Mediastinal-Lymph-Node-SEG": "CC BY 4.0", "TotalSegmentator-CT": "CC BY 4.0", "TotalSegmentator-MR": "CC BY-NC-SA 2.0", "WAW-TACE": "CC BY 4.0 (research only)", "Freeman-Sarcopenia": "CC BY 4.0"}
 TITLE = {"NSCLC-Interobserver1": "NSCLC-Radiomics-Interobserver1", "IRCADb-01": "3D-IRCADb-01", "TCIA-4D-Lung": "4D-Lung"}
 def proposal(name):
     if name in N:
@@ -78,12 +86,13 @@ def has_voxels(path):
     if not str(path).endswith((".nii", ".nii.gz")): return True                                      # MHA, NRRD: the freeze refuses an empty one
     import nibabel as nib
     return bool(np.any(np.asanyarray(nib.load(path).dataobj)))
+def any_voxels(paths): return any(has_voxels(p) for p in paths)      # binary masks of one image: stops at the first that is not empty
 def empty_labels(plan, root):
     """series_key of every label map without a voxel. The freeze refuses them, and after the approval a plan cannot change."""
     from concurrent.futures import ProcessPoolExecutor
-    L = [s for s in plan["series"] if s["kind"] == "rtstruct" and len(s["sources"]) == 1]
+    L = [s for s in plan["series"] if s["kind"] == "rtstruct"]
     if not L: return set()
-    with ProcessPoolExecutor(4) as ex: return {s["series_key"] for s, ok in zip(L, ex.map(has_voxels, [str(root / s["sources"][0]) for s in L], chunksize=4)) if not ok}
+    with ProcessPoolExecutor(4) as ex: return {s["series_key"] for s, ok in zip(L, ex.map(any_voxels, [[str(root / x) for x in s["sources"]] for s in L], chunksize=4)) if not ok}
 SEG_COPIES = {"NSCLC-Interobserver1": "같은 윤곽이 제공처 RTSTRUCT에 이름과 함께 있음 (21명 모두 대조, Dice 1.0, 2026-12-27)"}      # DICOM SEGs that repeat the RTSTRUCT
 def labelled_only(plan, root):
     """Exclude every series that is not CT / MR with a label, or the label of one. Returns the reasons."""
@@ -119,6 +128,10 @@ BAD["MSD-BrainTumour"] = json.loads((Path(__file__).parent / "msd_braintumour_co
 BAD["NSCLC-Radiogenomics"] = json.loads((Path(__file__).parent / "nsclc_radiogenomics_copies.json").read_text())      # 63 of 144: the same CT as MSD-Lung, in Central with its label
 def rename_rois(name, plan):
     """ROI names of converted SEGs: a wrong or repeated provider name is replaced; the provider's own words stay in the series description."""
+    if name == "WAW-TACE":                               # mask number of the provider (from 0) -> HCC_<number>
+        for s in plan["series"]:
+            c = s.get("conversion") or {}
+            if c.get("masks"): c["label_names"] = {k: "HCC_" + v for k, v in c["label_names"].items()}
     for s in plan["series"]:
         c = s.get("conversion") or {}; old = c.get("label_names") or {}
         if not c.get("seg") or name not in ("NSCLC-Radiogenomics", "ISPY1"): continue

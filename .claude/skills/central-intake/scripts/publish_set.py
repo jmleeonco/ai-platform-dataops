@@ -59,6 +59,7 @@ def in_central(st, plan):
             if x.Status in (0xFF00, 0xFF01) and d is not None: out[k] = str(d.get("PatientID", ""))
             elif x.Status not in (0, 0xFF00, 0xFF01): stop(f"Central C-FIND 0x{x.Status:04X}")
     a.release(); say("studies asked", len(todo), "cases already in Central", len(out), dict(list(out.items())[:6])); return out
+BARE_OTHER = {"TotalSegmentator-MR": "sNNNN in Central is TotalSegmentator-CT (every study looked at holds CT + RTSTRUCT, 2026-12-27)"}
 def bare_ids(st, plan, n=15):
     """Old uploads used the provider's case ID as PatientID: ask Central for a sample of them (numeric IDs mean nothing)."""
     import random
@@ -93,7 +94,9 @@ def main(name, pilots, go):
     run, plan, info = build(name, st.runs_dir if go else HERE / "dry", pilots, lambda pl: in_central(st, pl)); root, uid, err = run.meta["input_root"], run.meta["dataset_uuid"], info["errors"]
     say("run", run.id, json.dumps(info, ensure_ascii=False))
     if not info["subjects"] or info["no_label"]: stop("a case without a label")
-    if bare_ids(st, plan): stop('Central already has these cases under their bare IDs')
+    if bare_ids(st, plan):
+        if name not in BARE_OTHER: stop('Central already has these cases under their bare IDs')
+        say("bare IDs belong to another dataset:", BARE_OTHER[name])
     cov = coverage(run, plan=plan); say("coverage", {k: (v if isinstance(v, int) else len(v)) for k, v in cov.items() if k in ("unclassified", "missing_series")})
     if err or cov["unclassified"]: stop("plan not clean")
     if not go: return

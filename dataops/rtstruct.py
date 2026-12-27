@@ -100,24 +100,19 @@ def build_rtstruct(label_path: Path | list[Path], layout: str, image: dict, labe
     non-zero voxels; ROI i is label_names[i]). image: patient_id, patient_name, study_uid, study_description,
     series_uid, frame_of_reference_uid, sop_class_uid, sop_uids (one per canonical slice k), affine (4x4
     canonical LPS), shape (ni, nj, nk)."""
-    if isinstance(label_path, list):
-        masks = []
-        for i, p in enumerate(label_path, start=1):
-            data, affine = _on_grid(p, layout, image)
-            masks.append((i, data != 0))
-        present = [i for i, m in masks if m.any()]
-        values = present
-        mask_of = dict(masks)
-        if not present:
-            raise RtstructError("모든 마스크가 비어 있습니다")
+    if isinstance(label_path, list):            # read one at a time: 117 masks of a large CT do not fit in memory
+        affine = np.asarray(image["affine"], float)
+        volumes = ((i, _on_grid(p, layout, image)[0] != 0) for i, p in enumerate(label_path, start=1))
     else:
         data, affine = _on_grid(label_path, layout, image)
-        values = sorted(int(v) for v in np.unique(data) if v != 0)
-        mask_of = None
-    rois, report_rois = [], []
-    for number, value in enumerate(values, start=1):
+        volumes = ((int(v), data == v) for v in np.unique(data) if v != 0)
+    rois, report_rois, values = [], [], []
+    for value, vol in volumes:
+        if not vol.any():
+            continue
+        values.append(value)
+        number = len(values)
         name = label_names.get(value) or f"label_{value}"
-        vol = mask_of[value] if mask_of is not None else data == value
         contours, inter, total_mask, total_raster = [], 0, 0, 0
         rows, cols = np.nonzero(np.any(vol, axis=(1, 2)))[0], np.nonzero(np.any(vol, axis=(0, 2)))[0]
         i0, j0 = int(rows[0]), int(cols[0])                    # only the ROI's bounding box is traced
@@ -139,7 +134,8 @@ def build_rtstruct(label_path: Path | list[Path], layout: str, image: dict, labe
                             "contours": len(contours), "dice_roundtrip": round(dice, 4),
                             "named": value in label_names})
     if not rois:
-        raise RtstructError("라벨 볼륨에 0이 아닌 값이 없습니다")
+        raise RtstructError("모든 마스크가 비어 있습니다" if isinstance(label_path, list)
+                            else "라벨 볼륨에 0이 아닌 값이 없습니다")
     missing = sorted(set(label_names) - set(values) - {0})          # a value absent, or an empty mask
     return write_rtstruct(rois, report_rois, missing, image, series_uid, sop_uid, series_number, description, out_path)
 
