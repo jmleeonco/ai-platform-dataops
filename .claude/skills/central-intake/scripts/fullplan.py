@@ -56,8 +56,9 @@ D = {  # original DICOM: root, commercial use
  "NSCLC-Radiomics": ("NSCLC-Radiomics", "N"), "ISPY1": ("ISPY1", "Y"), "NSCLC-Radiogenomics": ("NSCLC Radiogenomics", "Y"), "TCIA-4D-Lung": ("4D-Lung", "Y"),
  # licence read on the provider's page 2026-12-23
  "LCTSC": ("TCIA/LCTSC", "Y"), "CC-Radiomics-Phantom": ("TCIA/CC-Radiomics-Phantom", "Y"), "CC-Radiomics-Phantom-3": ("TCIA/CC-Radiomics-Phantom-3", "Y"), "Pancreatic-CT-CBCT-SEG": ("TCIA/Pancreatic-CT-CBCT-SEG", "Y"),
- "QIN-PROSTATE-Repeatability": ("TCIA/QIN-PROSTATE-Repeatability", "Y"), "Vestibular-Schwannoma-SEG": ("TCIA/Vestibular-Schwannoma-SEG", "Y"), "NSCLC-Interobserver1": ("TCIA/NSCLC-Radiomics-Interobserver1", "N")}
-LIC = {"LCTSC": "CC BY 3.0", "CC-Radiomics-Phantom": "CC BY 3.0", "CC-Radiomics-Phantom-3": "CC BY 3.0", "Pancreatic-CT-CBCT-SEG": "CC BY 4.0", "QIN-PROSTATE-Repeatability": "CC BY 4.0", "Vestibular-Schwannoma-SEG": "CC BY 4.0",
+ "QIN-PROSTATE-Repeatability": ("TCIA/QIN-PROSTATE-Repeatability", "Y"), "Vestibular-Schwannoma-SEG": ("TCIA/Vestibular-Schwannoma-SEG", "Y"), "NSCLC-Interobserver1": ("TCIA/NSCLC-Radiomics-Interobserver1", "N"),
+ "CPTAC-CCRCC": ("CPTAC-CCRCC", "Y"), "CPTAC-PDA": ("CPTAC-PDA-Tumor-Annotations", "Y")}      # labels = the TCIA analysis results CPTAC-*-Tumor-Annotations, 2026-12-27
+LIC = {"CPTAC-CCRCC": "CC BY 4.0", "CPTAC-PDA": "CC BY 4.0", "LCTSC": "CC BY 3.0", "CC-Radiomics-Phantom": "CC BY 3.0", "CC-Radiomics-Phantom-3": "CC BY 3.0", "Pancreatic-CT-CBCT-SEG": "CC BY 4.0", "QIN-PROSTATE-Repeatability": "CC BY 4.0", "Vestibular-Schwannoma-SEG": "CC BY 4.0",
        "NSCLC-Interobserver1": "CC BY-NC 3.0", "Mediastinal-Lymph-Node-SEG": "CC BY 4.0", "TotalSegmentator-CT": "CC BY 4.0", "TotalSegmentator-MR": "CC BY-NC-SA 2.0", "CT-ORG": "CC BY 3.0", "WAW-TACE": "CC BY 4.0 (research only)", "Freeman-Sarcopenia": "CC BY 4.0"}
 TITLE = {"NSCLC-Interobserver1": "NSCLC-Radiomics-Interobserver1", "IRCADb-01": "3D-IRCADb-01", "TCIA-4D-Lung": "4D-Lung"}
 def proposal(name):
@@ -78,6 +79,10 @@ def refs(path):
     for f in d.get("ReferencedFrameOfReferenceSequence", []):
         for y in f.get("RTReferencedStudySequence", []): out |= {str(x.SeriesInstanceUID) for x in y.get("RTReferencedSeriesSequence", [])}
     return out
+def drawn(path):
+    """False when a provider RTSTRUCT holds no closed contour: seed points only, or "No Findings"."""
+    d = pydicom.dcmread(path, stop_before_pixels=True)
+    return any(str(c.ContourGeometricType) != "POINT" for r in d.get("ROIContourSequence", []) for c in r.get("ContourSequence", []))
 def has_voxels(path):
     """False when a label file holds nothing but zeros (a case where the structure is absent)."""
     import numpy as np
@@ -99,9 +104,10 @@ def labelled_only(plan, root):
     """Exclude every series that is not CT / MR with a label, or the label of one. Returns the reasons."""
     why = Counter(); S = plan["series"]; byuid = {s["source_ids"]["series_uid"] if s.get("source_ids") else s["series_key"]: s for s in S}; keep = set()
     lab = [s for s in S if s["kind"] == "dicom" and s["modality"] in ("RTSTRUCT", "SEG")]
-    with ThreadPoolExecutor(12) as ex: R = list(ex.map(lambda s: refs(root / s["sources"][0]), lab))
-    gate = lambda s: next(iter(re.findall(r"([\d.]+)\s*%", s.get("description") or "")), None); other = set()      # 4D CT: the breathing phase in the description
-    for s, r in zip(lab, R):
+    with ThreadPoolExecutor(12) as ex: R = list(ex.map(lambda s: refs(root / s["sources"][0]), lab)); DR = list(ex.map(lambda s: s["modality"] != "RTSTRUCT" or drawn(root / s["sources"][0]), lab))
+    gate = lambda s: next(iter(re.findall(r"([\d.]+)\s*%", s.get("description") or "")), None); other = set(); nodraw = set()      # 4D CT: the breathing phase in the description
+    for s, r, dr in zip(lab, R, DR):
+        if not dr: nodraw.add(s["series_key"]); continue
         im = [byuid[u] for u in r if u in byuid and byuid[u]["modality"] in ("CT", "MR")]
         if s["modality"] == "RTSTRUCT" and any(gate(s) and gate(x) and gate(s) != gate(x) for x in im): other.add(s["series_key"]); continue
         if im and len(im) == len(r): keep |= {s["series_key"], *(x["series_key"] for x in im)}
@@ -119,6 +125,7 @@ def labelled_only(plan, root):
         elif s["modality"] in ("CT", "MR") and s["kind"] in ("dicom", "nifti"): w = "라벨이 없는 영상 시리즈"
         elif s["modality"] == "PT": w = "PET은 이번 범위가 아님"
         elif s["series_key"] in other: w = "제공처 라벨이 다른 호흡 위상의 CT를 가리킴 (라벨 설명의 위상과 CT의 위상이 다름)"
+        elif s["series_key"] in nodraw: w = "윤곽이 없는 RTSTRUCT (시작점 표시 또는 No Findings)"
         elif s in lab: w = "라벨이 가리키는 CT / MR 시리즈가 폴더에 없음 (또는 PET)"
         else: w = f"CT / MR / 라벨이 아님 ({s['modality']})"
         s["excluded"], s["needs_review"] = True, False; s["exclude_reason"] = w; why[w] += 1
