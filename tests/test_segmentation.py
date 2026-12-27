@@ -129,6 +129,27 @@ def test_wrong_provider_name_is_replaced_and_kept_in_the_description(tmp_path, r
     assert ds.SeriesDescription == "Tumor (SEG label: Heart)"
 
 
+def test_a_contour_over_64_kb_stays_a_readable_ds(tmp_path):
+    import warnings
+    from dataops.dicom_tags import apply
+    from dataops.rtstruct import write_rtstruct
+    a = np.linspace(0, 2 * np.pi, 5000, endpoint=False)
+    for n, ts in ((len(a), "1.2.840.10008.1.2"), (50, "1.2.840.10008.1.2.1")):
+        xyz = np.c_[100 * np.cos(a[:n]), 100 * np.sin(a[:n]), np.full(n, -100.0)]
+        image = {"patient_id": "P", "patient_name": "P", "study_uid": "1.2.3", "study_description": "", "series_uid": "1.2.3.4",
+                 "sop_class_uid": "1.2.840.10008.5.1.4.1.1.4", "frame_of_reference_uid": "1.2.3.5", "sop_uids": ["1.2.3.6"]}
+        report = [{"dice_roundtrip": 1.0, "named": True, "value": 1, "contours": 1}]
+        out = tmp_path / f"{n}.dcm"
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            write_rtstruct([(1, "Breast", 1, [(0, xyz)])], report, [], image, "1.2.3.7", "1.2.3.8", 1, "d", out)
+            apply(out, {"ClinicalTrialProtocolID": "X"})
+        ds = pydicom.dcmread(out)
+        c = ds.ROIContourSequence[0].ContourSequence[0]
+        assert ds.file_meta.TransferSyntaxUID == ts and c["ContourData"].VR == "DS"
+        assert np.allclose(np.array(c.ContourData, float).reshape(-1, 3), xyz, atol=6e-4)
+
+
 def test_frames_between_slices_are_counted_not_merged(tmp_path, run):
     root = tmp_path / "in"
     ct = write_ct_series(root / "ct", "P1")

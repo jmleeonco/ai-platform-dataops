@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from pydicom.dataset import Dataset, FileMetaDataset
 from pydicom.sequence import Sequence
-from pydicom.uid import ExplicitVRLittleEndian, PYDICOM_IMPLEMENTATION_UID
+from pydicom.uid import ExplicitVRLittleEndian, ImplicitVRLittleEndian, PYDICOM_IMPLEMENTATION_UID
 from skimage.draw import polygon as fill_polygon
 from skimage.measure import approximate_polygon, find_contours
 
@@ -149,6 +149,7 @@ def write_rtstruct(rois: list, report_rois: list, missing: list, image: dict, se
     """Write the object. rois: (number, name, colour value, [(index into image["sop_uids"], xyz mm)]). image["study"]
     (optional): study-level values the RTSTRUCT shares with an original DICOM study."""
     study = image.get("study") or {}
+    long_contour = False
     ds = Dataset()
     ds.file_meta = FileMetaDataset()
     ds.file_meta.MediaStorageSOPClassUID = RTSTRUCT_SOP_CLASS
@@ -222,6 +223,7 @@ def write_rtstruct(rois: list, report_rois: list, missing: list, image: dict, se
             c.ContourGeometricType = "CLOSED_PLANAR"
             c.NumberOfContourPoints = len(xyz)
             c.ContourData = [f"{v:.3f}" for v in xyz.reshape(-1)]
+            long_contour |= sum(len(str(v.original_string)) + 1 for v in c.ContourData) > 65000
             rc.ContourSequence.append(c)
         ds.ROIContourSequence.append(rc)
         obs = Dataset()
@@ -231,6 +233,8 @@ def write_rtstruct(rois: list, report_rois: list, missing: list, image: dict, se
         obs.ROIInterpreter = ""
         ds.RTROIObservationsSequence.append(obs)
 
+    if long_contour:                     # explicit VR holds at most 64 kB in a DS element (it would become UN); implicit VR has no such limit
+        ds.file_meta.TransferSyntaxUID = ImplicitVRLittleEndian
     out_path.parent.mkdir(parents=True, exist_ok=True)
     ds.save_as(out_path, enforce_file_format=True)
     worst = min(r["dice_roundtrip"] for r in report_rois)
