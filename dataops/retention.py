@@ -125,6 +125,35 @@ def _first_instances(manifest: dict) -> list[dict]:
     return list({i["path"]: i for i in [*first.values(), *low.values()]}.values())
 
 
+def _elements_json(ds) -> dict:
+    """pydicom's JSON of a dataset; an element whose value is not of its VR (CPTAC-PDA: "F" where an IS number belongs)
+    is kept as text (LO), alone, wherever it sits in a sequence; as UN pydicom would read it as a number again."""
+    kw = {"bulk_data_threshold": 1 << 20, "bulk_data_element_handler": lambda el: ""}
+    try:
+        return ds.to_json_dict(**kw)
+    except (ValueError, TypeError, OverflowError):
+        pass
+    out = {}
+    for tag in sorted(ds.keys()):
+        key = f"{tag:08X}"
+        try:
+            el = ds[tag]
+        except (ValueError, TypeError, OverflowError):  # the value cannot even be read: its bytes
+            raw = ds.get_item(tag).value or b""
+            out[key] = {"vr": "LO", "Value": [raw.decode("latin-1").strip(" \0")]}
+            continue
+        if el.VR == "SQ":
+            out[key] = {"vr": "SQ", "Value": [_elements_json(item) for item in el.value]}
+            continue
+        try:
+            out[key] = el.to_json_dict(kw["bulk_data_element_handler"], kw["bulk_data_threshold"])
+        except (ValueError, TypeError, OverflowError):
+            v = el.value
+            many = isinstance(v, (list, tuple, pydicom.multival.MultiValue))
+            out[key] = {"vr": "LO", "Value": [str(x) for x in (v if many else [v])]}
+    return out
+
+
 def _header_json(ds) -> dict:
     """An element whose bytes do not fit its VR (Philips (01F1,1026): text where the private dictionary says FD) is kept
     as UN with its bytes; it must not stop the purge."""
@@ -133,7 +162,7 @@ def _header_json(ds) -> dict:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            return ds.to_json_dict(bulk_data_threshold=1 << 20, bulk_data_element_handler=lambda el: "")
+            return _elements_json(ds)
     finally:
         pydicom.config.convert_wrong_length_to_UN = old
 

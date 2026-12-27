@@ -245,3 +245,25 @@ def test_header_with_a_wrong_length_element_is_kept(tmp_path):
     js = retention._header_json(pydicom.dcmread(tmp_path / "a.dcm"))
     assert js["01F11026"]["vr"] == "UN" and js["00080018"]["Value"] == ["1.2.3"]
     assert not pydicom.config.convert_wrong_length_to_UN
+
+
+def test_header_with_text_in_a_number_element_is_kept():
+    """CPTAC-PDA: the provider wrote "F" in an IS element; only that element falls back to text, also inside a sequence."""
+    import pydicom
+    from pydicom.dataelem import RawDataElement
+    from pydicom.tag import Tag
+    raw = RawDataElement(Tag("InstanceNumber"), "IS", 2, b"F ", 0, False, True)
+    inner = pydicom.Dataset()
+    inner.PatientID = "in"
+    inner[raw.tag] = raw
+    ds = pydicom.Dataset()
+    ds.PatientID = "PUBLIC_X_1"
+    ds.SeriesNumber = 3
+    ds[raw.tag] = raw
+    ds.ReferencedSeriesSequence = [inner]
+    js = retention._header_json(ds)
+    assert js["00100020"]["Value"] == ["PUBLIC_X_1"] and js["00200011"]["Value"] == [3]
+    assert js["00200013"] == {"vr": "LO", "Value": ["F"]}
+    back = pydicom.Dataset.from_json(js)
+    assert back["InstanceNumber"].value == "F"
+    assert back.ReferencedSeriesSequence[0].PatientID == "in"
