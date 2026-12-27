@@ -82,6 +82,11 @@ A = {
  "PROSTATE-DIAGNOSIS": ("PROSTATE-DIAGNOSIS", "Y", "MR_images", "(.+)", _svnvb("ProstateDx_Training_Segmentations")),
  "CHAOS-CT": (CH + "CT", "N", ".", r"^(\d+)$", _chaos_ct), "CHAOS-MR": (CH + "MR", "N", ".", r"^(\d+)$", _chaos_mr)}
 LIC.update({"Pancreas-CT": "CC BY 3.0", "ISBI-MR-Prostate-2013": "CC BY 3.0", "Prostate-3T": "CC BY 3.0", "PROSTATE-DIAGNOSIS": "CC BY 3.0", "CHAOS-CT": "CC BY-NC-SA 4.0", "CHAOS-MR": "CC BY-NC-SA 4.0"})
+# CTPelvic1K: masks exist only in the provider's tar.gz; runtime/sources/CTPelvic1K holds them unpacked + links to the CTs on the NAS. Values read off
+# the images (2 = patient left: opposite the ascending colon in 3 cases) and equal to the order in the paper.
+N["CTPelvic1K"] = ("/drive/project/ai-platform-dataops/runtime/sources/CTPelvic1K", "Zenodo", "N", lambda: [src("images", "image"), src("masks", "label")], r"(CLINIC_(?:metal_)?\d{4})", "CT",
+                   lambda: {1: "sacrum", 2: "hip_left", 3: "hip_right", 4: "lumbar_spine"}, {})
+LIC["CTPelvic1K"] = "CC BY-NC-SA 4.0"
 def attach(name, plan, inv, root):
     """Label files of the provider onto the DICOM series they were drawn on: only a series of the same size and place takes them."""
     from dataops import labels_on_dicom as lod; from dataops.inventory import read_dicom_header; from dataops.rtstruct import RtstructError

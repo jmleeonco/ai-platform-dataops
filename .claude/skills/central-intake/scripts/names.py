@@ -13,7 +13,7 @@ META = {
  "MSD-HepaticVessel": M(8, "HepaticVessel", 20, "ABD", "CT"), "MSD-Spleen": M(9, "Spleen", 21, "ABD", "CT"), "MSD-Colon": M(10, "Colon", 22, "ABD", "CT"),
  "CT-ORG": A("CTORG", "CT Organ Segmentation", e=23, reg="HN, THX, ABD, PEL"),
  "WAW-TACE": A("WAWTACE", "Warsaw TACE HCC", reg="ABD"), "CPTAC-CCRCC": A("CPTAC-CCRCC-Tumor-Annotations", "Clear Cell Renal Cell Carcinoma", reg="THX, ABD", mod="CT, MR"), "CPTAC-PDA": A("CPTAC-PDA-Tumor-Annotations", "Pancreatic Ductal Adenocarcinoma", reg="ABD", mod="CT, MR"),
- "Pancreas-CT": A("NIH Pancreas-CT", "TCIA Pancreas-CT", "NIH-82", reg="ABD"), "ISBI-MR-Prostate-2013": A("NCI-ISBI 2013", "ISBI 2013 Prostate", "Prostate3T", "ProstateDx", reg="PEL", mod="MR"),
+ "CTPelvic1K": A("CT Pelvic 1K", "CTPelvic1K CLINIC", "CLINIC-metal", reg="PEL"), "Pancreas-CT": A("NIH Pancreas-CT", "TCIA Pancreas-CT", "NIH-82", reg="ABD"), "ISBI-MR-Prostate-2013": A("NCI-ISBI 2013", "ISBI 2013 Prostate", "Prostate3T", "ProstateDx", reg="PEL", mod="MR"),
  "Prostate-3T": A("Prostate3T", "Prostate 3T SV NVB", reg="PEL", mod="MR"), "PROSTATE-DIAGNOSIS": A("ProstateDx", reg="PEL", mod="MR"),
  "CHAOS-CT": A("CHAOS", "Combined Healthy Abdominal Organ Segmentation", reg="ABD"), "CHAOS-MR": A("CHAOS", "Combined Healthy Abdominal Organ Segmentation", "CHAOS T1-DUAL T2-SPIR", reg="ABD", mod="MR"),
  "Freeman-Sarcopenia": A("Freeman Sarcopenia Detection Dataset", "SMIT_data", "L3 skeletal muscle", reg="ABD"),
@@ -67,6 +67,7 @@ META["Pancreas-CT"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순
 META["ISBI-MR-Prostate-2013"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. peripheral_zone / central_gland. Prostate-3T와 PROSTATE-DIAGNOSIS 두 컬렉션에서 온 80명 (증례 이름 Prostate3T-, ProstateDx-). Prostate3T-01-0019는 제공처 라벨에 central_gland만 있고 전립선 거의 전체를 덮음. ProstateDx-01-0055는 라벨과 영상의 장수가 달라 제외"
 META["Prostate-3T"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. seminal_vesicles / neurovascular_bundles 라벨이 있는 15명만. 전립선(PZ / CG) 라벨이 있는 다른 환자는 ISBI-MR-Prostate-2013에 있음"
 META["PROSTATE-DIAGNOSIS"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. seminal_vesicles / neurovascular_bundles 라벨. ISBI-MR-Prostate-2013과 같은 환자는 다시 올리지 않음"
+META["CTPelvic1K"]["note"] = "새로 모은 CLINIC 103명과 CLINIC-metal 중 라벨이 있는 14명만. sacrum / hip_left / hip_right / lumbar_spine. AI가 먼저 그리고 사람이 고친 라벨. 다른 공개 CT에 붙인 라벨(dataset1~5)은 올리지 않음. 논문은 CC BY-NC-SA 4.0, Zenodo는 CC BY 4.0으로 적혀 있어 비상업으로 기록. 마스크는 제공처 tar.gz에서 풀어 씀"
 META["CHAOS-CT"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. 간만 있음 (간 기증자, 건강한 간). CHAOS-MR과는 다른 환자이므로 번호가 같아도 같은 사람이 아님"
 META["CHAOS-MR"]["note"] = "[라벨] 제공처의 별도 파일을 화소 순서대로 원본 DICOM 시리즈에 RTSTRUCT로 붙임. liver / kidney_right / kidney_left / spleen. T1-DUAL 시리즈에는 In-phase와 Out-phase 영상이 함께 들어 있고 라벨은 In-phase 영상에 붙음 (위치는 같음). CHAOS-CT와는 다른 환자"
 META["Freeman-Sarcopenia"]["note"] = "[ROI] skeletal_muscle = 요추 3번 높이의 골격근 단면 (임상의가 그림). [영상] 증례마다 CT 5단면뿐, 2건은 10단면 (전체 CT가 아님)"
