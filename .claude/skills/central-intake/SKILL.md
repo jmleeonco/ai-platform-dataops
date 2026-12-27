@@ -49,6 +49,10 @@ The local SCP (OncoStudio) has to be on for the pilot of each dataset only. Cent
    look, and put a case whose provider label is wrong in `BAD` of fullplan.py with the reason.
    On the sheet, compare the header's `right=/down=` with the anatomy you see: MSD-Heart says axial but shows sagittal slices (the
    provider's NIfTI has a default orientation); such a set gets a note in the registry. A set already in Central: `look_central.py RUN 8`.
+   **Labels in separate files** (`A` in fullplan.py, `dataops/labels_on_dicom.py`): the round trip, `verify_set.py` and the Dice all use the same
+   placement, so they are blind to a wrong flip; only the pixels show it. For mode `index` measure the HU spread inside the label over ALL cases
+   through `labels_on_dicom.place` itself, for each flip, before the freeze, never with a separate script's own slice order (Pancreas-CT 2026-12-28:
+   images stored upside down, so the slice normal points to the feet; "flip z" was wrong, the numbers were 1.0, and the look caught it).
    **Read** `runtime/central/NAME.log` and `NAME.verify` yourself before you call it done.
 
 `verify_set.py RUN [n]` shares no code with the converter: C-FIND of every series (count, PatientID), the DB rows, and

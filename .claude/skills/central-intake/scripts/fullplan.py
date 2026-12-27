@@ -76,7 +76,7 @@ def _chaos_mr(root, s):
     k = s["sources"][0].split("/")[1]; return [(sorted(str(p.relative_to(root)) for p in (root / s["subject_key"] / k / "Ground").glob("*.png")), {"mode": "slices", "match": "stem", "subset": True}, {63: "liver", 126: "kidney_right", 189: "kidney_left", 252: "spleen"})]
 CH = "03 Combined Healthy Abdominal Organ Segmentation (CHAOS)/CHAOS_Train_Sets/Train_Sets/"
 A = {
- "Pancreas-CT": ("02 Pancreas-CT TCIA", "Y", "Pancreas-CT", "(.+)", lambda root, s: [([f"TCIA_pancreas_labels-02-05-2017/label{_num(s)}.nii.gz"], {"mode": "index", "flip": "z"}, {1: "pancreas"})] if (root / f"TCIA_pancreas_labels-02-05-2017/label{_num(s)}.nii.gz").exists() else []),
+ "Pancreas-CT": ("02 Pancreas-CT TCIA", "Y", "Pancreas-CT", "(.+)", lambda root, s: [([f"TCIA_pancreas_labels-02-05-2017/label{_num(s)}.nii.gz"], {"mode": "index", "flip": ""}, {1: "pancreas"})] if (root / f"TCIA_pancreas_labels-02-05-2017/label{_num(s)}.nii.gz").exists() else []),
  "ISBI-MR-Prostate-2013": ("ISBI-MR-Prostate-2013", "Y", ".", "(.+)", _isbi),
  "Prostate-3T": ("Prostate-3T", "Y", "manifest-La6DeDkm568029047075601590", "(.+)", _svnvb("Prostate3T_Training_Segmentations")),
  "PROSTATE-DIAGNOSIS": ("PROSTATE-DIAGNOSIS", "Y", "MR_images", "(.+)", _svnvb("ProstateDx_Training_Segmentations")),

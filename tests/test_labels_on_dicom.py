@@ -67,6 +67,18 @@ def test_index_mode_ignores_the_header_and_flips(tmp_path):
     assert np.array_equal(lod.place([p], h, {"mode": "index", "flip": "yz"})[0][0], truth())
 
 
+def test_index_flip_z_is_along_the_slice_normal_not_towards_the_head(tmp_path):
+    """Images stored upside down (Pancreas-CT, rows running to the front): their normal points to the feet, so a label
+    whose first slice is the highest one needs no flip."""
+    _, h = heads(tmp_path)
+    for x in h:
+        x["iop"] = [1, 0, 0, 0, -1, 0]
+    p = volume(tmp_path / "a.nrrd", truth())
+    v, order, _, _ = lod.place([p], h, {"mode": "index"})
+    assert order == list(range(N))[::-1] and np.array_equal(v[0], truth())
+    assert h[order[0]]["ipp"][2] == max(x["ipp"][2] for x in h)
+
+
 @pytest.mark.parametrize("match", ["stem", "number"])
 def test_slice_pictures(tmp_path, match):
     fs, h = heads(tmp_path, reverse_numbers=match == "number")
