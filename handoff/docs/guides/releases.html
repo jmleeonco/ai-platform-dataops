@@ -72,6 +72,8 @@
   <p>The coloured dot next to each model version on <code>/packaging/</code> means: green, that version has /spec numbers
   (an evaluation); orange, only another version has; grey, none. Before 2026-10-29 every dot was grey, because the page
   read a Notion-era cache that no longer exists.</p>
+  <p>The ROI count of a model version on <code>/packaging/</code> leaves out every channel named <code>background</code>: channel 0
+  and the classes the bundle masks, as CT2MR 1.1.0 does (A-CALC-BACKGROUND, 2026-12-28).</p>
   <p><b>Config 관리</b> (<code>/config</code>) keeps the shared config files of a release (ROI presets, channel
   modifications, landmarks, the OD models) as git tags: <code>vx.y.z</code> for a package and <code>vx.y.z.n</code> for a
   sub-revision registered on top of it (1.7.0.1, 1.7.0.2). The <i>latest</i> badge is the highest of these by number;

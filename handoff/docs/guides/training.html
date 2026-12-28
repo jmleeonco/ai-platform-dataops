@@ -1729,6 +1729,11 @@
     lower channel. The stored 2.0.0 results were scored the same way, voxel for voxel. Before this, the calculator refused
     such a reference (<code>GT one-hot has 18 channels but the model has 19 classes</code>) whenever the model returned one
     channel per class.</li>
+    <li id="eval-masked"><b>A class a bundle masks is not scored (A-CALC-BACKGROUND, 2026-12-28).</b> CT2MR 1.1.0 names some
+    channels <code>background</code> in <code>global_fingerprint.json</code>; the weights still have the channel. Such a channel gets no
+    row, enters no mean, adds no volume and is left out of a saved prediction. The run says so at the start
+    (<code>[classes] 9 masked channel(s) left out</code>). A case whose own class list names only masked classes has no reference for
+    the model: it is run, and no structure counts it. Results stored before are not rewritten.</li>
     <li id="release-evaluation"><b>A model release triggers it too (v1.89 §98.1).</b> After the release and its dataset bundle,
     the hub asks ai-pipeline for the full standard evaluation of the released version on that bundle
     (<code>POST /api/v1/deploy/models/{family}/{version}/evaluate</code>); it runs on the same queue and writes

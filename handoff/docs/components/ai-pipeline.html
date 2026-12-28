@@ -625,7 +625,9 @@
   <code>roi_count</code> — the hub computes <code>rois_added</code> and searches by ROI from them; per model:
   <code>latest_deployed_version</code> (the highest that is not a release copy), <code>highest_released_version</code>,
   <code>can_rename</code> / <code>rename_refusal</code> (<code>{detail: shipped_by_package, packages[]}</code>). The dashboard's
-  <code>development_versions</code> follow the new meaning</td></tr>
+  <code>development_versions</code> follow the new meaning. A class that a bundle masks by naming its channel
+  <code>background</code> (CT2MR 1.1.0) is no ROI anywhere: a result row of that name is left out of every table, mean, evaluation
+  registration and channel-swap check (A-CALC-BACKGROUND, 2026-12-28)</td></tr>
   <tr><td><code>POST models/{family}/rename {name, dry_run?}</code> (new; admin through the hub)</td><td>the model's folder (every
   version) is renamed in place — one <code>os.rename</code>, no weights or fingerprints written — and so are its
   <code>metrics/</code>, <code>data/</code> and <code>config/train_manifests/</code> folders; ai-pipeline's records follow:
