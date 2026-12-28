@@ -279,7 +279,8 @@
   labels left out. A project uses its own pace after at least 10 delivered scans on 3 days, before that the median pace of
   similar past projects. <b>Labeling ends</b> after scans left ÷ pace, in working days from today. Then <b>7 days Training
   and 7 days CQA</b> (calendar days): release = labeling end + 14 days; in Training its start + 14 days; in CQA its start +
-  7 days; never before today. A project is released when the last of its ROIs is. When nothing was delivered for 10 working
+  7 days. When that day is already past there is no estimate: the row, the project and the request say <i>overdue since</i>
+  that day (§148.6, <code>overdue_since</code>, <code>release_est</code> null). A project is released when the last of its ROIs is. When nothing was delivered for 10 working
   days and scans remain, the row says <i>no delivery since …</i> and its date is marked <i>uncertain</i>; when no date can
   be computed the row says why (<i>no cases yet</i>, <i>no goal set</i>). A plan's date always wins over the estimate. Until a
   hub has S-ROADMAP-STAGES, the page shows that hub's older estimate under the new words.</p>
