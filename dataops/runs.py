@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import naming
+from .summaries import plan_head
 from .util import RUN_ID_RE, now_iso, read_json, sha256_json, write_json
 
 # Browser flow:  ANALYZING -> PLANNED/NEEDS_INPUT -> PILOT_READY -> PILOT_SENT -> APPROVED -> PREPARED
@@ -134,9 +135,8 @@ def list_runs(runs_dir: Path) -> list[dict]:
     for d in sorted(runs_dir.iterdir(), reverse=True):
         if RUN_ID_RE.fullmatch(d.name) and (d / "run.json").exists():
             meta = read_json(d / "run.json")
-            plan = read_json(d / "plan.json", {}) or {}
-            meta["dataset_name"] = (plan.get("dataset") or {}).get("name")
-            ds = plan.get("dataset") or {}
+            ds = plan_head(d).get("dataset") or {}
+            meta["dataset_name"] = ds.get("name")
             # policy v1.1 (§136, §136.1): [PUBLIC_]<dataset name> heads the PatientID where a plan has a name
             meta["patient_id_prefix"] = ((naming.id_prefix(ds["dataset_name"], ds.get("origin")) if ds.get("origin")
                                           else ds["dataset_name"]) if ds.get("dataset_name") else ds.get("patient_id_prefix"))

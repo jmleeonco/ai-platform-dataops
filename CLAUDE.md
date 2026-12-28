@@ -58,17 +58,19 @@ PY=~/.venvs/ai-platform-dataops/bin/python
 set -a; . ~/.config/ai-platform-dataops/env; set +a              # only for ad-hoc scripts; never print it
 deploy/db.sh up                                                    # MariaDB 11.4, container ai-platform-dataops-db, 127.0.0.1:13306
 PYTHONPATH=. $PY -m dataops db-status | db-migrate                 # migrations are additive
-deploy/web.sh start|stop|restart|restart-web|status|logs          # web + one job worker on :8096
+deploy/web.sh start|stop|restart|restart-web|status|logs          # web + one job worker on :8096 (systemd user units)
 ```
 
 - **Tests**: check `MemAvailable` ≥ 12 GB first (D51), then
-  `PYTHONPATH=. ~/.venvs/ai-platform-dataops/bin/python -m pytest -q -p no:warnings` → **300 passed** (2026-12-24,
+  `PYTHONPATH=. ~/.venvs/ai-platform-dataops/bin/python -m pytest -q -p no:warnings` → **318 passed** (2026-12-28,
   ~130 s; needs the DB container; DB tests create and drop `dataops_test_*` schemas) and
   `bash /drive/project/onco-mlops/scripts/docs-gate.sh HEAD~1..HEAD` (silent = OK; also the pre-commit hook).
 - **Deploy**: the workspace is the production tree. Once a change is proven, `deploy/web.sh restart-web` (a running
   job in the worker keeps going); `deploy/web.sh restart` also restarts the worker — check `/` for a running job
   first. The worker restarts itself before its next job when `dataops/*.py` changed (A-DO-SEARCH), so `restart-web`
-  is enough. Not auto-started after a reboot: `deploy/db.sh up` then `deploy/web.sh start`. Roll back with
+  is enough. Both are systemd user units (`ai-platform-dataops-web`, `-worker`; templates `deploy/user/`, D-WEB-SUPERVISOR):
+  back by themselves after a crash, a kill or a reboot; 5 starts in 10 min → `failed` until `web.sh start`. Never start
+  `serve` / `worker` by hand. Why one stopped: `~/.cache/ai-platform-dataops/exits.log`. Roll back with
   `git revert` + `restart-web`.
 - **Health**: `curl -s http://10.101.1.183:8096/health` → 200 `{"ok":true,…}` (no token, no DB; the hub proxy probes
   it); `/` → 200 too. Bound to the LAN address only; `127.0.0.1` does not answer.

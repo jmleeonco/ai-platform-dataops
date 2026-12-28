@@ -1,7 +1,7 @@
 """Background jobs started from the browser: analyze a folder, pilot (2 cases -> local SCP), publish.
 
 The web process only writes job files (runtime/jobs/<id>.json); one worker process (`python -m dataops
-worker`, started by deploy/web.sh) runs them one at a time and appends progress to <id>.log. A job that
+worker`, a systemd user unit, see deploy/web.sh) runs them one at a time and appends progress to <id>.log. A job that
 was running when the worker stopped is marked failed on the next start (its run keeps its last state;
 every step is safe to repeat).
 """

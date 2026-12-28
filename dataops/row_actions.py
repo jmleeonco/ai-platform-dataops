@@ -17,6 +17,7 @@ from .jobs import active_job
 from .local_send import destination
 from .retention import holds_images, slot_holders
 from .runs import Run, RunError, list_runs
+from .summaries import plan_head
 
 PILOT_STATES = ("PLANNED", "PILOT_READY", "PILOT_SENT", "PILOT_PARTIAL", "PILOT_FAILED")
 LOCAL_FROM_PLAN = ("PLANNED",)
@@ -120,10 +121,6 @@ def _no(why: str, next_label: str | None = None, next_url: str | None = None) ->
     return {"ok": False, "why": why, "next": (next_label, next_url) if next_label else None}
 
 
-def _subjects_active(plan: dict) -> int:
-    return len({s["subject_key"] for s in plan.get("series", []) if not s.get("excluded") and s["kind"] != "rtstruct"})
-
-
 def actions(row: dict, ctx: Context, resolve_root: bool = True) -> dict:
     """{"pilot" | "local" | "samples": {"ok", "why", "next", "subjects", "dest", "run_id", "root"}}. Without
     `resolve_root` (the list page: no NAS listing per row) 샘플 보기 only says whether there is something to read."""
@@ -172,8 +169,7 @@ def actions(row: dict, ctx: Context, resolve_root: bool = True) -> dict:
     else:
         run = Run(s.runs_dir, run_meta["run_id"])
         st = run_meta["status"]
-        plan = run.load("plan.json") or {}
-        subjects = ((plan.get("pilot") or {}).get("subjects")) or []
+        subjects = plan_head(run.dir).get("pilot_subjects") or []
         if st not in PILOT_STATES:
             out["pilot"] = _no(f"파일럿 단계가 아닙니다 (run 상태 {st})", "run 보기", f"/runs/{run.id}")
         elif not subjects:
@@ -190,10 +186,9 @@ def actions(row: dict, ctx: Context, resolve_root: bool = True) -> dict:
         run = Run(s.runs_dir, run_meta["run_id"])
         st = run_meta["status"]
         if st in LOCAL_FROM_PLAN:
-            plan = run.load("plan.json") or {}
             out["local"] = send_busy() or {"ok": True, "why": "", "next": None, "run_id": run.id,
-                                           "subjects": _subjects_active(plan), "dest": ctx.dest, "from_plan": True}
-        elif st in LOCAL_FROM_FREEZE and run.load("manifest.json") and holds_images(run.dir):
+                                           "subjects": plan_head(run.dir).get("subjects_active") or 0, "dest": ctx.dest, "from_plan": True}
+        elif st in LOCAL_FROM_FREEZE and holds_images(run.dir) and run.load("manifest.json"):
             man = run.load("manifest.json")
             out["local"] = send_busy() or {"ok": True, "why": "", "next": None, "run_id": run.id, "dest": ctx.dest,
                                            "subjects": len({x["subject_key"] for x in man.get("series", [])}),

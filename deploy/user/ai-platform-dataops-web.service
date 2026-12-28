@@ -1,0 +1,32 @@
+# DataOps web app (:8096) as a systemd *user* unit (no sudo; linger is on), outside any agent terminal (D-WEB-SUPERVISOR, 2026-12-28).
+# Installed, updated and started by deploy/web.sh, never by hand: it fills in @REPO@, @PY@, @STATE@ and copies this
+# file to ~/.config/systemd/user/. Secrets stay in ~/.config/ai-platform-dataops/env (read by dataops/config.py).
+# Only the web: a restart here never touches the worker or its running job.
+
+[Unit]
+Description=DataOps web app (:8096)
+Documentation=file://@REPO@/docs/OPERATIONS.md
+# A crash loop ends in "failed": at most 5 starts in 10 minutes. deploy/web.sh start / restart clears the count.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=exec
+WorkingDirectory=@REPO@
+UMask=0077
+Environment=PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1
+# ~/.local/bin: the headless claude of the analysis agent
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=@PY@ -m dataops serve
+ExecStopPost=/bin/bash @REPO@/deploy/exit_note.sh web @STATE@
+
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+
+StandardOutput=append:@STATE@/web.log
+StandardError=append:@STATE@/web.log
+SyslogIdentifier=ai-platform-dataops-web
+
+[Install]
+WantedBy=default.target

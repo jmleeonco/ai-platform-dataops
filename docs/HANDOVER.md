@@ -49,7 +49,7 @@ cd /drive/project/ai-platform-dataops
 PY=~/.venvs/ai-platform-dataops/bin/python
 set -a; . ~/.config/ai-platform-dataops/env; set +a          # for ad-hoc scripts
 PYTHONPATH=. $PY -m pytest -q -p no:warnings                  # 170 tests, ~130 s (DB tests use dataops_test_* schemas)
-deploy/web.sh start|stop|restart|restart-web|status|logs      # web (:8096) + one job worker; not auto-started after reboot
+deploy/web.sh start|stop|restart|restart-web|status|logs      # web (:8096) + one job worker, systemd user units (back by themselves)
 deploy/db.sh up                                                # Docker MariaDB 11.4, container ai-platform-dataops-db, 127.0.0.1:13306
 $PY -m dataops db-status | db-migrate
 ```
@@ -89,7 +89,8 @@ screenshots.
 | Web | `web/app.py` (runs, reports, sample views, Central page, backups), `web/actions.py` (POST actions), `web/dbview.py` (`/tables` DB 테이블 page: picker, raw tables, live, 기존 DB; `/db*`, `/legacy` redirects), `web/catalog.py` (`/datasets`, `/series/<uid>`, `/search`), `web/browse.py` (the joined views of `/tables` + search panel; `/browse` redirects, `/browse.csv`) |
 | ROI review (A-DO-ROIQ, U325) | `roi_review.py` (per dataset × ROI review: status / reason / standard name / reviewer, history; automatic numbers — cases on page load, empty contours / volume / slices from the `roistats` dataset job or `roi-stats`; list + search filter rules), view in `web/dataset_view.py` (`/tables/ds/<key>#roi`, `…/roi`, `…/roi/history`, `…/roistats`), `templates/_roi_table.html`, migration 0014 |
 | Duplicates (2026-12-23) | `dataset_names.central_patient_id` and table `dataset_copies` (migration 0015); status `duplicate`; `.claude/skills/central-intake/scripts/names.py --write` records them |
-| Ops | `deploy/web.sh`, `deploy/db.sh`, `ops/backup/*`, `ops/transfer_progress.py` |
+| List pages (2026-12-28) | `summaries.py`: the few fields the dashboard and `/datasets` need from a run's plan / manifest / journal and of its DB rows, kept in `runtime/summaries/` (safe to delete; the first dashboard after that takes minutes) |
+| Ops | `deploy/web.sh` + `deploy/user/*.service` (systemd user units), `deploy/exit_note.sh`, `deploy/db.sh`, `ops/backup/*`, `ops/transfer_progress.py` |
 | SQL | `sql/migrations/0001–0015` (management DB), `sql/deid_map_migrations/` (map DB) |
 
 Runtime state (gitignored): `runtime/runs/<run>/` (run.json status + events, plan, manifests, journals,

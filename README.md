@@ -35,7 +35,7 @@ $PY -m dataops prepare RUN                                 # artifact 고정 + m
 $PY -m dataops send-local RUN [--dry-run]                  # Local SCP로 C-STORE
 $PY -m dataops register RUN                                # 관리 DB 등록
 $PY -m dataops ingest DIR --dataset ds.json --send-local --register   # 한 번에
-deploy/web.sh start                                        # 웹 + worker, http://127.0.0.1:8096/
+deploy/web.sh start                                        # 웹 + worker (systemd user unit), http://127.0.0.1:8096/
 $PY -m dataops analyze DIR | pilot RUN | approve RUN --by 이름 --confirm 데이터셋이름 | publish RUN
 ```
 

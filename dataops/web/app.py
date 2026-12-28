@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 
 from .. import __version__
 from .. import db as dbmod
-from .. import dataset_list, naming, retention
+from .. import dataset_list, naming, retention, summaries
 from ..compare import sample_view
 from ..config import Settings
 from ..jobs import active_job, deid_allowed, job_log, list_jobs
@@ -79,6 +79,7 @@ def _jsonfmt(v, limit=400):
 
 
 PREVIEW_TTL = 60        # seconds one DB-state reading of table 7 is reused
+WARM_RUNS = 5           # newest runs whose pages are kept ready (warm_loop)
 PREVIEW_ROWS = 2000     # table 7 rows sent to the browser per table
 
 
@@ -210,11 +211,14 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
             threading.Thread(target=warm, args=(run,), daemon=True).start()
 
     def warm_loop() -> None:
-        """Keep every run's views current, newest run first: a changed run is re-derived within ~30 s of its job
-        ending, so a click on it rarely waits."""
+        """Keep the views of the WARM_RUNS newest runs current: a changed run is re-derived within ~30 s of its job
+        ending, so a click on it rarely waits. Not every run: with 50 published runs that was 9 GB of JSON at each
+        start, during which the pages did not answer; an older run's page derives its views when it is opened."""
         while True:
-            for d in sorted(settings.runs_dir.iterdir(), reverse=True) if settings.runs_dir.is_dir() else []:
-                if RUN_ID_RE.fullmatch(d.name) and (d / "run.json").exists():
+            newest = sorted((d for d in settings.runs_dir.iterdir() if RUN_ID_RE.fullmatch(d.name)),
+                            reverse=True)[:WARM_RUNS] if settings.runs_dir.is_dir() else []
+            for d in newest:
+                if (d / "run.json").exists():
                     run = Run(settings.runs_dir, d.name)
                     hit = view_cache.get((run.id, "cover"))
                     if (hit is None or hit[0] != run_fingerprint(run.dir)) and not active_job(settings, run.id):
@@ -223,6 +227,14 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
 
     if warm_views:
         threading.Thread(target=warm_loop, daemon=True).start()
+
+    counts_cache: dict = {}
+
+    def db_counts(conn) -> dict:
+        """The dashboard's row counts, counted at most every 30 s (5 s of work with 1.8 million transfers)."""
+        if not counts_cache or time.monotonic() - counts_cache["at"] >= 30:
+            counts_cache.update(value=dbmod.table_counts(conn), at=time.monotonic())
+        return counts_cache["value"]
 
     fp_cache: dict = {}
 
@@ -253,10 +265,10 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         found = {"q": q, "hits": [], "n": 0}
         if conn:
             try:
-                db_info = {"migrations": dbmod.migration_status(conn), "counts": dbmod.table_counts(conn)}
+                db_info = {"migrations": dbmod.migration_status(conn), "counts": db_counts(conn)}
                 if q:                  # A-DO-SEARCH (U313): the dashboard's dataset search, also without the script
                     found["hits"], found["n"] = dataset_list.find(lists.get(conn)[0], q)
-                sent = central_summary(conn, None)
+                sent = central_summary(conn, None, db_info["counts"].get("transfer_results"))
             finally:
                 conn.close()
         else:
@@ -264,11 +276,10 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         runs = list_runs(settings.runs_dir)
         for m in runs:
             run = Run(settings.runs_dir, m["run_id"])
-            man = run.load("manifest.json")
-            m["instances"] = len(man["instances"]) if man else None
+            m["instances"] = summaries.manifest_instances(run.dir)
             m["registered"] = (run.load("registration.json") or {}).get("last")
-            m["transfers"] = [{"target": j["target_key"], "scope": j.get("scope", "full"), "counts": _counts(j)}
-                              for j in journals(run)]
+            m["transfers"] = [{"target": j["target_key"], "scope": j["scope"], "counts": j["counts"]}
+                              for j in summaries.journal_heads(run.dir)]
             m["job"] = active_job(settings, m["run_id"])
             m["images"] = images_of(m["run_id"])
         holders = [m for m in runs if m["images"]["files"]]
@@ -548,52 +559,44 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         return RedirectResponse(prefix.url("/") + "#central", status_code=307)
 
     central_cache = {}
+    central_lock = threading.Lock()
 
-    def central_summary(conn, err) -> dict:
+    def central_summary(conn, err, n_transfers=None) -> dict:
         """What this system has sent to Central: one row per run (its journal), with what the management DB holds.
         It is on the dashboard (A-DO-TABS), so both parts are kept until they can have changed: the journals while no
-        Central journal / run.json / registration.json of those runs changed, the DB part (two joins over
-        transfer_results) while also the transfer_results count is the same."""
-        files = []
-        for jp in sorted(settings.runs_dir.glob("*/transfers/central_*.json")):
-            for f in (jp, jp.parent.parent / "run.json", jp.parent.parent / "registration.json"):
-                st = f.stat() if f.exists() else None
-                files.append((str(f), st and st.st_mtime_ns, st and st.st_size))
-        files = tuple(files)
-        if central_cache.get("files") != files:
-            central_cache.clear()
-            central_cache.update(files=files, sends=central_history(settings.runs_dir))
-        sends = [dict(s) for s in central_cache["sends"]]
-        held, mods = {}, defaultdict(list)
-        if conn:
-            sig = (files, dbmod.query(conn, "SELECT COUNT(*) AS n FROM transfer_results")[0]["n"])
-            if central_cache.get("sig") == sig:
-                held, mods = central_cache["held"], central_cache["mods"]
-                conn = None
-        if conn:
-            base = (" FROM transfer_results t JOIN ingest_runs r ON r.run_uuid=t.run_uuid"
-                    " JOIN instances i ON i.sop_uid=t.sop_uid JOIN series se ON se.series_uid=i.series_uid"
-                    " WHERE t.target_key LIKE 'central:%%'")
-            for r in dbmod.query(conn, "SELECT r.run_label, t.target_key, d.dataset_uuid, d.name, d.patient_id_prefix,"
-                                       " d.license, d.commercial_use, COUNT(*) AS n_files,"
-                                       " SUM(t.status IN ('accepted','warning')) AS n_ok, SUM(i.size_bytes) AS bytes,"
-                                       " COUNT(DISTINCT se.series_uid) AS n_series,"
-                                       " COUNT(DISTINCT se.study_uid) AS n_studies,"
-                                       " (SELECT COUNT(*) FROM subjects s WHERE s.dataset_uuid=d.dataset_uuid)"
-                                       " AS n_subjects" + base.replace(" WHERE", " JOIN datasets d ON"
-                                       " d.dataset_uuid=r.dataset_uuid WHERE") +
-                                       " GROUP BY r.run_uuid, t.target_key"):
-                for k in ("n_files", "n_ok", "bytes", "n_series", "n_studies", "n_subjects"):
-                    r[k] = int(r[k] or 0)                        # SUM/COUNT come back as Decimal
-                held[(r["run_label"], r["target_key"])] = r
-            for r in dbmod.query(conn, "SELECT r.run_label, t.target_key, se.modality,"
-                                       " COUNT(DISTINCT se.series_uid) AS n" + base +
-                                       " GROUP BY r.run_uuid, t.target_key, se.modality ORDER BY n DESC"):
-                mods[(r["run_label"], r["target_key"])].append(r)
-            central_cache.update(sig=sig, held=held, mods=mods)
+        Central journal / run.json / registration.json of those runs changed, the DB part (summaries.central_db, per
+        run) while also the transfer_results count is the same. Names and licences are read each time."""
+        with central_lock:                          # one page load computes, the others wait for its result
+            files = defaultdict(list)
+            for jp in sorted(settings.runs_dir.glob("*/transfers/central_*.json")):
+                d = jp.parent.parent
+                for f in (jp, d / "run.json", d / "registration.json"):
+                    st = f.stat() if f.exists() else None
+                    files[d.name].append([f.name, st and st.st_mtime_ns, st and st.st_size])
+            if central_cache.get("files") != files:
+                central_cache.clear()
+                central_cache.update(files=files, sends=central_history(settings.runs_dir))
+            sends = [dict(s) for s in central_cache["sends"]]
+            held, mods = {}, defaultdict(list)
+            if conn:
+                n = n_transfers if n_transfers is not None else \
+                    dbmod.query(conn, "SELECT COUNT(*) AS n FROM transfer_results")[0]["n"]
+                if central_cache.get("n") != n:
+                    central_cache.update(db=summaries.central_db(conn, settings.runs_dir, files), n=n)
+                about = {r["run_label"]: r for r in dbmod.query(
+                    conn, "SELECT r.run_label, d.dataset_uuid, d.name, d.patient_id_prefix, d.license,"
+                          " d.commercial_use, (SELECT COUNT(*) FROM subjects s WHERE s.dataset_uuid=d.dataset_uuid)"
+                          " AS n_subjects FROM ingest_runs r JOIN datasets d ON d.dataset_uuid=r.dataset_uuid")}
+                for run_label, parts in central_cache["db"].items():
+                    for part in parts:
+                        if run_label in about:
+                            key = (run_label, part["target_key"])
+                            held[key] = {**about[run_label], **{k: v for k, v in part.items() if k != "mods"}}
+                            mods[key] = [{"run_label": run_label, "target_key": part["target_key"], **m}
+                                         for m in part["mods"]]
         for s in sends:
             if (s["run_id"], s["target_key"]) not in held:      # not registered yet: the name from the plan
-                s["name"] = ((get_run(s["run_id"]).load("plan.json") or {}).get("dataset") or {}).get("name")
+                s["name"] = (summaries.plan_head(get_run(s["run_id"]).dir).get("dataset") or {}).get("name")
         totals = {k: sum(r[k] for r in held.values()) for k in ("n_files", "n_ok", "bytes", "n_series", "n_studies")}
         return {"sends": sends, "held": held, "mods": mods, "totals": totals, "db_error": err}
 
@@ -640,13 +643,6 @@ def _cell(v) -> str:
     if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
         return "'" + v                      # dataset text must not become a spreadsheet formula
     return str(v)
-
-
-def _counts(journal: dict) -> dict:
-    out = {}
-    for rec in journal["instances"].values():
-        out[rec["status"]] = out.get(rec["status"], 0) + 1
-    return out
 
 
 def _frozen(run: Run) -> dict:

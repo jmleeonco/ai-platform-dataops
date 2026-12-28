@@ -30,10 +30,23 @@ cd /drive/project/ai-platform-dataops
 VIRTUAL_ENV=~/.venvs/ai-platform-dataops ~/.local/bin/uv pip install -r requirements-dev.txt
 deploy/db.sh init        # once: creates secrets + container + app account (idempotent); later: deploy/db.sh up
 ~/.venvs/ai-platform-dataops/bin/python -m dataops db-migrate
-deploy/web.sh start      # not started automatically after a reboot
+deploy/web.sh start      # once: installs and enables the two systemd user units
 ```
 
-The DB container has `--restart unless-stopped`; the web viewer does not restart by itself.
+The DB container has `--restart unless-stopped`. The web and the worker are two systemd **user** units (no sudo, linger
+on), `ai-platform-dataops-web` and `ai-platform-dataops-worker`, outside any agent terminal (D-WEB-SUPERVISOR,
+2026-12-28; before, they died with the terminal that had started them). `deploy/web.sh` installs them from
+`deploy/user/` and is the only way to start them.
+
+- They come back 5 s after a crash or a kill, and after a reboot. 5 starts within 10 minutes end in `failed`:
+  `deploy/web.sh start` clears it. `deploy/web.sh stop` lasts until the next start or reboot.
+- `start`, `stop`, `restart` take an optional `web` or `worker`; `restart-web` never touches the worker.
+- A job that was running when the worker died is marked failed at the next start and not repeated. Jobs still queued
+  are run.
+- Why one stopped: `~/.cache/ai-platform-dataops/exits.log` (code or signal, free memory), also in `journalctl --user`.
+- `runtime/summaries/` keeps the few values the dashboard and `/datasets` need from each run's large files and DB rows
+  (`dataops/summaries.py`). It is safe to delete, but the first dashboard after that takes minutes.
+
 To view it from a PC: `ssh -L 8096:127.0.0.1:8096 ubuntu@10.101.1.183`, then open
 http://127.0.0.1:8096/. Since 2026-10-29 the owner has it bound to the LAN address
 (`DATAOPS_BIND_HOST=10.101.1.183` in the env file): http://10.101.1.183:8096/ — no authentication, so
