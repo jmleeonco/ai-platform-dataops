@@ -805,7 +805,9 @@
     stored numbers). The other
     rows carry <code>source: "model_release"</code>. The virtual <code>upcoming</code> line, <code>releases/changes?target=upcoming</code>
     and <code>spec/compare?target=upcoming</code> follow. A family in <code>MINOR_RELEASE_DOCS_ONLY</code> (default <code>Kidney</code>:
-    the user reserved the Kidney swap) gets documents only: no candidate entry and no queued evaluation.</li>
+    the user reserved the Kidney swap) gets documents only: no candidate entry and no queued evaluation. An entry
+    <code>Family/x.y.z</code> does the same for that one version (default also <code>MR_HNN/2.2.0</code>: not in 1.7.1, U409);
+    the version stays visible with its evaluation, and the next version can be a candidate.</li>
     <li><b>Notice.</b> A STATUS line <code>NOTICE: release detected (U270 A-MINOR) — …</code> is posted once per detection
     (<code>MINOR_RELEASE_STATUS_POST</code>, default onco-mlops <code>scripts/post.sh</code>; <code>""</code> = none, as on the dev
     instance). Signed-in users see a banner on every :5000 page and the page <code>/releases/detected</code>. The hub reads

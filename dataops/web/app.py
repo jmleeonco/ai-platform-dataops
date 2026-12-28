@@ -215,18 +215,23 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
             threading.Thread(target=warm, args=(run,), daemon=True).start()
 
     def warm_loop() -> None:
-        """Keep the views of the WARM_RUNS newest runs current: a changed run is re-derived within ~30 s of its job
-        ending, so a click on it rarely waits. Not every run: with 50 published runs that was 9 GB of JSON at each
-        start, during which the pages did not answer; an older run's page derives its views when it is opened."""
+        """Keep the views of the WARM_RUNS newest runs current: a run that changes while the web is up is re-derived
+        within ~30 s of its job ending, so a click on it rarely waits. Not the runs as they were at the start: five
+        large ones held every page for 30 s after a restart; their page derives its views when it is opened."""
+        at_start = None
         while True:
             newest = sorted((d for d in settings.runs_dir.iterdir() if RUN_ID_RE.fullmatch(d.name)),
                             reverse=True)[:WARM_RUNS] if settings.runs_dir.is_dir() else []
-            for d in newest:
-                if (d / "run.json").exists():
-                    run = Run(settings.runs_dir, d.name)
-                    hit = view_cache.get((run.id, "cover"))
-                    if (hit is None or hit[0] != run_fingerprint(run.dir)) and not active_job(settings, run.id):
-                        warm(run)                # not while a job keeps rewriting it (a send journals every 15 s)
+            marks = {d.name: run_fingerprint(d) for d in newest if (d / "run.json").exists()}
+            if at_start is None:
+                at_start = marks
+            for name, mark in marks.items():
+                if at_start.get(name) == mark:
+                    continue
+                run = Run(settings.runs_dir, name)
+                hit = view_cache.get((run.id, "cover"))
+                if (hit is None or hit[0] != mark) and not active_job(settings, run.id):
+                    warm(run)                    # not while a job keeps rewriting it (a send journals every 15 s)
             time.sleep(30)
 
     # ------------------------------------------------------------------ slow DB values, kept (D-DASH-SPEED)
