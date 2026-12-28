@@ -32,7 +32,7 @@ from .. import dataset_list, naming, retention, summaries
 from ..compare import sample_view
 from ..config import Settings
 from ..kept import Kept
-from ..jobs import active_job, deid_allowed, job_log, list_jobs
+from ..jobs import ACTIVE, active_job, deid_allowed, job_log, list_jobs
 from ..progress import job_progress
 from ..local_send import journals
 from ..metadata import build as build_metadata
@@ -327,13 +327,17 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         else:
             sent = central_summary(None, db_error)
         runs = list_runs(settings.runs_dir)
+        jobs = {}                              # the job files are read once, not once per run; newest first
+        for j in list_jobs(settings, limit=10_000):
+            if j["status"] in ACTIVE:
+                jobs.setdefault(j.get("run_id"), j)
         for m in runs:
             run = Run(settings.runs_dir, m["run_id"])
             m["instances"] = summaries.manifest_instances(run.dir)
             m["registered"] = (run.load("registration.json") or {}).get("last")
             m["transfers"] = [{"target": j["target_key"], "scope": j["scope"], "counts": j["counts"]}
                               for j in summaries.journal_heads(run.dir)]
-            m["job"] = active_job(settings, m["run_id"])
+            m["job"] = jobs.get(m["run_id"])
             m["images"] = images_of(m["run_id"])
         holders = [m for m in runs if m["images"]["files"]]
         images = {"bytes": sum(m["images"]["bytes"] for m in holders), "holders": holders}
