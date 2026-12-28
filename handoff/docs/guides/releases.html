@@ -281,8 +281,46 @@
   and 7 days CQA</b> (calendar days): release = labeling end + 14 days; in Training its start + 14 days; in CQA its start +
   7 days; never before today. A project is released when the last of its ROIs is. When nothing was delivered for 10 working
   days and scans remain, the row says <i>no delivery since …</i> and its date is marked <i>uncertain</i>; when no date can
-  be computed the row says why (<i>no cases yet</i>, <i>no goal set</i>). A plan's date always wins over the estimate. The
-  hub's side is S-ROADMAP-STAGES; until a hub has it, the page shows that hub's older estimate under the new words.</p>
+  be computed the row says why (<i>no cases yet</i>, <i>no goal set</i>). A plan's date always wins over the estimate. Until a
+  hub has S-ROADMAP-STAGES, the page shows that hub's older estimate under the new words.</p>
+  <p id="roadmap-back-test"><b>Which pace, checked against the past (2026-12-28).</b> The own pace is that of the <b>last 5
+  working days</b>; when nothing was delivered in them, of the last 10, else of the whole project. The rule was chosen on the
+  11 projects with at least 50 delivered scans: standing on the day of the 25 % and of the 50 % scan, knowing only what
+  was delivered up to then, how many working days to the 90 % scan? Its <b>median error is 1 working day</b> (mean
+  2.1, old rule 1.5 and 3.3). The old rule was almost always too early; the new one is slightly late on average.
+  Not foreseeable by any rule: a project that pauses for weeks (Thoracic_LN: 39 real days, 23 estimated) — standing on every
+  working day in between, the new pace was off there by more than the old one, which happened to say <i>soon</i>. Recompute:
+  <code>python -m jobs.roadmap_backtest</code>; the table is also in <code>GET /ui/api/roi-board/estimate-basis</code>
+  (<code>back_test</code>). Working days:</p>
+  <table>
+    <tr><th>Project</th><th>Scans</th><th>Standing at</th><th>Really</th><th>Old rule</th><th>Last 5 days (chosen)</th><th>Last 10 days</th><th>Whole project</th></tr>
+    <tr><td>Thoracic_LN</td><td>79</td><td>25 % (2026-10-19)</td><td>39</td><td>2</td><td>23</td><td>24</td><td>26</td></tr>
+    <tr><td>Thoracic_LN</td><td>79</td><td>50 % (2026-12-09)</td><td>2</td><td>0</td><td>4</td><td>8</td><td>21</td></tr>
+    <tr><td>CT-P(BagBowel)</td><td>98</td><td>25 % (2026-11-26)</td><td>4</td><td>0</td><td>5</td><td>5</td><td>5</td></tr>
+    <tr><td>CT-P(BagBowel)</td><td>98</td><td>50 % (2026-11-27)</td><td>3</td><td>0</td><td>4</td><td>4</td><td>4</td></tr>
+    <tr><td>NCABD_P</td><td>50</td><td>25 % (2026-11-30)</td><td>2</td><td>3</td><td>2</td><td>2</td><td>2</td></tr>
+    <tr><td>NCABD_P</td><td>50</td><td>50 % (2026-12-01)</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+    <tr><td>PELVIC_P</td><td>95</td><td>25 % (2026-11-27)</td><td>5</td><td>0</td><td>5</td><td>5</td><td>5</td></tr>
+    <tr><td>PELVIC_P</td><td>95</td><td>50 % (2026-12-03)</td><td>1</td><td>0</td><td>4</td><td>3</td><td>3</td></tr>
+    <tr><td>RIBS</td><td>91</td><td>25 % (2026-10-23)</td><td>4</td><td>2</td><td>6</td><td>6</td><td>6</td></tr>
+    <tr><td>RIBS</td><td>91</td><td>50 % (2026-10-27)</td><td>2</td><td>1</td><td>3</td><td>3</td><td>3</td></tr>
+    <tr><td>JASTRO_THORACIC_LN</td><td>94</td><td>25 % (2026-11-02)</td><td>1</td><td>3</td><td>9</td><td>9</td><td>9</td></tr>
+    <tr><td>JASTRO_THORACIC_LN</td><td>94</td><td>50 % (2026-11-03)</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>JASTRO_PELVIS_LN</td><td>100</td><td>25 % (2026-11-05)</td><td>1</td><td>0</td><td>4</td><td>4</td><td>4</td></tr>
+    <tr><td>JASTRO_PELVIS_LN</td><td>100</td><td>50 % (2026-11-05)</td><td>1</td><td>0</td><td>4</td><td>4</td><td>4</td></tr>
+    <tr><td>Kidney_Cortex</td><td>82</td><td>25 % (2026-11-09)</td><td>2</td><td>1</td><td>3</td><td>3</td><td>3</td></tr>
+    <tr><td>Kidney_Cortex</td><td>82</td><td>50 % (2026-11-10)</td><td>1</td><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+    <tr><td>TotalVessels_New</td><td>96</td><td>25 % (2026-11-13)</td><td>4</td><td>2</td><td>5</td><td>5</td><td>5</td></tr>
+    <tr><td>TotalVessels_New</td><td>96</td><td>50 % (2026-11-16)</td><td>3</td><td>1</td><td>3</td><td>3</td><td>3</td></tr>
+    <tr><td>Sacrum_New</td><td>100</td><td>25 % (2026-11-20)</td><td>1</td><td>0</td><td>3</td><td>3</td><td>3</td></tr>
+    <tr><td>Sacrum_New</td><td>100</td><td>50 % (2026-11-23)</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>SMA_IMA_Celiac_Iliac</td><td>84</td><td>25 % (2026-12-23)</td><td>3</td><td>1</td><td>4</td><td>4</td><td>4</td></tr>
+    <tr><td>SMA_IMA_Celiac_Iliac</td><td>84</td><td>50 % (2026-12-24)</td><td>2</td><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+    <tr><td colspan="4"><b>Median error</b></td><td>1.5</td><td>1.0</td><td>1.0</td><td>1.0</td></tr>
+    <tr><td colspan="4"><b>Mean error</b></td><td>3.3</td><td>2.1</td><td>2.2</td><td>2.7</td></tr>
+    <tr><td colspan="4"><b>Largest error</b></td><td>37</td><td>16</td><td>15</td><td>19</td></tr>
+    <tr><td colspan="4"><b>Mean of estimate − real</b></td><td>-3</td><td>0.5</td><td>0.7</td><td>1.4</td></tr>
+  </table>
   <p id="roadmap-two-weeks">The two weeks after labeling come from S-ROADMAP-2W (U337, D458); §148 names the second one CQA.
   <code>training_end_est</code> = <code>labeling_end_est</code> + 7 days, <code>release_est</code> =
   <code>training_end_est</code> + 7 days. Measured <code>dates</code> are never rewritten.</p>
