@@ -451,16 +451,25 @@
   click folds it. Entries open and fold one by one, nothing is open on load and the choice is not kept: a new visit
   starts folded. A deep link opens its entry: <code>?line=1.7.0</code>, <code>?line=upcoming</code> and the links under
   <i>Earlier versions</i>. A folded entry draws no PDF. The parts of an open entry, in order:</p>
+  <p id="release-pdf-first"><b>The PDF comes first (W-PDF-FIRST, CONTRACT §147, U408, 2026-12-28).</b> On every entry, the
+  upcoming release included, the report PDF is the first card under the title line; the report's one-sentence summary and
+  the models with their versions follow below it. While the upcoming release has no report for its current models, the
+  <b>last finished report's PDF</b> stays in that place under one line, for example <i>Previous report of 2026-12-21, 3
+  models; a new one is being written</i> (or: writing it failed, it is out of date, there is none for the current models
+  yet), and its download button names that date: do not read it as the report of the current models. The part written
+  from the data follows the PDF; it stands alone only when no report was ever finished.
+  <a href="../components/hub.html#web-pdf-first">hub W-PDF-FIRST</a>.</p>
   <ul>
     <li><b>The line</b>: its number, its date (the release date; for 1.7.0, which was imported without one, the earliest
     release date of its builds) and <i>Compared with 1.6.4</i> — the previous line, the next lower three-number version
-    that was released or superseded. Customer builds (<code>wsch_…</code>, <code>smu_…</code>) are not on this page. The
-    report's one-sentence summary follows.</li>
+    that was released or superseded, on the same title line. Customer builds (<code>wsch_…</code>, <code>smu_…</code>) are
+    not on this page.</li>
     <li><b>The report PDF, in the page</b>: Korean first whatever language the screen is in; <b>EN</b> switches it (and
     the report's text below) to English, <b>KR</b> back; <b>Download PDF</b> saves
     <code>&lt;line&gt;-report-ko.pdf</code> / <code>-en.pdf</code>. The page draws the PDF itself, page by page as you
     scroll, so it works on a phone too. A line without a PDF in that language shows the report's text instead, with a
     line saying no PDF exists yet; a line without any report says so.</li>
+    <li><b>The report's one-sentence summary and the models</b> with their versions, before → after.</li>
     <li><b>Summary</b>: how many ROIs improved, were added, stayed the same or got lower against the previous line (same
     patients, same evaluation data — ROIs measured on other data are counted apart), then the report's text without its
     figures, in short sections.</li>
@@ -508,6 +517,8 @@
   a signed-in reader — anyone else is asked to sign in. Without <code>base</code> / <code>to</code> the page is as before: the
   newest released version (a version not released yet never becomes it). Details:
   <a href="../components/hub.html#web-release-compare">hub W82</a>.</p>
+  <p id="report-pdf-first"><b>The PDF comes first</b> (v2.24 §147, U408): on every release page the report PDF is the first
+  card under the title. While a new report is being written, the previous PDF stays there, marked with its date.</p>
   <p id="upcoming-release-report"><b>The upcoming release's report</b> (v2.08 §117, U239, hub S119): the same agent that
   writes a package's report writes one for the upcoming release (Korean and English PDFs, figures), comparing each
   model's packaged version with its new version. <b>Since §131 (U281, 2026-12-03) it is written only when an admin
@@ -546,8 +557,8 @@
   no row. The row is read again with the page and every 60 s; without a login (or a hub that refuses) there is no row and
   no error. The upcoming release page (<code>/deploy/release-notes?line=upcoming</code>, where the row and the 릴리즈 노트
   entry lead) shows the generated report's PDF first (Korean by default, an EN switch, a download) and then the models
-  table with DSC / HD95 and their change; while no report is ready it shows the data-written part under <i>Report being
-  generated</i>. The 릴리즈 노트 entry <i>다음 릴리즈 (예정)</i> links to the row (<code>/deploy/releases#upcoming</code>).
+  table with DSC / HD95 and their change; while no report is ready it shows the previous report's PDF, marked with its date
+  (<a href="#release-pdf-first">§147</a>), then the data-written part under <i>Report being generated</i>. The 릴리즈 노트 entry <i>다음 릴리즈 (예정)</i> links to the row (<code>/deploy/releases#upcoming</code>).
   Details: <a href="../components/hub.html#web-upcoming-row">hub W99</a>.</p>
 <p id="confluence-release-pages"><b>Release notes as Confluence pages</b> (v2.12 §121, U244, web W102, hub S123): for
   colleagues who read Confluence rather than this site, an admin writes the release notes there from <b>관리 › 릴리즈 /
