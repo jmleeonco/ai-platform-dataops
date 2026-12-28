@@ -480,7 +480,8 @@
   <tr><td><code>GET releases/upcoming</code> (new)</td><td><code>{base_line, base_build, candidate, computed_at, models[], rois_added[],
   rois_removed[], empty}</code>. <code>base_build</code> = the current build of the newest released line; <code>candidate</code> = the newest
   candidate build above it (the page says "partly packaged as …"). <code>models[]</code> holds, per family, its newest model release (a
-  release copy with <code>RELEASED.json</code>, not withdrawn, not hidden) above the version that build ships and differing from it in
+  release copy with <code>RELEASED.json</code>, not withdrawn, not hidden, no <code>Family/x.y.z</code> entry of
+  <code>MINOR_RELEASE_DOCS_ONLY</code>) above the version that build ships and differing from it in
   the first or middle number (<code>kind: updated</code>), plus released families the build does not ship (<code>kind: added</code>,
   <code>from_version</code> null). A plain deploy (last number only) and a never-released <code>0.y.z</code> are not in it. Each model:
   <code>{family, from_version, to_version, kind, packaged_as, released_at, released_by, steps[], rois[], rois_added[], rois_removed[],
@@ -807,7 +808,9 @@
     and <code>spec/compare?target=upcoming</code> follow. A family in <code>MINOR_RELEASE_DOCS_ONLY</code> (default <code>Kidney</code>:
     the user reserved the Kidney swap) gets documents only: no candidate entry and no queued evaluation. An entry
     <code>Family/x.y.z</code> does the same for that one version (default also <code>MR_HNN/2.2.0</code>: not in 1.7.1, U409);
-    the version stays visible with its evaluation, and the next version can be a candidate.</li>
+    the version stays visible with its evaluation, and the next version can be a candidate. Such an entry also takes a version with a
+    model-release record out of <code>releases/upcoming</code> (default also <code>MR_TotalMuscle_CT2MR/1.0.0</code>, D509); a
+    <code>Family</code> entry does not.</li>
     <li><b>Notice.</b> A STATUS line <code>NOTICE: release detected (U270 A-MINOR) — …</code> is posted once per detection
     (<code>MINOR_RELEASE_STATUS_POST</code>, default onco-mlops <code>scripts/post.sh</code>; <code>""</code> = none, as on the dev
     instance). Signed-in users see a banner on every :5000 page and the page <code>/releases/detected</code>. The hub reads

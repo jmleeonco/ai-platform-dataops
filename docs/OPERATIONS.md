@@ -50,7 +50,12 @@ on), `ai-platform-dataops-web` and `ai-platform-dataops-worker`, outside any age
   the last ones at once with their time ("집계") and they are renewed in the background, one refresh at a time: on a
   request when older than 30 s (the list 60 s), within about 5 s of a finished job or registration (also one made by a
   script; the refresh itself takes 10-20 s), and at least every 10 minutes. The counts survive a restart
-  (`runtime/summaries/db_facts.json`). A failed refresh is noted in `web.log` as `[kept]`; the old value and time stay.
+  (`runtime/summaries/db_facts_v2.json`). A failed refresh is noted in `web.log` as `[kept]`; the old value and time stay.
+- The dashboard's run list is kept the same way (`runtime/summaries/board.json`, "기준"): renewed on a request when older
+  than 5 s, after any write through the web, and within about 5 s of a changed job, run, registration or transfer
+  journal. On the live web `/` opens no run folder and runs no slow SQL inside the request.
+- A dashboard request over 0.5 s writes one `[slow]` line to `web.log` with the time of each step
+  (`dataops/web/steps.py`); so do the background refreshes (run folders over 2 s, DB facts over 30 s).
 
 To view it from a PC: `ssh -L 8096:127.0.0.1:8096 ubuntu@10.101.1.183`, then open
 http://127.0.0.1:8096/. Since 2026-10-29 the owner has it bound to the LAN address

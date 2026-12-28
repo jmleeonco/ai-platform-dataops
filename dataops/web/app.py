@@ -43,13 +43,14 @@ from ..publish import central_history, central_ready, coverage
 from ..records import TABLES
 from ..rtstruct import read_overlay
 from ..runs import EDITABLE, Run, RunError, list_runs
-from ..util import RUN_ID_RE, valid_uid
+from ..util import RUN_ID_RE, read_json, valid_uid
 from .actions import CSRF_COOKIE, SPLIT_NAMES, register_actions
 from .browse import register_browse_views
 from .catalog import register_catalog_views
 from .catalogue_view import LABELS as CATALOGUE_LABELS, register_catalogue_views
 from .dataset_actions import register_dataset_actions
 from . import hubauth, mdlite, prefix
+from .steps import Steps
 from .dbview import all_tables, register_db_views
 from .dataset_view import register_dataset_view
 
@@ -131,6 +132,8 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
                                 "보기는 그대로 할 수 있습니다.")
             else:
                 resp = await call_next(request)
+                if request.method in WRITE_METHODS:
+                    board.refresh()              # the run list shows what was just done
         finally:
             prefix.reset(ctx)
         if not token:
@@ -246,23 +249,68 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         return files
 
     def read_facts() -> dict:
-        """The row count of every table and the DB's part of each Central publication, read together."""
+        """What the dashboard shows of the DB, read together: the row count of every table, the migrations (their
+        files are compared too), each Central publication's part and the names and licences of the runs' datasets."""
+        st = Steps("[refresh] DB facts", 30)
         conn, err = db_conn()
         if conn is None:
             raise dbmod.DbError(err)
         try:
-            return {"counts": dbmod.table_counts(conn, all_tables(conn)),
-                    "central": summaries.central_db(conn, settings.runs_dir, central_files())}
+            out = {"counts": dbmod.table_counts(conn, all_tables(conn))}
+            st.done("row counts")
+            out["migrations"] = dbmod.migration_status(conn)
+            st.done("migrations")
+            out["central"] = summaries.central_db(conn, settings.runs_dir, central_files())
+            st.done("central publications")
+            out["about"] = {r["run_label"]: r for r in dbmod.query(
+                conn, "SELECT r.run_label, d.dataset_uuid, d.name, d.patient_id_prefix, d.license, d.commercial_use,"
+                      " (SELECT COUNT(*) FROM subjects s WHERE s.dataset_uuid=d.dataset_uuid) AS n_subjects"
+                      " FROM ingest_runs r JOIN datasets d ON d.dataset_uuid=r.dataset_uuid")}
+            st.done("names and licences")
         finally:
             conn.close()
+        st.end()
+        return out
 
-    facts = Kept(read_facts, fresh_s=30, quick_s=0.3, store=settings.runs_dir.parent / "summaries" / "db_facts.json")
+    def read_board() -> dict:
+        """What the dashboard shows of the run folders and job files. Hundreds of small reads: 0.3 s from the page
+        cache, many seconds from a busy disk, so never inside a request of the live web (D-DASH-SPEED-2)."""
+        st = Steps("[refresh] run folders", 2)
+        runs = list_runs(settings.runs_dir)
+        st.done("list runs")
+        jobs = {}                              # the job files are read once, not once per run; newest first
+        for j in list_jobs(settings, limit=10_000):
+            if j["status"] in ACTIVE:
+                jobs.setdefault(j.get("run_id"), {"kind": j["kind"], "status": j["status"]})
+        st.done("job files")
+        for m in runs:
+            d = settings.runs_dir / m["run_id"]
+            m["instances"] = summaries.manifest_instances(d)
+            m["registered"] = (read_json(d / "registration.json") or {}).get("last")
+            m["transfers"] = [{"target": j["target_key"], "scope": j["scope"], "counts": j["counts"]}
+                              for j in summaries.journal_heads(d)]
+            m["job"] = jobs.get(m["run_id"])
+            st.done("run files")
+            m["images"] = images_of(m["run_id"])
+            st.done("walk of the run folders")
+        names = {m["run_id"]: m.get("dataset_name") for m in runs}
+        sends = [{**s, "name": names.get(s["run_id"])} for s in central_history(settings.runs_dir)]
+        st.done("central journals")
+        st.end()
+        return {"runs": runs, "sends": sends}
+
+    # the live web never computes them on a request; without its watcher (tests, a one-off app) they are read live
+    quick = 0.0 if warm_views else float("inf")
+    kept_dir = settings.runs_dir.parent / "summaries"
+    facts = Kept(read_facts, fresh_s=30, quick_s=quick, store=kept_dir / "db_facts_v2.json")
+    board = Kept(read_board, fresh_s=5, quick_s=quick, store=kept_dir / "board.json")
 
     def finished_work() -> tuple:
-        """Changes when a job starts or ends and when a run is registered or changes state, here or by a script."""
+        """Changes when a job starts or ends and when a run is registered, sends or changes state, here or by a
+        script."""
         out = []
         for f in [*settings.jobs_dir.glob("*.json"), *settings.runs_dir.glob("*/registration.json"),
-                  *settings.runs_dir.glob("*/run.json")]:
+                  *settings.runs_dir.glob("*/run.json"), *settings.runs_dir.glob("*/transfers/*.json")]:
             try:
                 out.append((str(f), f.stat().st_mtime_ns))
             except OSError:
@@ -270,20 +318,25 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         return tuple(sorted(out))
 
     def keep_loop() -> None:
-        """Renew the kept values when work has finished, and at least every KEEP_MAX_S."""
+        """Renew the kept values when work has finished, and at least every KEEP_MAX_S. The journal of a running send
+        changes every 15 s: that renews the run list only."""
+        def without_journals(work: tuple) -> list:
+            return [w for w in work if "/transfers/" not in w[0]]
         seen = finished_work()
         while True:
             time.sleep(KEEP_POLL_S)
             try:
                 now = finished_work()
-                for k in (facts, lists.kept):
-                    if now != seen or k.age() >= KEEP_MAX_S:
+                finished = without_journals(now) != without_journals(seen)
+                for k, changed in ((board, now != seen), (facts, finished), (lists.kept, finished)):
+                    if changed or k.age() >= KEEP_MAX_S:
                         k.refresh()
                 seen = now
             except Exception as e:  # noqa: BLE001 - keep watching
                 print(f"[kept] {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
     def start_warm() -> None:
+        board.refresh()
         facts.refresh()                         # a value kept from before the restart is shown meanwhile
         lists.kept.refresh()
         threading.Thread(target=keep_loop, daemon=True).start()
@@ -312,38 +365,36 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
     # ------------------------------------------------------------------ dashboard
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
+        st = Steps("/")
         conn, db_error = db_conn()
+        st.done("connect")
         db_info = None
         q = (request.query_params.get("q") or "").strip()[:200]
         found = {"q": q, "hits": [], "n": 0}
+        now, runs_at = board.get()
+        st.done("run list")
         if conn:
             try:
-                db_info = {"migrations": dbmod.migration_status(conn), "counts": facts.get()[0]["counts"]}
+                value, taken_at = facts.get()
+                db_info = {"migrations": value["migrations"], "counts": value["counts"]}
+                st.done("DB facts")
                 if q:                  # A-DO-SEARCH (U313): the dashboard's dataset search, also without the script
                     found["hits"], found["n"] = dataset_list.find(lists.get(conn)[0], q)
-                sent = central_summary(conn, None)
+                    st.done("dataset search")
+                sent = central_summary(now["sends"], value, taken_at)
             finally:
                 conn.close()
         else:
-            sent = central_summary(None, db_error)
-        runs = list_runs(settings.runs_dir)
-        jobs = {}                              # the job files are read once, not once per run; newest first
-        for j in list_jobs(settings, limit=10_000):
-            if j["status"] in ACTIVE:
-                jobs.setdefault(j.get("run_id"), j)
-        for m in runs:
-            run = Run(settings.runs_dir, m["run_id"])
-            m["instances"] = summaries.manifest_instances(run.dir)
-            m["registered"] = (run.load("registration.json") or {}).get("last")
-            m["transfers"] = [{"target": j["target_key"], "scope": j["scope"], "counts": j["counts"]}
-                              for j in summaries.journal_heads(run.dir)]
-            m["job"] = jobs.get(m["run_id"])
-            m["images"] = images_of(m["run_id"])
+            sent = central_summary(now["sends"], None, None, db_error)
+        runs = now["runs"]
         holders = [m for m in runs if m["images"]["files"]]
         images = {"bytes": sum(m["images"]["bytes"] for m in holders), "holders": holders}
-        return page(request, "index.html", runs=runs, db_info=db_info, db_error=db_error, images=images, mb=retention.mb,
-                    backups=_backups(settings)[:5], central=central_ready(settings.central), found=found,
-                    sent=sent)
+        st.done("central summary")
+        out = page(request, "index.html", runs=runs, db_info=db_info, db_error=db_error, images=images,
+                   mb=retention.mb, central=central_ready(settings.central), found=found, sent=sent, runs_at=runs_at)
+        st.done("template")
+        st.end()
+        return out
 
     @app.get("/policy", response_class=HTMLResponse)
     def policy(request: Request):
@@ -615,40 +666,16 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         """The former Central tab: its summary is a section of the dashboard now (A-DO-TABS)."""
         return RedirectResponse(prefix.url("/") + "#central", status_code=307)
 
-    central_cache = {}
-    central_lock = threading.Lock()
-
-    def central_summary(conn, err) -> dict:
-        """What this system has sent to Central: one row per run (its journal), with what the management DB holds.
-        It is on the dashboard (A-DO-TABS), so the journals are read again only when a Central journal / run.json /
-        registration.json changed, and the DB part comes from the kept `facts` (`taken_at`). Names and licences are
-        read each time."""
-        db_part, taken_at = {}, None
-        if conn:
-            value, taken_at = facts.get()
-            db_part = value["central"]
-        with central_lock:
-            files = central_files()
-            if central_cache.get("files") != files:
-                central_cache.clear()
-                central_cache.update(files=files, sends=central_history(settings.runs_dir))
-            sends = [dict(s) for s in central_cache["sends"]]
-            held, mods = {}, defaultdict(list)
-            if conn:
-                about = {r["run_label"]: r for r in dbmod.query(
-                    conn, "SELECT r.run_label, d.dataset_uuid, d.name, d.patient_id_prefix, d.license,"
-                          " d.commercial_use, (SELECT COUNT(*) FROM subjects s WHERE s.dataset_uuid=d.dataset_uuid)"
-                          " AS n_subjects FROM ingest_runs r JOIN datasets d ON d.dataset_uuid=r.dataset_uuid")}
-                for run_label, parts in db_part.items():
-                    for part in parts:
-                        if run_label in about:
-                            key = (run_label, part["target_key"])
-                            held[key] = {**about[run_label], **{k: v for k, v in part.items() if k != "mods"}}
-                            mods[key] = [{"run_label": run_label, "target_key": part["target_key"], **m}
-                                         for m in part["mods"]]
-        for s in sends:
-            if (s["run_id"], s["target_key"]) not in held:      # not registered yet: the name from the plan
-                s["name"] = (summaries.plan_head(get_run(s["run_id"]).dir).get("dataset") or {}).get("name")
+    def central_summary(sends: list[dict], value: dict | None, taken_at: str | None, err: str | None = None) -> dict:
+        """What this system has sent to Central: one row per run (its journal), with what the management DB holds of
+        it (`facts`, `taken_at`). A run not registered yet has its name from the plan."""
+        held, mods = {}, {}
+        for run_label, parts in (value["central"] if value else {}).items():
+            about = value["about"].get(run_label)
+            for part in parts if about else []:
+                key = (run_label, part["target_key"])
+                held[key] = {**about, **{k: v for k, v in part.items() if k != "mods"}}
+                mods[key] = [{"run_label": run_label, "target_key": part["target_key"], **m} for m in part["mods"]]
         totals = {k: sum(r[k] for r in held.values()) for k in ("n_files", "n_ok", "bytes", "n_series", "n_studies")}
         return {"sends": sends, "held": held, "mods": mods, "totals": totals, "db_error": err, "taken_at": taken_at}
 

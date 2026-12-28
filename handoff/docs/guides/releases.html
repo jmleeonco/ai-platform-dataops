@@ -154,17 +154,20 @@
   account's menu, labelers included — USER 2026-10-17) shows, for every ROI and modality, how far it is and when it is
   planned to come out.</p>
   <ul>
-    <li><b>Counts per stage</b> (click one to filter): <i>Released</i> (a live release's model holds the ROI), <i>Validating</i>
-    (a model holds it), <i>Training</i> (a hub job for it runs), <i>Labeling</i> (labeled items exist), <i>Planned</i>,
-    <i>On hold</i>, <i>Not started</i>. The stage follows the data unless a lead sets it in the plan (the tooltip then names
-    the stage the data says).</li>
+    <li><b>The five words</b> (CONTRACT §148.1, U410, W-ROADMAP-STAGES): <i>Labeling</i>, <i>Training</i>, <i>CQA</i>,
+    <i>Released</i> and <i>Estimated Release</i> — in the counts, the filters, the timeline, the table, the dialogs and the
+    Stages help. Click a count to filter; <i>Released</i> counts and opens the ROIs released in the last 30 days (they are
+    not in the default list); <i>Estimated Release</i> shows the next date expected and sorts by it. The stage follows the
+    data unless a lead sets it in the plan (the tooltip then names the stage the data says). An ROI without a label yet is
+    <i>Labeling</i>, <i>not started</i>, 0 %. <i>On hold</i> is a mark beside the stage. Old links and saved filters keep
+    working: <code>?stage=validating</code> opens CQA, <code>planned</code> and <code>none</code> open Labeling.</li>
     <li><b>Sections</b> (CONTRACT v1.35 §46.5, USER 2026-10-18 "actively working ROIs at the top"): the timeline and the
-    table list the ROIs in three sections, each with a header and its count — <i>Active</i> first, then <i>Planned / not
-    started</i>, then <i>Released</i>. <i>Active</i> = the stage is Labeling, Training or Validating, or a stage started or
+    table list the ROIs in three sections, each with a header and its count — <i>Active</i> first, then <i>Not in work
+    yet</i>, then <i>Released</i>. <i>Active</i> = the stage is Labeling (with a label), Training or CQA, or a stage started or
     the plan changed within the last 30 days. A release date is not activity, and a released ROI counts as active only
     when a stage started more than a day after its release (new work on it, e.g. a training job): the 2026-09-28 registry
     import dated hundreds of releases, model validations and labels on the same day, which would otherwise fill
-    <i>Active</i> with everything released. An ROI on hold stays under <i>Planned / not started</i>. The stage counts,
+    <i>Active</i> with everything released. An ROI on hold stays under <i>Not in work yet</i>. The stage counts,
     the GTV / CT / MR filter and the search act within every section; a section left with no ROI keeps its header,
     greyed. Models marked hidden and closed projects put nothing on the board (the hub drops those rows).</li>
     <li><b>Live, and projects in progress</b> (CONTRACT v1.36 §49, USER 2026-10-19): the page refreshes itself in place
@@ -183,8 +186,8 @@
     <li><b>Release calendar</b> — retired by v1.68 §82 (U162, 2026-11-09): the card that listed the ROIs by the month of
     their target date is gone; the timeline's diamonds and <i>Sort › release date</i> carry the dates.</li>
     <li><b>Timeline</b> (the default view; <i>Table</i> next to it): one bar per ROI across the months —
-    <i>Labeling</i> (blue), <i>Training</i> (orange), <i>Validating</i> (purple); solid for what happened (from the first
-    label, the first training job, the first model), hatched with a dashed outline for the plan (each stage's planned end),
+    <i>Labeling</i> (blue), <i>Training</i> (orange), <i>CQA</i> (purple); solid for what happened (from the first
+    label, the start of Training, the start of CQA), hatched with a dashed outline for the plan (each stage's planned end),
     the release as a diamond (filled green = out, outlined = planned, red = the planned date passed), a red line at today.
     A released ROI with a new plan shows its next version: the planned stages after today and a second, outlined diamond.
     Released ROIs without a plan are hidden behind <i>Show the n released ROIs without a plan</i>. On a phone the bars
@@ -197,12 +200,17 @@
     planned release the release is estimated at the end of the chain (a dotted diamond). Only stages of 1 to 365 days
     count for the median: on the hub every released ROI came in with the 2026-09-28 registry import and its first label
     can be years older, which is history, not a stage (as of 2026-10-18 that gives CT labeling 242 days, MR 167, training
-    and validating 60 — no released ROI has those dates). The tooltip says which median a segment used. A planned date
+    and CQA 60 — no released ROI has those dates). The tooltip says which median a segment used. A planned date
     always wins over an estimate. A release diamond that happened carries its package and the model version in it
     (<i>wsch_1.3.0 · v1.0.2</i>).</li>
-    <li><b>The table</b>: ROI · Stage · Labels (labeled items holding the ROI against the goal, with a bar) · Projects ·
-    Best model in the model store by that ROI's own DSC (or, without a DSC for it, the latest one there holding it; and the release it is in) · Target date (<i>in 12 days</i> / <i>3 days late</i>) ·
-    Owner · Note; the release named with its package and model version (<i>In release wsch_1.3.0 · v1.0.2</i>). Filters
+    <li id="roadmap-table"><b>The table</b> (§148.4) has the five as columns, in this order: <i>Labeling</i> (labeled items
+    against the goal with a bar, and when it ends), <i>Training</i> and <i>CQA</i> (from → to), <i>Released</i> (package,
+    version and day), <i>Estimated Release</i> (one date). A date that happened is plain; an expected one is in italics:
+    <i>≈</i> = estimated, <i>plan</i> = a lead's date. The stage the ROI is in has a blue line on top. Grouped by project, the
+    project's own row carries the same columns: the mean labeling, from the first start to the last end of each stage, and
+    the latest release of its ROIs. After them: Projects · Best model in the model store by that ROI's own DSC (or, without
+    a DSC for it, the latest one there holding it) · Owner · Note. On a phone the ROI column stays and the stage columns
+    scroll sideways. Filters
     (both views): <i>All</i> · <i>GTV</i> · <i>CT</i> · <i>MR</i> — <i>GTV</i> keeps the target volumes and combines with
     a modality: the registry category when it has one (<i>target</i>, <i>target volume</i>, <i>GTV</i>, <i>CTV</i>,
     <i>PTV</i>, <i>ITV</i>), else (the registry has no categories yet, 2026-10-18) a GTV / CTV / PTV / ITV / IGTV part in
@@ -211,7 +219,7 @@
     <li><b>A row</b> opens the ROI: its projects (labeled of items, goal), its best and latest model (both only
     from the model store: the highest DSC and the newest version there; a training job's model that is not deployed, is
     held for comparison or was withdrawn is neither, its score is on its job page), its release, and the
-    <b>plan</b> — stage (or automatic), when <i>Labeling</i>, <i>Training</i> and <i>Validating</i> should be done, the
+    <b>plan</b> — stage (or automatic), when <i>Labeling</i>, <i>Training</i> and <i>CQA</i> should be done, the
     target release date, owner, labels needed, a note everyone sees (a later stage ending before an earlier one is
     flagged). A lead saves it;
     every change is logged and listed under <i>Plan history</i> (who, when, old → new), so a slipped date stays
@@ -229,11 +237,9 @@
     exactly one fits; when several fit, a lead sees them on the request's page and links one with a click.</li>
     <li id="stage-tips"><b>How a request becomes a released ROI</b> (U207, W77 — it replaced W76's icon on every label): one
     <b>ⓘ</b> beside the <i>ROI requests</i> heading and one on the roadmap's header open the whole process as a short flow,
-    on mouse-over, keyboard focus or a tap (Esc or a tap elsewhere closes it): a request is <i>Open</i> (waiting for a
-    lead's decision) → <i>Accepted</i> (it will be done, not scheduled yet) or <i>Declined</i> (the note says why) →
-    <i>Planned</i> (scheduled — the ROI gets a plan with dates on the board) → on the board <i>Labeling</i> → <i>Training</i>
-    → <i>Validating</i> → <i>Released</i>, with <i>On hold</i> when a lead pauses it → the request is <i>Done</i> when the ROI
-    is delivered. The stage and status labels themselves carry no icon. (The longer stage definitions and how the expected
+    on mouse-over, keyboard focus or a tap (Esc or a tap elsewhere closes it): a request is <i>Requested</i> (waiting for a
+    lead's decision or a project) → <i>Accepted</i> or <i>Declined</i> (the note says why) → it follows its project:
+    <i>Labeling</i> → <i>Training</i> → <i>CQA</i> → <i>Released</i>, with <i>On hold</i> when a lead pauses it. The stage and status labels themselves carry no icon. (The longer stage definitions and how the expected
     date is computed stay under <i>?</i> / <i>Stages</i>.)</li>
     <li id="roi-request-form"><b>The request form</b> (v1.85 §96, U205, W75 — it replaces the Notion labeling request; Notion
     is no longer written). <i>Request an ROI</i> has the Notion form's four parts: <b>요청자 정보</b> — who asks (you; a lead may
@@ -258,36 +264,29 @@
   <code>GET /ui/api/roi-board/{roi}/{modality}</code> (+ <code>history</code>); <code>PUT …/plan</code> (lead);
   <code>GET/POST /ui/api/roi-requests</code>, <code>POST …/{id}/support</code>, <code>POST …/{id}/decision</code> (lead).
   Live event <code>roi_board</code>.</p>
-  <h3 id="roadmap-stages">The stages (v1.66 §81.3, U160)</h3>
-  <p><b>Not started</b> — on the board only because a project targets the ROI or a model holds it; nothing drawn, no plan.
-  <b>Planned</b> — a lead set a plan (dates, owner, goal) and no label exists yet. <b>Labeling</b> — at least one human label
-  holds the ROI; the bar is labels / goal. <b>Training</b> — the labeling goal is reached (the plan's target, else the
-  project's, else its items) and no model trained since exists (v1.69 §83.2: a training job queued or running while labels
-  are still collected is a loop run — shown as a pulse and a marker, not a stage). <b>Validating</b> — a model trained
-  after the goal was reached holds the ROI and is being evaluated or reviewed; not yet in a release (a model with no
-  labels and no goal — an imported model — counts too). <b>Released</b> — the newest live release package ships the ROI.
-  <b>On hold</b> — a lead paused it (plan status). The <b>?</b> beside the stage counts on the roadmap shows this text.
-  Details and the one-line bar: <a href="#roadmap-goal-stages">below</a>.</p>
-  <h3 id="roadmap-estimates">How the expected date is computed (v1.66 §81.1, U160, D340)</h3>
-  <p>From the hub's own records, recomputed hourly: the median <i>active drawing seconds</i> per ROI (per-ROI median when
-  20 or more samples in 90 days, else the platform median) summed over the project's target ROIs — more ROIs, more time — times
-  an overhead factor (the review / open / save time measured around the drawing); divided by a labeler's measured active
-  seconds per working day times the labelers who delivered on the project in the last 14 days; the result in working days
-  (Mon–Fri) is the labeling end; <b>Training is counted as 7 calendar days after it, then Validation 7 more</b> (the release
-  two weeks after the labeling end — S-ROADMAP-2W, <a href="#roadmap-two-weeks">below</a>; was one week for both). Rows without a goal
-  have no estimate and say so. The estimate is drawn dotted where no plan exists and never overwrites a plan; a lead's
-  <i>Adopt estimate</i> turns it into one (a logged plan change). <code>GET /ui/api/roi-board/estimate-basis</code> shows the
-  live figures; hub S55 (route), web W44 (views, bars, popup).</p>
-  <p id="roadmap-two-weeks"><b>S-ROADMAP-2W (U337, D458; amends §81.1's one week).</b> The estimate's dates per row:
-  <code>training_end_est</code> = <code>labeling_end_est</code> + 7 calendar days (Training), <code>release_est</code> =
-  <code>training_end_est</code> + 7 calendar days (Validation). A row in <b>Training</b> counts both weeks from its running
-  job's start (else today). A row in <b>Validating</b> keeps what was measured — <code>labeling_end_est</code> = the day the
-  goal was reached (<code>dates.training_started</code>), <code>training_end_est</code> = the day validation started
-  (<code>dates.validating_started</code>, else today) — and is released 7 days after the training end, never before today. A
-  released row's next version estimates like Labeling. The measured <code>dates</code> are never rewritten. The timeline
-  draws Training from the labeling end to <code>training_end_est</code> and Validating from there to <code>release_est</code>
-  (labeling-web W-ROADMAP-2W); no new field.</p>
-  <p id="roadmap-estimates-hub"><b>Hub (S55).</b> The drawing seconds come from the app's per-ROI record of each saved
+  <h3 id="roadmap-stages">The stages (CONTRACT §148.1, U410, D507; was v1.66 §81.3)</h3>
+  <p><b>Labeling</b> — an open project lists the ROI and its labeling is not finished; the bar is labels / goal, 0 % (<i>not
+  started</i>) before the first label. A training job, a pre-label run or a model deployed meanwhile does not end it.
+  <b>Training</b> — labeling is finished and no model trained after that is deployed; a running or queued job, and a model
+  held for comparison, are Training. <b>CQA</b> — such a model is deployed but not released: only the last number of its
+  version is higher than the released one, or the family was never released. <b>Released</b> — the version is in a released
+  package, or its first or middle number went up. <b>Estimated Release</b> — the day the release is expected.
+  <b>On hold</b> — a mark, not a stage: a lead paused the ROI, and no date is estimated meanwhile. The <b>?</b> beside the
+  counts and <i>Stages</i> in the View bar show this text. (Before §148 the roadmap also had <i>Validating</i>, now CQA, and
+  <i>Planned</i> / <i>Not started</i>, now Labeling at 0 %; the page reads the old words as the new ones.)</p>
+  <h3 id="roadmap-estimates">How the expected date is computed (CONTRACT §148.2)</h3>
+  <p><b>Pace</b>: the scans labelers really delivered per working day (Mon–Fri), days without a delivery included, imported
+  labels left out. A project uses its own pace after at least 10 delivered scans on 3 days, before that the median pace of
+  similar past projects. <b>Labeling ends</b> after scans left ÷ pace, in working days from today. Then <b>7 days Training
+  and 7 days CQA</b> (calendar days): release = labeling end + 14 days; in Training its start + 14 days; in CQA its start +
+  7 days; never before today. A project is released when the last of its ROIs is. When nothing was delivered for 10 working
+  days and scans remain, the row says <i>no delivery since …</i> and its date is marked <i>uncertain</i>; when no date can
+  be computed the row says why (<i>no cases yet</i>, <i>no goal set</i>). A plan's date always wins over the estimate. The
+  hub's side is S-ROADMAP-STAGES; until a hub has it, the page shows that hub's older estimate under the new words.</p>
+  <p id="roadmap-two-weeks">The two weeks after labeling come from S-ROADMAP-2W (U337, D458); §148 names the second one CQA.
+  <code>training_end_est</code> = <code>labeling_end_est</code> + 7 days, <code>release_est</code> =
+  <code>training_end_est</code> + 7 days. Measured <code>dates</code> are never rewritten.</p>
+  <p id="roadmap-estimates-hub"><b>Hub before §148 (S55; drawing time instead of the delivered pace).</b> The drawing seconds come from the app's per-ROI record of each saved
   label (<code>roi_stats</code>); an ROI the labeler did not touch records none and is counted at its median when the
   overhead is measured, so the overhead is the time around the drawing of every ROI a label holds (2.7× on 2026-11-09).
   A labeler's day is the minutes the app reported as active on a working day with at least 10 such minutes (about 2.2
@@ -301,30 +300,28 @@
   so a single day of work ends today. Details: <a href="../components/hub.html#s55-roadmap-estimates">hub S55</a>.</p>
   <p id="roadmap-view-web"><b>On the page (W44).</b> A <b>View</b> bar above the timeline / table: <i>Group by</i> none ·
   project · region · stage — <i>project</i> puts each open project's ROIs under one header (an ROI in two projects appears
-  under both, marked <i>also in …</i>), the header reads <i>n ROIs · labeling p % · earliest release (≈ when estimated) ·
+  under both, marked <i>also in …</i>), the header reads <i>n ROIs · labeling p % · latest release (≈ when estimated; §148.2) ·
   n labeler(s)</i> and folds with ▾; <i>region</i> is the registry category, <i>stage</i> the stages above. <i>Show</i> all ·
-  in progress (labeling, training, validating) · released; <i>Sort</i> release date (the plan's, else ≈ the estimate's) ·
+  in progress (labeling with a label, training, CQA) · released; <i>Sort</i> release date (the plan's, else ≈ the estimate's) ·
   progress · name · stage; <i>Density</i> comfortable · compact; Week | Month as before. The choices stay in the address
   (<code>?group=project&amp;show=progress&amp;sort=name&amp;density=compact</code>) and in this browser. Where a row has no plan
   dates the timeline draws the estimate dotted — Labeling to the expected labeling end, then (§141, W-ROADMAP-2W) a
-  <i>Training</i> week to <code>training_end_est</code> and a <i>Validating</i> week to <code>release_est</code>, each in its
+  <i>Training</i> week to <code>training_end_est</code> and a <i>CQA</i> week to <code>release_est</code>, each in its
   stage colour (the former single <i>Training · Validating · Deploy</i> segment and its legend swatch are gone) — and an
   outlined diamond at the expected release; a stage already behind today draws nothing estimated. The plan dialog reads
   <i>labeling ends ≈ · training ends ≈ · release ≈</i>; <i>Adopt estimate</i> sets the Training milestone to the Training
-  week's end (validating and the release to <code>release_est</code>). The Stages help (?) states the policy — <i>After
-  labeling: 1 week Training, then 1 week Validation</i> — also for a visitor without a login, who cannot read the live
-  figures; hovering it reads <i>estimated: n items left ×
-  r ROIs ≈ h h of drawing ÷ l labeler(s) · basis project | platform</i>, then the goal it rests on (W44b) — <i>goal:
+  week's end (CQA and the release to <code>release_est</code>). Hovering an estimate reads
+  <i>estimated: n scans left ÷ p delivered per working day (this project's pace | past projects' pace), then 7 days Training and
+  7 days CQA</i>, then the goal it rests on (W44b) — <i>goal:
   plan target n</i>, <i>project goal n</i> or <i>all n project items</i> (also under the table's ≈ date). A released ROI whose project still labels
   (W44c, <code>next_version</code>) keeps its green diamond and draws the next version's estimate after today, its tooltip
   starting <i>next version:</i>; the table reads <i>next version: ≈ date</i>. Such a row stays in the released fold (its
   label adds <i>(k with a next version)</i>) unless it is shown anyway — the fold opened, Show › Released, Group by stage ›
   Released, a plan, or work under way. A row with plan dates draws the plan (hatched) and
   the tooltip adds <i>estimate: &lt;date&gt;</i>; a row without a goal says <i>no goal set</i> and draws no estimate. The
-  table's Target column shows <i>≈ date</i> in italics. A lead's
+  table's Estimated Release column shows <i>≈ date</i> in italics. A lead's
   <b>Adopt estimate</b> is in the ROI's dialog and in the bulk bar for a selection (one plan change per ROI: labeling end,
-  then training, validating and release at the expected release). The <b>?</b> beside the stage counts and <i>Stages</i> in
-  the View bar open the seven stages with the live figures of <code>estimate-basis</code>.</p>
+  then training, CQA and the release).</p>
   <h3 id="roadmap-next-version">A released ROI being labeled again is work under way (v1.68 §82, U162, D342)</h3>
   <p><b>Why.</b> On 2026-11-09 the Kidney_Cortex project sat in <i>Projects in progress</i> (30 labels that week, 28 of
   59 items left) while its four ROIs were nowhere in the default view: each had shipped in wsch_1.3.0 on 2026-09-28, and
@@ -434,7 +431,9 @@
   stage is Labeling, Training or Validating — so a packaged ROI an open project has not started (e.g. Liver in NCABD_P) is
   off too; ROIs without a packaged model show as before (planned, not started, on hold). The stage is the hub's: a released
   ROI whose next version is under way gets Labeling / Training / Validating from the hub and is drawn. A project left
-  with no row has no group and no card; a card's ROI chips are the rows drawn. On prod that is 46 rows instead of 66.</p>
+  with no row has no group and no card; a card's ROI chips are the rows drawn. On prod that is 46 rows instead of 66.
+  Since §148.1 a packaged ROI that an open project lists but has not started is <i>Labeling</i> at 0 % and is drawn again;
+  <i>Validating</i> above is CQA.</p>
   <p id="roadmap-own-count"><b>An open project's own progress (W-UNITY-ROADMAP, U392, 2026-12-21).</b> A row whose ROI an
   open project works on while past projects also hold it shows the open project's labels out of the open project's goal
   (its goal, else its items) and the open project's estimate — not the sum over every project, nor a past project's date:

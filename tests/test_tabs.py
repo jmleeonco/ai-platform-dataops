@@ -137,7 +137,7 @@ def test_a_finished_job_renews_the_kept_counts_without_a_request(settings, test_
     with dbmod.connection(test_db) as conn:
         dbmod.migrate(conn)
     settings.jobs_dir.mkdir(parents=True, exist_ok=True)
-    store = settings.runs_dir.parent / "summaries" / "db_facts.json"
+    store = settings.runs_dir.parent / "summaries" / "db_facts_v2.json"
 
     def kept():
         try:

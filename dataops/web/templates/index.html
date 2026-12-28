@@ -53,7 +53,7 @@
 <section>
 <h2>실행(run) 목록</h2>
 <p><a class="button primary" href="{{ root }}/new">새 데이터셋 분석</a></p>
-<p class="muted">폴더를 지정하면 표가 만들어집니다 → 몇 명을 Local SCP로 보내 확인 → 최종 승인하면 Central로 전송·DB 등록.</p>
+<p class="muted">폴더를 지정하면 표가 만들어집니다 → 몇 명을 Local SCP로 보내 확인 → 최종 승인하면 Central로 전송·DB 등록.{% if runs_at %} <span class="small">목록 {{ runs_at[:19]|replace('T', ' ') }} 기준</span>{% endif %}</p>
 <div class="table-wrap"><table class="runs-t">
 <tr><th>데이터셋 · run</th><th title="PatientID 접두어 (plan)">접두어</th><th>상태</th><th class="num">rev</th><th class="num">인스턴스</th><th class="num">이 서버의 영상</th><th>전송</th><th>DB 등록</th></tr>
 {% for r in runs %}
