@@ -124,3 +124,44 @@ def test_former_urls_still_answer(client):
     page = client.get("/search", params={"q": DATASET["name"][:6]}).text       # 검색 results lead into the tables
     assert "/tables/raw?t=datasets&amp;dataset_uuid=" in page and "/tables/raw?t=view-series" in page
     assert "기존 DB" in client.get("/legacy").text
+
+
+def test_a_finished_job_renews_the_kept_counts_without_a_request(settings, test_db, monkeypatch):
+    """D-DASH-SPEED: the web watches the job files; nobody has to open a page for the counts to be right."""
+    import json
+    import time
+
+    from dataops.web import app as webapp
+    monkeypatch.setattr(webapp, "KEEP_POLL_S", 0.05)
+    settings.db = test_db
+    with dbmod.connection(test_db) as conn:
+        dbmod.migrate(conn)
+    settings.jobs_dir.mkdir(parents=True, exist_ok=True)
+    store = settings.runs_dir.parent / "summaries" / "db_facts.json"
+
+    def kept():
+        try:
+            return json.loads(store.read_text())["value"]["counts"]["external_mappings"]
+        except (OSError, ValueError):
+            return None
+
+    def wait(n):
+        end = time.monotonic() + 15
+        while kept() != n:
+            assert time.monotonic() < end, f"{kept()} != {n}"
+            time.sleep(0.02)
+    create_app(settings, warm_views=True)
+    wait(0)                                             # warmed at the start
+    time.sleep(0.5)
+    with dbmod.connection(test_db) as conn:
+        cols = {r["Field"]: r for r in dbmod.query(conn, "SHOW COLUMNS FROM external_mappings")}
+        need = [c for c, r in cols.items() if r["Null"] == "NO" and r["Default"] is None and "auto" not in r["Extra"]]
+        with conn.cursor() as cur:
+            cur.execute("SET foreign_key_checks=0")
+            cur.execute(f"INSERT INTO external_mappings ({', '.join(need)}) VALUES ({', '.join(['%s'] * len(need))})",
+                        ["1"] * len(need))
+        conn.commit()
+    time.sleep(0.5)
+    assert kept() == 0                                  # nothing finished yet
+    (settings.jobs_dir / "20261228T000000-abcdef-publish.json").write_text('{"id": "x", "status": "done"}')
+    wait(1)

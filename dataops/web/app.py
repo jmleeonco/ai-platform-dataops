@@ -12,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import threading
 import time
 from collections import Counter, defaultdict
@@ -30,6 +31,7 @@ from .. import db as dbmod
 from .. import dataset_list, naming, retention, summaries
 from ..compare import sample_view
 from ..config import Settings
+from ..kept import Kept
 from ..jobs import active_job, deid_allowed, job_log, list_jobs
 from ..progress import job_progress
 from ..local_send import journals
@@ -48,7 +50,7 @@ from .catalog import register_catalog_views
 from .catalogue_view import LABELS as CATALOGUE_LABELS, register_catalogue_views
 from .dataset_actions import register_dataset_actions
 from . import hubauth, mdlite, prefix
-from .dbview import register_db_views
+from .dbview import all_tables, register_db_views
 from .dataset_view import register_dataset_view
 
 HERE = Path(__file__).resolve().parent
@@ -79,6 +81,8 @@ def _jsonfmt(v, limit=400):
 
 
 PREVIEW_TTL = 60        # seconds one DB-state reading of table 7 is reused
+KEEP_POLL_S = 5         # how often the web looks whether a job has finished
+KEEP_MAX_S = 600        # the kept DB values are never older than this while the web runs
 WARM_RUNS = 5           # newest runs whose pages are kept ready (warm_loop)
 PREVIEW_ROWS = 2000     # table 7 rows sent to the browser per table
 
@@ -225,16 +229,60 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
                         warm(run)                # not while a job keeps rewriting it (a send journals every 15 s)
             time.sleep(30)
 
-    if warm_views:
+    # ------------------------------------------------------------------ slow DB values, kept (D-DASH-SPEED)
+    def central_files() -> dict:
+        """{run id: [[file, mtime, size]]} of the journal, run.json and registration.json of each Central run."""
+        files = defaultdict(list)
+        for jp in sorted(settings.runs_dir.glob("*/transfers/central_*.json")):
+            d = jp.parent.parent
+            for f in (jp, d / "run.json", d / "registration.json"):
+                st = f.stat() if f.exists() else None
+                files[d.name].append([f.name, st and st.st_mtime_ns, st and st.st_size])
+        return files
+
+    def read_facts() -> dict:
+        """The row count of every table and the DB's part of each Central publication, read together."""
+        conn, err = db_conn()
+        if conn is None:
+            raise dbmod.DbError(err)
+        try:
+            return {"counts": dbmod.table_counts(conn, all_tables(conn)),
+                    "central": summaries.central_db(conn, settings.runs_dir, central_files())}
+        finally:
+            conn.close()
+
+    facts = Kept(read_facts, fresh_s=30, quick_s=0.3, store=settings.runs_dir.parent / "summaries" / "db_facts.json")
+
+    def finished_work() -> tuple:
+        """Changes when a job starts or ends and when a run is registered or changes state, here or by a script."""
+        out = []
+        for f in [*settings.jobs_dir.glob("*.json"), *settings.runs_dir.glob("*/registration.json"),
+                  *settings.runs_dir.glob("*/run.json")]:
+            try:
+                out.append((str(f), f.stat().st_mtime_ns))
+            except OSError:
+                pass
+        return tuple(sorted(out))
+
+    def keep_loop() -> None:
+        """Renew the kept values when work has finished, and at least every KEEP_MAX_S."""
+        seen = finished_work()
+        while True:
+            time.sleep(KEEP_POLL_S)
+            try:
+                now = finished_work()
+                for k in (facts, lists.kept):
+                    if now != seen or k.age() >= KEEP_MAX_S:
+                        k.refresh()
+                seen = now
+            except Exception as e:  # noqa: BLE001 - keep watching
+                print(f"[kept] {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
+    def start_warm() -> None:
+        facts.refresh()                         # a value kept from before the restart is shown meanwhile
+        lists.kept.refresh()
+        threading.Thread(target=keep_loop, daemon=True).start()
         threading.Thread(target=warm_loop, daemon=True).start()
-
-    counts_cache: dict = {}
-
-    def db_counts(conn) -> dict:
-        """The dashboard's row counts, counted at most every 30 s (5 s of work with 1.8 million transfers)."""
-        if not counts_cache or time.monotonic() - counts_cache["at"] >= 30:
-            counts_cache.update(value=dbmod.table_counts(conn), at=time.monotonic())
-        return counts_cache["value"]
 
     fp_cache: dict = {}
 
@@ -265,10 +313,10 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
         found = {"q": q, "hits": [], "n": 0}
         if conn:
             try:
-                db_info = {"migrations": dbmod.migration_status(conn), "counts": db_counts(conn)}
+                db_info = {"migrations": dbmod.migration_status(conn), "counts": facts.get()[0]["counts"]}
                 if q:                  # A-DO-SEARCH (U313): the dashboard's dataset search, also without the script
                     found["hits"], found["n"] = dataset_list.find(lists.get(conn)[0], q)
-                sent = central_summary(conn, None, db_info["counts"].get("transfer_results"))
+                sent = central_summary(conn, None)
             finally:
                 conn.close()
         else:
@@ -561,33 +609,28 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
     central_cache = {}
     central_lock = threading.Lock()
 
-    def central_summary(conn, err, n_transfers=None) -> dict:
+    def central_summary(conn, err) -> dict:
         """What this system has sent to Central: one row per run (its journal), with what the management DB holds.
-        It is on the dashboard (A-DO-TABS), so both parts are kept until they can have changed: the journals while no
-        Central journal / run.json / registration.json of those runs changed, the DB part (summaries.central_db, per
-        run) while also the transfer_results count is the same. Names and licences are read each time."""
-        with central_lock:                          # one page load computes, the others wait for its result
-            files = defaultdict(list)
-            for jp in sorted(settings.runs_dir.glob("*/transfers/central_*.json")):
-                d = jp.parent.parent
-                for f in (jp, d / "run.json", d / "registration.json"):
-                    st = f.stat() if f.exists() else None
-                    files[d.name].append([f.name, st and st.st_mtime_ns, st and st.st_size])
+        It is on the dashboard (A-DO-TABS), so the journals are read again only when a Central journal / run.json /
+        registration.json changed, and the DB part comes from the kept `facts` (`taken_at`). Names and licences are
+        read each time."""
+        db_part, taken_at = {}, None
+        if conn:
+            value, taken_at = facts.get()
+            db_part = value["central"]
+        with central_lock:
+            files = central_files()
             if central_cache.get("files") != files:
                 central_cache.clear()
                 central_cache.update(files=files, sends=central_history(settings.runs_dir))
             sends = [dict(s) for s in central_cache["sends"]]
             held, mods = {}, defaultdict(list)
             if conn:
-                n = n_transfers if n_transfers is not None else \
-                    dbmod.query(conn, "SELECT COUNT(*) AS n FROM transfer_results")[0]["n"]
-                if central_cache.get("n") != n:
-                    central_cache.update(db=summaries.central_db(conn, settings.runs_dir, files), n=n)
                 about = {r["run_label"]: r for r in dbmod.query(
                     conn, "SELECT r.run_label, d.dataset_uuid, d.name, d.patient_id_prefix, d.license,"
                           " d.commercial_use, (SELECT COUNT(*) FROM subjects s WHERE s.dataset_uuid=d.dataset_uuid)"
                           " AS n_subjects FROM ingest_runs r JOIN datasets d ON d.dataset_uuid=r.dataset_uuid")}
-                for run_label, parts in central_cache["db"].items():
+                for run_label, parts in db_part.items():
                     for part in parts:
                         if run_label in about:
                             key = (run_label, part["target_key"])
@@ -598,7 +641,7 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
             if (s["run_id"], s["target_key"]) not in held:      # not registered yet: the name from the plan
                 s["name"] = (summaries.plan_head(get_run(s["run_id"]).dir).get("dataset") or {}).get("name")
         totals = {k: sum(r[k] for r in held.values()) for k in ("n_files", "n_ok", "bytes", "n_series", "n_studies")}
-        return {"sends": sends, "held": held, "mods": mods, "totals": totals, "db_error": err}
+        return {"sends": sends, "held": held, "mods": mods, "totals": totals, "db_error": err, "taken_at": taken_at}
 
     # ------------------------------------------------------------------ backups
     @app.get("/backups", response_class=HTMLResponse)
@@ -607,12 +650,13 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
                     log_tail=_log_tail(settings.backup_root / settings.backup_system / "backup.log"))
 
     register_actions(app, settings, page, get_run)
-    lists = dataset_list.ListCache(settings.runs_dir, jobs_dir=settings.jobs_dir, input_roots=settings.input_roots)                # the one dataset list (§78.8), shared by both views
+    lists = dataset_list.ListCache(settings.runs_dir, jobs_dir=settings.jobs_dir, input_roots=settings.input_roots,
+                                   connect=db_conn)      # the one dataset list (§78.8), shared by both views
     register_dataset_actions(app, settings, page, db_conn, lists, CATALOGUE_LABELS)
     register_catalog_views(app, page, db_conn, settings.runs_dir, lists, settings=settings)
     browse_ctx = register_browse_views(app, page, db_conn, _csv)
     register_dataset_view(app, settings, page, db_conn, lists)   # 데이터 열람: /tables, /tables/ds/<key> (A-DO-FIND)
-    register_db_views(app, settings, page, db_conn, _csv, map_conn, browse_ctx)   # the DB 테이블 page (A-DO-TABS)
+    register_db_views(app, settings, page, db_conn, _csv, map_conn, browse_ctx, facts)   # the DB 테이블 page (A-DO-TABS)
     register_catalogue_views(app, settings, page, db_conn, _csv, lists)
 
     @app.get("/healthz")
@@ -622,6 +666,8 @@ def create_app(settings: Settings, warm_views: bool = False) -> FastAPI:
             conn.close()
         return {"ok": True, "db": err or "ok", "runs_dir": str(settings.runs_dir)}
 
+    if warm_views:
+        start_warm()
     return app
 
 

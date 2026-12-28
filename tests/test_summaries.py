@@ -31,6 +31,7 @@ def test_values_and_missing_files(run_dir):
         {"started_at": "1", "finished_at": "2"}, {"started_at": "3", "finished_at": "4"}],
         "instances": {"1": {"status": "accepted"}, "2": {"status": "accepted"}, "3": {"status": "failed"}}})
     assert summaries.plan_head(run_dir) == {"dataset": {"name": "가"}, "pilot_subjects": ["a"], "subjects_active": 1}
+    assert summaries.plan_size(run_dir) == {"cases": 1, "series": 2}
     assert summaries.manifest_instances(run_dir) == 3
     assert summaries.journal_heads(run_dir) == [{"target_key": "central:x", "scope": "full", "files": 3, "sessions": 2,
                                                  "counts": {"accepted": 2, "failed": 1}, "started_at": "1",

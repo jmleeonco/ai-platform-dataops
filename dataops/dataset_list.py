@@ -25,6 +25,7 @@ from collections import Counter
 from . import catalogue as cat
 from . import dataset_status as dst
 from . import naming, nfs
+from .kept import Kept
 
 STANDS = ("central", "registered", "downloaded", "downloading", "not_downloaded", "blocked", "failed", "unknown")
 STAND_KO = {"central": "등록 · Central 전송", "registered": "등록됨", "downloaded": "받음 (미등록)",
@@ -565,17 +566,31 @@ def planned_prefixes(runs_dir) -> dict:
 
 # --------------------------------------------------------------------------- a short-lived cache per web app
 class ListCache:
-    """The built rows for `ttl` seconds (the registered counts change on imports only); any write through the web
-    clears it."""
+    """The built rows, renewed in the background once they are `ttl` seconds old (the registered counts change on
+    imports only); any write through the web clears it, so the next page is built anew. `connect()` -> (connection,
+    error) is the background's own connection; without it an old list is rebuilt on the request."""
 
-    def __init__(self, runs_dir=None, ttl: float = 60.0, jobs_dir=None, input_roots=()):
-        self.runs_dir, self.ttl, self._at, self._val, self._lock = runs_dir, ttl, 0.0, None, threading.Lock()
-        self.jobs_dir, self.input_roots = jobs_dir, tuple(input_roots)
+    def __init__(self, runs_dir=None, ttl: float = 60.0, jobs_dir=None, input_roots=(), connect=None):
+        self.runs_dir, self.jobs_dir, self.input_roots = runs_dir, jobs_dir, tuple(input_roots)
+        self.connect, self.taken_at = connect, None
+        self.kept = Kept(self._background, fresh_s=ttl)
 
     def get(self, conn) -> tuple[list[dict], list[dict], dict, list[dict]]:
-        with self._lock:
-            if self._val is not None and time.monotonic() - self._at < self.ttl:
-                return self._val
+        if self.connect is None and self.kept.age() >= self.kept.fresh_s:
+            self.kept.clear()
+        val, self.taken_at = self.kept.get(lambda: self._build(conn))
+        return val
+
+    def _background(self):
+        conn, err = self.connect()
+        if conn is None:
+            raise RuntimeError(err)
+        try:
+            return self._build(conn)
+        finally:
+            conn.close()
+
+    def _build(self, conn) -> tuple[list[dict], list[dict], dict, list[dict]]:
         entries, extra = cat.load(conn)
         datasets = registered(conn)
         runs = run_states(self.runs_dir, self.jobs_dir)
@@ -589,14 +604,10 @@ class ListCache:
             copies = {}
         rows = build(entries, datasets, person_links(conn), planned_prefixes(self.runs_dir),
                      extra.get("all_folders"), runs["runs"], runs["active"], self.input_roots, names, copies)
-        val = (rows, entries, {**extra, "totals": totals(conn), "datasets": datasets}, datasets)
-        with self._lock:
-            self._val, self._at = val, time.monotonic()
-        return val
+        return rows, entries, {**extra, "totals": totals(conn), "datasets": datasets}, datasets
 
     def clear(self) -> None:
-        with self._lock:
-            self._val = None
+        self.kept.clear()
 
 
 def summary(rows: list[dict]) -> dict:

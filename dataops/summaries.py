@@ -72,6 +72,14 @@ def plan_head(run_dir: Path) -> dict:
                                 if not s.get("excluded") and s.get("kind") != "rtstruct"})}) or {}
 
 
+def plan_size(run_dir: Path) -> dict | None:
+    """{cases, series}: what the plan takes in (excluded series left out); None without a plan."""
+    def size(p: dict) -> dict:
+        series = [s for s in p.get("series") or [] if not s.get("excluded")]
+        return {"cases": len({s.get("subject_key") for s in series}), "series": len(series)}
+    return _cached(Path(run_dir) / "plan.json", "size", size)
+
+
 def manifest_instances(run_dir: Path) -> int | None:
     """Number of frozen instances; None without a manifest."""
     return _cached(Path(run_dir) / "manifest.json", "n", lambda m: len(m.get("instances") or []))

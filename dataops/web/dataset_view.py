@@ -30,7 +30,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from .. import dataset_list as dl
 from .. import dataset_status as dst
 from .. import db as dbmod
-from .. import naming, retention
+from .. import naming, retention, summaries
 from .. import roi_review as rr
 from ..jobs import active_dataset_job, submit_dataset
 from ..runs import Run, RunError
@@ -199,10 +199,8 @@ def register_dataset_view(app, settings, page, db_conn, lists):
         out = {}
         for row in rows:
             for r in row.get("runs") or []:
-                info = run_info(runs_dir, r["run_id"])
-                if info and r["run_id"] not in out:
-                    out[r["run_id"]] = {"cases": len({s.get("subject_key") for s in info["series"]}),
-                                        "series": len(info["series"])}
+                if r["run_id"] not in out:
+                    out[r["run_id"]] = summaries.plan_size(runs_dir / r["run_id"]) or {"cases": 0, "series": 0}
         return out
 
     # ------------------------------------------------------------------ the tab
@@ -226,7 +224,8 @@ def register_dataset_view(app, settings, page, db_conn, lists):
             hits = sorted((r for r in rows if has_data(r)), key=lambda r: r["name"].lower())
         counts = run_counts_of(hits)
         items = [list_item(r, counts) for r in hits[:500]]
-        return page(request, "tables.html", q=q, items=items, n=len(hits), n_data=sum(1 for r in rows if has_data(r)))
+        return page(request, "tables.html", q=q, items=items, n=len(hits), n_data=sum(1 for r in rows if has_data(r)),
+                    taken_at=lists.taken_at)
 
     @app.get("/tables/find.json")
     def tables_find(q: str = ""):

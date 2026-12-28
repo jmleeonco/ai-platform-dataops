@@ -11,7 +11,7 @@
 </form>
 <ul id="dv-suggest-list" class="dv-suggest ds-hide" aria-live="polite"></ul>
 {% if db_error %}<p class="err">{{ db_error }}</p>{% endif %}
-<p class="small muted">{% if q %}'{{ q }}' {{ '{:,}'.format(n) }}개{% if n > items|length %} — 처음 {{ items|length }}개{% endif %} · <a href="{{ root }}/tables">전체 목록</a>{% else %}데이터가 있는 데이터셋 {{ '{:,}'.format(n) }}개{% endif %}</p>
+<p class="small muted">{% if q %}'{{ q }}' {{ '{:,}'.format(n) }}개{% if n > items|length %} — 처음 {{ items|length }}개{% endif %} · <a href="{{ root }}/tables">전체 목록</a>{% else %}데이터가 있는 데이터셋 {{ '{:,}'.format(n) }}개{% endif %}{% if taken_at %} · {{ taken_at[:19]|replace('T', ' ') }} 집계{% endif %}</p>
 <div class="table-wrap"><table class="std dv-list">
 <thead><tr><th>데이터셋</th><th>Modality</th><th>부위</th><th class="num">케이스</th><th class="num">시리즈</th><th>라이선스</th></tr></thead>
 <tbody>

@@ -14,7 +14,7 @@
 {% if migrations %}
 <p class="small muted dbline" id="dbline">schema <b class="mono">{{ settings.db.name }}</b> @ {{ settings.db.host }}:{{ settings.db.port }}
  · migration {{ migrations.applied|length }}개 적용 (최신 <span class="mono">{{ migrations.current }}</span>){% if migrations.pending %} <span class="badge b-warn">pending {{ migrations.pending|join(', ') }}</span>{% endif %}{% if migrations.changed %} <span class="badge b-bad">changed {{ migrations.changed|join(', ') }}</span>{% endif %}
- · 테이블 {{ tables|length }}개 · 행 합계 {{ '{:,}'.format(counts.values()|reject('none')|sum) }}
+ · 테이블 {{ tables|length }}개 · 행 합계 {{ '{:,}'.format(counts.values()|reject('none')|sum) }}{% if counted_at %} ({{ counted_at[:19]|replace('T', ' ') }} 집계){% endif %}
  · 가명 대응 DB 테이블 {{ deid.tables|length }}개 (내용 숨김)
  · 운영 scpdb/oncolabdb와 별개입니다.</p>
 {% endif %}

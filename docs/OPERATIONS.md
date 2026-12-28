@@ -46,6 +46,11 @@ on), `ai-platform-dataops-web` and `ai-platform-dataops-worker`, outside any age
 - Why one stopped: `~/.cache/ai-platform-dataops/exits.log` (code or signal, free memory), also in `journalctl --user`.
 - `runtime/summaries/` keeps the few values the dashboard and `/datasets` need from each run's large files and DB rows
   (`dataops/summaries.py`). It is safe to delete, but the first dashboard after that takes minutes.
+- Row counts, the DB's part of the Central table and the dataset list are kept values (`dataops/kept.py`): a page shows
+  the last ones at once with their time ("집계") and they are renewed in the background, one refresh at a time: on a
+  request when older than 30 s (the list 60 s), within about 5 s of a finished job or registration (also one made by a
+  script; the refresh itself takes 10-20 s), and at least every 10 minutes. The counts survive a restart
+  (`runtime/summaries/db_facts.json`). A failed refresh is noted in `web.log` as `[kept]`; the old value and time stay.
 
 To view it from a PC: `ssh -L 8096:127.0.0.1:8096 ubuntu@10.101.1.183`, then open
 http://127.0.0.1:8096/. Since 2026-10-29 the owner has it bound to the LAN address

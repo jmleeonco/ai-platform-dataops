@@ -154,9 +154,15 @@ def _pretty(v):
     return None if v is None else str(v)
 
 
-def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, browse_ctx=None):
+def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, browse_ctx=None, facts=None):
     """map_conn(): (connection, error) of the pseudonymisation map DB — only its row counts are read (hidden tables).
-    browse_ctx(request, vname): the context of a joined view (browse.py)."""
+    browse_ctx(request, vname): the context of a joined view (browse.py). facts: the web's kept row counts (kept.py);
+    the overview and its live poll read the same ones, so the poll reloads the page exactly when they were renewed."""
+    def row_counts(conn, tables) -> tuple[dict, str]:
+        value, at = facts.get()
+        new = [t for t in tables if t not in value["counts"]]            # a table made since (a migration)
+        return {**value["counts"], **(dbmod.table_counts(conn, new) if new else {})}, at
+
     def open_db():
         conn, err = db_conn()
         if conn is None:
@@ -228,7 +234,11 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
                 known = dbmod.DEID_TABLES if in_map else all_tables(conn)
                 tables = [x for x in asked if x in known and is_map(x) == in_map] if asked else \
                     [x for x in known if is_map(x) == in_map]
-                marks.update(dbmod.change_marks(conn, tables, bool(exact) and not in_map))
+                if in_map or exact:
+                    marks.update(dbmod.change_marks(conn, tables, bool(exact) and not in_map))
+                else:
+                    counts, _ = row_counts(conn, tables)
+                    marks.update({x: str(counts[x]) for x in tables})
             except Exception as e:  # noqa: BLE001 - the page shows it and keeps polling
                 return JSONResponse({"error": str(e)[:300], "checked_at": now_iso()})
             finally:
@@ -304,10 +314,12 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
         conn = open_db()
         try:
             tables = all_tables(conn)
-            counts = dbmod.table_counts(conn, tables)
+            counts, counted_at = row_counts(conn, tables)
+            counts = {x: counts[x] for x in tables}
             migrations = dbmod.migration_status(conn)
             sch = schema(conn, tables) if not t else None
-            lv = live(conn, tables, exact=False) if not t else None
+            lv = None if t else {"tables": ",".join(tables), "exact": 0, "every": LIVE_SECONDS, "at": now_iso(),
+                                 "sig": live_sig({x: str(n_) for x, n_ in counts.items()}, tables)}
         finally:
             conn.close()
         deid = {"tables": dbmod.DEID_TABLES, "counts": {}, "error": None}
@@ -320,7 +332,7 @@ def register_db_views(app, settings, page, db_conn, to_csv, map_conn=None, brows
                 deid["error"] = str(e)[:300]
             finally:
                 mconn.close()
-        ctx = dict(t=t, tables=tables, counts=counts, migrations=migrations, deid=deid, table_desc=TABLE_DESC,
+        ctx = dict(t=t, tables=tables, counts=counts, counted_at=counted_at, migrations=migrations, deid=deid, table_desc=TABLE_DESC,
                    views=VIEWS, view_prefix=VIEW_PREFIX, legacy_open=request.query_params.get("legacy") == "1",
                    db_error=None, kind="overview", sch=sch, live=lv)
         if ctx["legacy_open"]:                      # 기존 DB is read when that section is opened (legacy.js)
