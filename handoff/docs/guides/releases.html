@@ -289,7 +289,10 @@
   last number changed (Abdomen 2.0.0 released, 2.0.9 deployed), its ROIs are in <b>CQA</b> until that version is released, also
   without a project: expected release = its deploy + 7 days, then <i>overdue since</i>. The shipped version stays the released
   one. ROIs still being labelled stay in Labeling. Models never released that an earlier package already passed over are not
-  listed.</p>
+  listed. The new version is looked for in the family the ROI was shipped with: Kidney 2.1.1 after 2.1.0 is CQA, although a
+  newer Abdomen model also contains the kidney cortex. An open project that only lists the ROI and has no label for it
+  (Liver, Duodenum) adds nothing to it: no Labeling bar, no goal, and the ROI stands under its model. A higher version
+  folder holding the same model file as the released one is not a new version.</p>
   <p id="roadmap-back-test"><b>Which pace, checked against the past (2026-12-28).</b> The own pace is that of the <b>last 5
   working days</b>; when nothing was delivered in them, of the last 10, else of the whole project. The rule was chosen on the
   11 projects with at least 50 delivered scans: standing on the day of the 25 % and of the 50 % scan, knowing only what
@@ -486,7 +489,8 @@
   model's own row has the same five columns: <i>Released</i> is the version shipped (<i>+n</i> = its ROIs were shipped with n
   other versions too), <i>CQA</i> starts on the day the new one was deployed. A model with more than 10 ROIs is folded until
   you open it; a stage count or a search opens it, so the CQA count shows every ROI it counts. In the timeline the
-  released diamond is followed by the CQA bar of the new version. The ROI catalogue keeps calling these ROIs
+  released diamond is followed by the CQA bar of the new version. An ROI in Training or CQA that nobody labels (no label, no
+  goal) shows no labeling count, and stands under its model even when an open project lists it (D513). The ROI catalogue keeps calling these ROIs
   <i>Released</i> (Hub stage column and CSV): it says what is shipped.</p>
   <p id="roadmap-own-count"><b>An open project's own progress (W-UNITY-ROADMAP, U392, 2026-12-21).</b> A row whose ROI an
   open project works on while past projects also hold it shows the open project's labels out of the open project's goal
