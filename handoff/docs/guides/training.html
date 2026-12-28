@@ -78,9 +78,9 @@
     project's <b>model name</b> everywhere — the strip, the Models pages, the app's model list — and shows
     <i>Model &lt;name&gt; iteration &lt;n&gt;</i> until it is deployed and gets a version (§41.10).</li>
     <li id="train-defaults"><b>How long it trains</b> (v1.38 §53, U69, 2026-10-20): the defaults are
-    <b>Oncostudio-Research's own</b> — the executor reads <code>TrainingConfig</code> from the pinned Research clone
-    (<code>configs/training_config.py</code>) instead of carrying values of its own, so a Research update changes them
-    with it. At the pin (767b753, unchanged from 1ef108b) that is <code>train.num_train_epochs</code> 1000, a patch validation every epoch
+    <b>Oncostudio-Research's own</b> — the executor reads <code>TrainingConfig</code> from the Research commit it prepared last
+    (<code>configs/training_config.py</code>; the newest <code>main</code> a submission fetched, E-DEFAULTS-MAIN) instead of carrying values of its own, so a Research update changes them
+    with it. At main 4ac58a1 (the same values as the lock's 767b753) that is <code>train.num_train_epochs</code> 1000, a patch validation every epoch
     (<code>train.eval_interval</code> 1 — the best model is picked from these), a <b>full</b> sliding-window validation
     every 50 epochs (<code>train.full_eval_interval</code> 50), early stopping after two full validations in a row
     without improvement (<code>train.full_eval_patience</code> 2), 8 data-loader workers, <code>AdamWConfig</code> (its own learning rate, 1e-4 at the pin)
@@ -164,7 +164,12 @@
       naming what can run. A job on a verified commit runs every stage on it: host stages from its own clone, workspace
       stages in <code>ws-&lt;user&gt;-r&lt;short&gt;</code> (a container of its image beside <code>ws-&lt;user&gt;</code>), the trainer
       from an image built from that clone. The job records the commit in <code>research</code> and <code>pipeline.commit</code>;
-      <code>params.pipeline.research_commit</code> stays as it was sent, so a rerun of a job that named none fetches again.</li>
+      <code>params.pipeline.research_commit</code> stays as it was sent, so a rerun of a job that named none fetches again.
+      <b>On the hub (D513, S-RERUN-FETCH):</b> <i>Re-run</i> also drops a commit the old job had named (from its parameters and
+      from the changed-parameters record), and the loop, a round's training, a policy and a stored pipeline never send one:
+      every new job fetches unless the person names a commit in that submission. The job page's <i>pipeline</i> line stays
+      empty until the first stage has fetched; then the hub takes commit and image from that stage's
+      <code>stage_finished</code> event, or from the next poll of the job.</li>
       <li><code>train.post_processing</code> (bool, default false). Research main runs nnPostProcessing at the end of every
       training unless told not to. On a commit that has it (contract 3) the writer always names it:
       <code>post_processing=PostProcessingConfig(enabled=False)</code> unless this is true, so runs stay comparable with
@@ -872,6 +877,10 @@
   </ol>
   <p><i>Advanced: any template, any cohort</i> opens the old wizard (<code>/training/advanced</code>). The old
   <code>/training/projects/&lt;id&gt;</code> links open the wizard at that project's items.</p>
+  <p id="rerun-commit"><b>A re-run fetches the newest research code (§142.1, D513).</b> <i>Edit &amp; re-run</i> on a job page
+  opens that form with the job's settings, except its research commit: the field is empty, and empty means the newest
+  origin/main, fetched when you submit. Type a commit to use that one for this submission only. The automation policy and
+  <i>Pipelines</i> do not offer the field and drop a commit saved earlier when they are saved again.</p>
   <p><b>The counts.</b> <i>Approved</i> in the Review column is the item's review state (for Excel-era rows, their labels
   count as Legacy); the label-state counts are usable labels by the state of the newest human label of the project's own
   (§44). The loop strip's <i>valid</i> is the validation set frozen at the project's first Train (empty until then); the

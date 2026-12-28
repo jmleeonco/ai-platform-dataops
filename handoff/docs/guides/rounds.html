@@ -90,6 +90,10 @@
   already holds a version keeps it until it is renamed. The version is the model's highest of any line plus one on the
   last number (<code>2.0.0</code> → <code>2.0.1</code>), <code>0.0.0</code> for a new model; the strip's
   <code>policy.model_name</code> and the app's <code>PUT …/round-policy</code> answer name that family.</p>
+  <p id="rounds-fresh-research"><b>Research code (CONTRACT §142.1, D513).</b> An iteration, a round's training and the default
+  pipeline never send a <code>pipeline.research_commit</code> stored in the policy or the pipeline: each job fetches the newest
+  origin/main when it is submitted. Only a commit a person names in that submission is sent
+  (<a href="training.html#research-commit">details</a>).</p>
   <p id="iterations-rename"><b>v1.88 §97.3 (S90):</b> a renamed model is followed — a loop whose project deployed to
   the old name (or the policy's <code>model_name</code>, which the rename rewrites) deploys to the new name; the
   iterations' recorded deploy (family, path) is renamed with it.</p>
