@@ -280,9 +280,10 @@
   similar past projects. <b>Labeling ends</b> after scans left ÷ pace, in working days from today. Then <b>7 days Training
   and 7 days CQA</b> (calendar days): release = labeling end + 14 days; in Training its start + 14 days; in CQA its start +
   7 days. When that day is already past there is no estimate: the row, the project and the request say <i>overdue since</i>
-  that day (§148.6, <code>overdue_since</code>, <code>release_est</code> null). A project is released when the last of its ROIs is. When nothing was delivered for 10 working
+  that day (예정일 지남; §148.6, <code>overdue_since</code>, <code>release_est</code> null) in red, the timeline puts the red
+  diamond on it, and <i>Sort › release date</i> lists these first. A project is released when the last of its ROIs is. When nothing was delivered for 10 working
   days and scans remain, the row says <i>no delivery since …</i> and its date is marked <i>uncertain</i>; when no date can
-  be computed the row says why (<i>no cases yet</i>, <i>no goal set</i>). A plan's date always wins over the estimate. Until a
+  be computed the row says why (<i>no cases yet</i>, <i>no deliveries yet</i>, <i>no goal set</i>). A plan's date always wins over the estimate. Until a
   hub has S-ROADMAP-STAGES, the page shows that hub's older estimate under the new words.</p>
   <p id="roadmap-back-test"><b>Which pace, checked against the past (2026-12-28).</b> The own pace is that of the <b>last 5
   working days</b>; when nothing was delivered in them, of the last 10, else of the whole project. The rule was chosen on the
@@ -471,8 +472,8 @@
   off too; ROIs without a packaged model show as before (planned, not started, on hold). The stage is the hub's: a released
   ROI whose next version is under way gets Labeling / Training / Validating from the hub and is drawn. A project left
   with no row has no group and no card; a card's ROI chips are the rows drawn. On prod that is 46 rows instead of 66.
-  Since §148.1 a packaged ROI that an open project lists but has not started is <i>Labeling</i> at 0 % and is drawn again;
-  <i>Validating</i> above is CQA.</p>
+  <i>Validating</i> above is CQA. A released ROI that an open project only lists stays off (§148.6: the hub gives it the
+  stage Released); an ROI without a release that a project has not started is <i>Labeling</i> at 0 %.</p>
   <p id="roadmap-own-count"><b>An open project's own progress (W-UNITY-ROADMAP, U392, 2026-12-21).</b> A row whose ROI an
   open project works on while past projects also hold it shows the open project's labels out of the open project's goal
   (its goal, else its items) and the open project's estimate — not the sum over every project, nor a past project's date:
