@@ -285,6 +285,11 @@
   days and scans remain, the row says <i>no delivery since …</i> and its date is marked <i>uncertain</i>; when no date can
   be computed the row says why (<i>no cases yet</i>, <i>no deliveries yet</i>, <i>no goal set</i>). A plan's date always wins over the estimate. Until a
   hub has S-ROADMAP-STAGES, the page shows that hub's older estimate under the new words.</p>
+  <p id="roadmap-patch-cqa"><b>A new patch version is CQA (§148.7).</b> When a newer version of a released model is deployed and only its
+  last number changed (Abdomen 2.0.0 released, 2.0.9 deployed), its ROIs are in <b>CQA</b> until that version is released, also
+  without a project: expected release = its deploy + 7 days, then <i>overdue since</i>. The shipped version stays the released
+  one. ROIs still being labelled stay in Labeling. Models never released that an earlier package already passed over are not
+  listed.</p>
   <p id="roadmap-back-test"><b>Which pace, checked against the past (2026-12-28).</b> The own pace is that of the <b>last 5
   working days</b>; when nothing was delivered in them, of the last 10, else of the whole project. The rule was chosen on the
   11 projects with at least 50 delivered scans: standing on the day of the 25 % and of the 50 % scan, knowing only what
@@ -474,6 +479,15 @@
   with no row has no group and no card; a card's ROI chips are the rows drawn. On prod that is 46 rows instead of 66.
   <i>Validating</i> above is CQA. A released ROI that an open project only lists stays off (§148.6: the hub gives it the
   stage Released); an ROI without a release that a project has not started is <i>Labeling</i> at 0 %.</p>
+  <p id="roadmap-model-groups"><b>A deployed patch version is CQA, also without a project (CONTRACT §148.7, D512).</b> A model
+  that is deployed with only the last number above the released version (Abdomen 2.0.9 after 2.0.0) puts its ROIs in
+  <i>CQA</i> with the badge <i>next version</i>; labeling still going on wins. A next version in Training or CQA is drawn
+  whatever is released. Grouped by project, such ROIs stand under their model, <i>Abdomen 2.0.9</i>, after the projects; the
+  model's own row has the same five columns: <i>Released</i> is the version shipped (<i>+n</i> = its ROIs were shipped with n
+  other versions too), <i>CQA</i> starts on the day the new one was deployed. A model with more than 10 ROIs is folded until
+  you open it; a stage count or a search opens it, so the CQA count shows every ROI it counts. In the timeline the
+  released diamond is followed by the CQA bar of the new version. The ROI catalogue keeps calling these ROIs
+  <i>Released</i> (Hub stage column and CSV): it says what is shipped.</p>
   <p id="roadmap-own-count"><b>An open project's own progress (W-UNITY-ROADMAP, U392, 2026-12-21).</b> A row whose ROI an
   open project works on while past projects also hold it shows the open project's labels out of the open project's goal
   (its goal, else its items) and the open project's estimate — not the sum over every project, nor a past project's date:

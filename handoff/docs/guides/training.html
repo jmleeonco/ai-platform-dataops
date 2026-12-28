@@ -153,19 +153,18 @@
     <li id="research-commit"><b>Which research commit; nnPostProcessing; volumes per epoch</b> (E-MAIN-RUN, U351, U352,
     D465/D466, CONTRACT §142, 2026-12-10): three optional parameters of every template with a train block.
     <ul>
-      <li><code>pipeline.research_commit</code> (string). <b>Its default follows origin/main</b> (E-FOLLOW-MAIN, §142, <a
-      href="../components/executor.html#follow-main">how</a>): the newest origin/main commit that passed verify, which is
-      also what <code>/api/health</code> names under <code>research.default</code>. A job that sends nothing runs that commit
-      and carries it on every stage, so a later default never moves it. If a newer origin/main fails verify, the previous
-      default stays and <code>follow</code> on this parameter says which check failed. The lock's own commit (767b753) can
-      still be named. Before E-FOLLOW-MAIN the default was the lock's commit. Any other value must be a
+      <li><code>pipeline.research_commit</code> (string). <b>Empty by default: the job fetches origin/main when it is
+      submitted</b> (E-FETCH-ON-SUBMIT, §142.1, <a href="../components/executor.html#follow-main">how</a>). Its first stage,
+      Prepare research code, runs <code>git fetch origin</code>; a commit not seen before is built and verified there (about 5
+      minutes). If GitHub is not reached or the verify fails, the job stops there with the reason and does not run on an older
+      commit. The commit is then fixed for the job, also after a resume. A named commit skips the fetch; the lock's own
+      (767b753) can be named too. Any other value must be a
       commit the adapter verified on its own image: <code>options_verified</code> lists them (0dbd346f = Research main
       2adcc4f1 + the vectorised Dice and <code>samples_per_epoch</code>). Anything else is <code>422 research_unverified</code>
       naming what can run. A job on a verified commit runs every stage on it: host stages from its own clone, workspace
       stages in <code>ws-&lt;user&gt;-r&lt;short&gt;</code> (a container of its image beside <code>ws-&lt;user&gt;</code>), the trainer
-      from an image built from that clone. The job records the commit in <code>params.pipeline.research_commit</code>; its run
-      records <code>pipeline_sha</code>, <code>pipeline_image</code> and <code>research</code>. A job submitted before the
-      default moved runs what it ran.</li>
+      from an image built from that clone. The job records the commit in <code>research</code> and <code>pipeline.commit</code>;
+      <code>params.pipeline.research_commit</code> stays as it was sent, so a rerun of a job that named none fetches again.</li>
       <li><code>train.post_processing</code> (bool, default false). Research main runs nnPostProcessing at the end of every
       training unless told not to. On a commit that has it (contract 3) the writer always names it:
       <code>post_processing=PostProcessingConfig(enabled=False)</code> unless this is true, so runs stay comparable with
