@@ -38,6 +38,12 @@
     commercial use — CC0, CC BY, CC BY-SA, CC BY-ND; NC, non-CC and unknown licences are left out) + every train/valid case of our deployed models, by
     model, source cohort, modality and country (<code>app/admin/nninteractive.py</code>)</td><td>admin</td></tr>
   <tr><td>Reconciliation API</td><td><code>/api/v1/profiles…</code>, <code>/api/v1/evaluations/…/cases</code> (§8.2)</td><td>the hub (service token)</td></tr>
+  <tr id="release-presets"><td>ROI 프리셋</td><td><code>/releases/&lt;version&gt;/presets</code>, as JSON <code>GET /api/v1/releases/&lt;version&gt;/presets</code> (§150) — the ROI
+    preset file a package is downloaded with (<a href="../guides/release-flow.html#generated-presets">what is added</a>): new entries with their
+    values, MR routes added, changes against the base package, points to look at; the JSON also holds the whole file (<code>presets</code>). One
+    function makes it for the zips, the page and the API (<code>app/packaging/presets.py</code>); the cached zip is rebuilt when its result changes. This site's
+    own pages (package, release, compare, profile, ROI views) take the deployed model of a structure from the same completed file</td>
+    <td>page: anyone for a package anyone may download, else signed-in; API: service token or session</td></tr>
   </tbody></table></div>
 </section>
 
