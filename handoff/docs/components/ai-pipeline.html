@@ -854,7 +854,9 @@
     &lt;version&gt; --by … --order … [--notes file.md]</code>. The notes file (summary, known limits) goes at the top of the draft. The
     marker carries <code>request {by, order, at, notes}</code>. A requested draft never queues an evaluation, and the detector keeps
     it up to date until a released package ships the version. Refused: a version that is not above the shipped one, has the shipped
-    weights, is hidden or has no folder.</li>
+    weights, is hidden or has no folder. Since U418 a family the release does not ship can be drafted too (Liver_Segments 1.0.0): the
+    notes say <b>새 모델</b>, there is no old side, <code>shipped_version</code> is null and research structures need no decision; a
+    <code>package_changes.json</code> in the folder is kept.</li>
     <li><b>Usage flags.</b> Every draft holds <code>usage_flags.csv</code>: per structure the flag shipped today (and by which model),
     the flag in the store and the flag of the draft. A changed structure stays at its shipped flag in the draft; one that nothing
     ships starts at research. Both are listed in the notes, on the page and as <code>usage_decisions[]</code> for a person to decide.
