@@ -88,6 +88,22 @@
   <p>The release notes (<code>RELEASE_NOTES.md</code> in the package folder, and the release page) are written by the tool from the diff and your summary, and list the tickets with title, status and link — so a reader can go from a package to the tickets it closed and back.</p>
 </section>
 
+<section id="pack-upcoming">
+  <h2>Making a package from the upcoming release</h2>
+  <p>배포 › 릴리즈, the row <i>Upcoming release</i>: <b>Create package</b> / 패키지 만들기 (CONTRACT §151, U417; any signed-in user). One page, ready
+  to create as it opens; nobody picks a file or a folder.</p>
+  <ul>
+    <li><b>Updated models</b> are ticked: newer versions of models the base package ships. <b>New models</b> are not ticked: families the
+    base does not have. Open a model to see its ROIs, each with its tag, <i>release</i> or <i>research</i>.</li>
+    <li><b>Version</b>: the proposed number, editable. A second-number change asks for the major tick, as in the wizard.</li>
+    <li><b>What the package will hold</b> follows the ticks: models, preset changes, tag changes, config files, warnings. It writes nothing.</li>
+    <li><b>Tags</b>: a lead or an admin clicks a ROI to change its tag, with a reason. It is saved right away, for every later package.</li>
+    <li>Summary and Jira tickets are optional; without a summary one is written from the changes.</li>
+    <li><b>Create</b> makes a <i>candidate</i> and opens its page, with the download and, after QA, 릴리즈로 표시.</li>
+  </ul>
+  <p>The wizard below stays for a package from files on your PC: the link <b>Advanced: from a folder</b> / 고급: 폴더에서 만들기.</p>
+</section>
+
 <section id="new-release">
   <h2>Making a new release from a folder</h2>
   <p>You need a folder on your PC that holds what changed — any subset is fine; everything you do not include is taken from the base release:</p>
@@ -98,7 +114,7 @@
   <tr><td>anything else</td><td>ignored, listed as such</td></tr>
   </tbody></table></div>
   <ol>
-    <li><b>폴더 선택</b> — 배포 › 새 릴리즈, pick the folder (Chrome or Edge: the browser uploads the folder's files; the hub never reads a path on your PC). Choose the base release (default: the latest released). Upload runs per file with a progress bar; a file up to 2 GiB.</li>
+    <li><b>폴더 선택</b> — 배포 › 릴리즈 › Advanced: from a folder, pick the folder (Chrome or Edge: the browser uploads the folder's files; the hub never reads a path on your PC). Choose the base release (default: the latest released). Upload runs per file with a progress bar; a file up to 2 GiB.</li>
     <li><b>변경 사항</b> — read the diff: per config file the entries added, modified, removed; per model new / changed / unchanged; a summary line of ROIs and routings. Nothing is written yet.</li>
     <li><b>버전</b> — the proposed version with the reason (<i>+1 ROI → 1.7.1</i>, <i>fix only → 1.7.0.4</i>). Tick <i>큰 변경 (major)</i> for a MINOR bump. Edit the number if you must; the rules above apply.</li>
     <li><b>릴리즈 노트</b> — write the summary (required); edit the generated change lines; tick the JIRA tickets (search) or paste keys / links.</li>
@@ -154,7 +170,7 @@
   <p id="generated-presets"><b>The ROI preset file is completed on download</b> (CONTRACT §150, U415, D518, 2026-12-29). A structure a new
   model starts to make needs an entry in <code>default_roi_presets.json</code>, or OncoStudio has no model and no settings for it. Every
   whole-package zip (also a country build and a candidate's zip) now holds the package's stored file plus a plain entry for each such
-  structure: the model that makes it, every processing setting 0 or off, a fixed colour. A structure that only had a CT entry and that a new
+  structure, <i>release</i> or <i>research</i>: the model that makes it, every processing setting 0 or off, a fixed colour. A structure that only had a CT entry and that a new
   MR model makes gets its MR route. Entries that exist are never changed, so a change to one of them (another model, a threshold) is still
   made by a person in the package's file. The folder on the server is not written, and packages made before 2026-12-29 are downloaded as
   they were. What a package gets, and what to look at (two models for one structure, a model that is not in the package, no region), is on

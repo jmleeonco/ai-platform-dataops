@@ -44,6 +44,11 @@
     function makes it for the zips, the page and the API (<code>app/packaging/presets.py</code>); the cached zip is rebuilt when its result changes. This site's
     own pages (package, release, compare, profile, ROI views) take the deployed model of a structure from the same completed file</td>
     <td>page: anyone for a package anyone may download, else signed-in; API: service token or session</td></tr>
+  <tr id="roi-usage"><td>사용 구분 (release / research)</td><td><code>/roi/#tab-aliases</code>, column <b>사용 구분</b>; <code>GET /api/v1/roi-usage</code>,
+    <code>PUT /api/v1/roi-usage/&lt;CT|MR&gt;/&lt;roi&gt; {usage, reason}</code> (§151.4; also under <code>/api/v1/deploy/</code>) — what each structure ships as, one
+    row per official ROI name and modality with who, when and why. First content: the tags of 1.7.0.4 (318 rows, 57 research). The file is
+    <code>data/roi_usage.csv</code> in this repo; every edit is one commit of it (<code>app/roi/usage.py</code>). It counts for the next package made, never for
+    an existing one</td><td>read: anyone signed in; change: lead (research) and admin</td></tr>
   </tbody></table></div>
 </section>
 
