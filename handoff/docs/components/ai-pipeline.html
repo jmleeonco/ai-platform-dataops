@@ -493,8 +493,10 @@
   candidate build above it (the page says "partly packaged as …"). <code>models[]</code> holds, per family, its newest model release (a
   release copy with <code>RELEASED.json</code>, not withdrawn, not hidden, no <code>Family/x.y.z</code> entry of
   <code>MINOR_RELEASE_DOCS_ONLY</code>) above the version that build ships and differing from it in
-  the first or middle number (<code>kind: updated</code>). Since v2.29 (§151.2) families the build does not ship are in
-  <code>new_models[]</code> instead (<code>kind: added</code>, <code>from_version</code> null): the newest version from 1.0.0 on with weights and
+  the first or middle number (<code>kind: updated</code>). Since v2.30 (§151.2, U418) it also holds a family
+  the build does not ship when its newest version has a model-release record and is not on the known-broken list: <code>kind: new</code>,
+  <code>from_version</code> null, <code>rois</code> as names and their tags in <code>roi_usage: [{roi, usage}]</code>; first case
+  Liver_Segments 1.0.0. The other families the build does not ship are in <code>new_models[]</code> (<code>kind: added</code>, <code>from_version</code> null): the newest version from 1.0.0 on with weights and
   fingerprint, with or without a model-release record (<code>recorded</code>), <code>rois: [{roi, usage}]</code>; hidden families and
   documents-only versions stay out. A plain deploy (last number only) and a never-released <code>0.y.z</code> are not in it. Each model:
   <code>{family, from_version, to_version, kind, packaged_as, released_at, released_by, steps[], rois[], rois_added[], rois_removed[],
