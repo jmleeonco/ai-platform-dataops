@@ -158,11 +158,21 @@
   <p>The hub's first page (<b>ROI roadmap</b>, <code>/roadmap</code>; the landing page for leads and admins, in every
   account's menu, labelers included — USER 2026-10-17) shows, for every ROI and modality, how far it is and when it is
   planned to come out.</p>
+  <p id="roadmap-unreleased"><b>Only what is not released yet (CONTRACT §148.8, U416, D519, W-ROADMAP-UNRELEASED).</b> The
+  roadmap leaves out, in every view, count and card, a patch of a model that is already shipped (HNN 2.1.3 after 2.1.0) and
+  a project whose model is released (Kidney_Cortex with Kidney 2.1.0). A ROI of such a project stays under another open
+  project that works on it; a project that only lists an already released ROI, with no label for it, does not. Labeling and
+  Training of a next version stay, and so does the CQA of a model never released. Requests and project pages still say CQA
+  for a patch.</p>
+  <p id="roadmap-recent"><b>Recently released</b> (최근 출시) stands above the counts when a product package came out in the
+  last 30 days: its version (a link to the package's page), the date, the number of new ROIs and the models changed in it
+  with their versions. Customer builds, candidates and models that are only deployed are not listed; without a package in
+  30 days the block is not drawn. Visitors without a login see it too.</p>
   <ul>
     <li><b>The five words</b> (CONTRACT §148.1, U410, W-ROADMAP-STAGES): <i>Labeling</i>, <i>Training</i>, <i>CQA</i>,
     <i>Released</i> and <i>Estimated Release</i> — in the counts, the filters, the timeline, the table, the dialogs and the
-    Stages help. Click a count to filter; <i>Released</i> counts and opens the ROIs released in the last 30 days (they are
-    not in the default list); <i>Estimated Release</i> shows the next date expected and sorts by it. The stage follows the
+    Stages help. Click a count to filter; <i>Released</i> counts and opens the ROIs a product package brought out in the last
+    30 days (they are not in the default list). <i>Estimated Release</i> is a column and a diamond, not a count (§148.8). The stage follows the
     data unless a lead sets it in the plan (the tooltip then names the stage the data says). An ROI without a label yet is
     <i>Labeling</i>, <i>not started</i>, 0 %. <i>On hold</i> is a mark beside the stage. Old links and saved filters keep
     working: <code>?stage=validating</code> opens CQA, <code>planned</code> and <code>none</code> open Labeling.</li>
@@ -297,7 +307,8 @@
   listed. The new version is looked for in the family the ROI was shipped with: Kidney 2.1.1 after 2.1.0 is CQA, although a
   newer Abdomen model also contains the kidney cortex. An open project that only lists the ROI and has no label for it
   (Liver, Duodenum) adds nothing to it: no Labeling bar, no goal, and the ROI stands under its model. A higher version
-  folder holding the same model file as the released one is not a new version.</p>
+  folder holding the same model file as the released one is not a new version. Since §148.8 the roadmap no longer draws these
+  ROIs (<a href="#roadmap-unreleased">above</a>); the stage stays on requests and project pages.</p>
   <p id="roadmap-back-test"><b>Which pace, checked against the past (2026-12-28).</b> The own pace is that of the <b>last 5
   working days</b>; when nothing was delivered in them, of the last 10, else of the whole project. The rule was chosen on the
   11 projects with at least 50 delivered scans: standing on the day of the 25 % and of the 50 % scan, knowing only what
@@ -487,6 +498,8 @@
   with no row has no group and no card; a card's ROI chips are the rows drawn. On prod that is 46 rows instead of 66.
   <i>Validating</i> above is CQA. A released ROI that an open project only lists stays off (§148.6: the hub gives it the
   stage Released); an ROI without a release that a project has not started is <i>Labeling</i> at 0 %.</p>
+  <p class="small"><i>Since §148.8 the roadmap draws only the model groups of models never released; the patches described next
+  are left out.</i></p>
   <p id="roadmap-model-groups"><b>A deployed patch version is CQA, also without a project (CONTRACT §148.7, D512).</b> A model
   that is deployed with only the last number above the released version (Abdomen 2.0.9 after 2.0.0) puts its ROIs in
   <i>CQA</i> with the badge <i>next version</i>; labeling still going on wins. A next version in Training or CQA is drawn
