@@ -171,7 +171,8 @@
   false}</code> with the registry's spelling, so a second entry cannot be made by spelling. Anything else is stored as the
   hub's own ROI (table <code>roi_custom</code>: name as typed, modality, who, when) → <code>201 {official: name, created:
   true}</code>. An empty name, one over 100 characters or one with <code>,</code> <code>|</code> or a control character →
-  422, as is a modality other than CT or MR.</p>
+  422, as is a modality other than CT or MR. After an edit the hub reads the registry file again before it changes its
+  own rows, so a slow file share delays that edit only, no other page (S-POOL-503, 2026-12-29).</p>
   <p>A custom ROI is part of the registry the hub serves. <code>/svc/v1/roi/registry.json</code> lists it as <code>{official:
   name, aliases: [], source: "hub"}</code> (the file's entries say <code>source: "aipipeline"</code>), and
   <code>registry.csv</code> has a row for it with no alternative names. The converter's alias table and the executor's

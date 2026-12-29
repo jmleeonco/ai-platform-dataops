@@ -50,7 +50,8 @@
   default option) read the executor's facts — info, templates, account links — before they take a database connection,
   and a failed answer is remembered for 30 s; the loop's own moves after an executor event run on the background
   poller's connection. A slow executor makes these facts late (the pages say the executor is unavailable), never the
-  whole hub unavailable.</p>
+  whole hub unavailable. Since S-POOL-503 (2026-12-29) this holds for every wait: the model folders, the PACS crawl
+  (saved after each day it asked for) and the lock that lets one Train run per project at a time.</p>
   <p id="rounds-presser"><b>v1.60 §76.3 (S51):</b> an iteration's Train and the default pipeline are sent under the
   hub's own identity as before; once the executor lists <code>hub_vouches</code> the job names the person who pressed
   Train as its requester at the executor too (not <code>app:hub</code>), so that person may cancel or stop it there and
