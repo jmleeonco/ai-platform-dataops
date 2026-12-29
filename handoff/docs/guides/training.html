@@ -666,6 +666,13 @@
     for the version line. The job record keeps <code>cohort.base</code> {family, version, source, job_id | dataset, train_n,
     valid_n, dropped_n, left_out_n, drop} and marks the model's rows <code>from_base</code>; Dashboard rows carry
     <code>base</code> {family, version}.</li>
+    <li id="train-from-model-dataset"><b>From an existing model — another data set, the hub</b> (S-BASE-DATASET, U424).
+    <code>cohort.base</code> also takes <code>dataset {name, version}</code>: a data bundle of the server
+    (<code>/mnt/deploy/data/&lt;name&gt;/&lt;version&gt;</code>) used instead of the model's own data, for example
+    <code>{"family": "Prostate", "version": "2.0.0", "dataset": {"name": "Prostate_261230", "version": "0.0.1"}}</code>.
+    Classes, counts and <code>drop</code> are the named set's; the new model stays in the model's family. A set the server
+    does not have is refused (<i>data set not found: &lt;name&gt; &lt;version&gt;</i>), and so is one together with
+    <code>map_fix</code>. Route only: the wizard does not offer it.</li>
     <li id="train-from-model-added-rois"><b>From an existing model — added ROIs, the hub</b> (v1.91 §100.2, U216,
     S97). Preview and Submit with <code>cohort.base</code> take <code>rois</code> = the model's classes <b>plus</b> zero or
     more added ROIs (official names or any spelling the registry or a hub alias maps; the model's classes first, then
