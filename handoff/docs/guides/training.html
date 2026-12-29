@@ -620,7 +620,7 @@
     6).</li>
     <li id="executor-slow">A slow or unreachable executor (S49b, 2026-11-02) no longer makes the whole hub answer
     <i>database unavailable</i>: no training page or action keeps a database connection while it waits for the
-    executor; its info, templates and account links are fetched once for all pages at a time (only the first 2 s of a fetch are waited for — later pages do not wait — then the page says <i>the training executor has not answered yet</i>), a failure is remembered
+    executor; its info, templates and account links are fetched once for all pages at a time (only the first 2 s of a fetch are waited for — later pages do not wait — then the page says <i>the training executor has not answered yet</i>; the models' data lists, and so the counts of the ROI catalog, are the exception: a page opened while they are first read waits for that read, at most 35 s), a failure is remembered
     for 30 s (the banner says why), a stale answer is shown while it is refreshed, and the 30 s job poll uses a
     connection of its own.</li>
     <li id="items-anywhere-hub">What the hub checks (S49): every item must be a usable label the search would return — any human
