@@ -68,7 +68,7 @@
   <code>{me: null, now, version, contract_version, public: true}</code>. The hub forwards the public 배포 reads to ai-pipeline as
   <code>X-Hub-User: public</code> / <code>X-Hub-Role: general</code> (<code>app/ui/routes_deploy.py</code> <code>deploy_read / public_path</code>, S47);
   a labeler's session is forwarded the same way on those reads, except the job poll <code>jobs/{id}</code>, which goes as the person (S52b, v1.61). On the hub the public set is the scope <code>public-read</code>
-  (<code>app/ui/auth.py</code> <code>PUBLIC_READ / blank_names</code>) on exactly <code>GET /ui/api/meta</code>, <code>roi-board</code>,
+  (<code>app/ui/auth.py</code> <code>PUBLIC_READ / blank_names</code>; a <code>by</code> that lists model versions, as in <code>absorbed[]</code> of the upcoming release, is no account and stays) on exactly <code>GET /ui/api/meta</code>, <code>roi-board</code>,
   <code>roi-board/{roi}/{modality}</code>, <code>roi-requests</code>, <code>registry/roi</code>, <code>deploy/_status</code> and the proxy's GET;
   every other <code>/ui/api</code> route answers 401 without a session (<code>tests/test_public_view_v155.py</code> walks them all). Every signed-in account, labelers
   included, sees the public set as well. The earlier public overview page (D76: project progress bars, releases, pipeline pin) is retired; its

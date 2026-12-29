@@ -114,7 +114,12 @@
   <p id="known-broken"><b>A version known not to work</b> can be ticked, but the preview says why it fails and <b>Create</b> refuses it
   (409 <code>known_broken</code>); the wizard refuses it too. First entries: the CT2MR 1.0.0 models (and MR_TotalMuscle_CT2MR 1.0.1), which stop when the app hands them the
   image on the GPU.</p>
-  <p>The warnings are in English. A <i>documents-only</i> version (Kidney 2.1.0) can be packaged; the warning says who reserved it and why.</p>
+  <p>The warnings are in English. A <i>documents-only</i> version (MR_HNN 2.2.0) can be packaged; the warning says who decided it and why.</p>
+  <p id="absorbed-models"><b>A model that is no longer needed leaves by itself.</b> When the chosen models make everything a model of the base
+  makes, and the presets, landmarks and crop rules no longer use it, the package goes without it. First case: Abdomen 2.0.9 makes both
+  kidney cortices, so Kidney is not in 1.7.1. Leave Abdomen out and Kidney stays. The page says so in one line, which follows the ticks: <i>Kidney 2.0.0 leaves
+  the package: Kidney_Cortex_L/R are made by Abdomen 2.0.9</i>. <b>Keep 2.0.0</b> or <b>Keep 2.1.0</b> beside it keeps the model with that
+  version, <b>Undo</b> takes that back. 개요 › 릴리즈 노트 shows the same line under the upcoming release's models.</p>
   <p>The wizard below stays for a package from files on your PC: the link <b>Advanced: from a folder</b> / 고급: 폴더에서 만들기.</p>
 </section>
 

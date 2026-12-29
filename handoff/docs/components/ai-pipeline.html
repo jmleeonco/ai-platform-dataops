@@ -508,6 +508,16 @@
   <code>{state (not_evaluated | queued | running | succeeded | failed), data_version, dsc_mean, hd95_mean, n, compare}</code>, where
   <code>compare</code> = <code>{base_version, base_dsc_mean, base_hd95_mean, base_n}</code> of the packaged version on the same data version
   when those metrics exist, else null.</td></tr>
+  <tr id="absorbed"><td><code>absorbed[]</code> (v2.31 §151.2, U420) in <code>releases/upcoming</code>, the preview, <code>releases/changes</code>,
+  <code>spec/compare?target=upcoming</code> and the package record</td><td><code>[{family, packaged_as, base_version, newest_version, by:
+  ["Abdomen 2.0.9"], rois[]}]</code>: the base families the next package leaves out. A family is absorbed when (a) every structure it
+  makes, release or research, is also made by other models of the package of the same modality (compared by official registry name),
+  and (b) no config still uses it: no preset route (the entry's or a template's), no landmark whose contour the app takes from it, itself or
+  through a crop rule. The configs are the base's with the changes of the chosen versions' drafts. It is decided for each choice, one
+  family after the other; naming a family in <code>models</code> keeps it. A covered family that is still used stays, with a warning
+  unless the base already shipped it that way (MR_AbdChest, covered by MR_WholeBody). An absorbed family is not in <code>models[]</code>;
+  leaving it out moves the third number. Its model stays in the store and can be downloaded. First case: Kidney by Abdomen 2.0.9. Code:
+  <code>app/packaging/absorbed.py</code>.</td></tr>
   <tr id="from-upcoming"><td><code>POST releases/from-upcoming/preview</code>, <code>POST releases/from-upcoming</code> (§151.3)</td><td>Body
   <code>{models?: [{family, version}], remove?, version?, major?, usage?, notes?}</code>; without <code>models</code> the set above. The preview
   answers <code>{base, models[], presets{new, mr_routes, changed, points}, usage_changes[], configs[], proposal, warnings[]}</code> and
@@ -835,8 +845,9 @@
     <code>metrics</code> are the draft's controlled comparison, so a later failed or cancelled queue job of the pair does not hide the
     stored numbers). The other
     rows carry <code>source: "model_release"</code>. The virtual <code>upcoming</code> line, <code>releases/changes?target=upcoming</code>
-    and <code>spec/compare?target=upcoming</code> follow. A family in <code>MINOR_RELEASE_DOCS_ONLY</code> (default <code>Kidney</code>:
-    the user reserved the Kidney swap) gets documents only: no candidate entry and no queued evaluation. An entry
+    and <code>spec/compare?target=upcoming</code> follow. A family in <code>MINOR_RELEASE_DOCS_ONLY</code>, or one the
+    next package leaves out because its other models make its structures (<a href="#absorbed">absorbed</a>, today Kidney), gets documents
+    only: no candidate entry and no queued evaluation. An entry
     <code>Family/x.y.z</code> does the same for that one version (default also <code>MR_HNN/2.2.0</code>: not in 1.7.1, U409);
     the version stays visible with its evaluation, and the next version can be a candidate. Such an entry also takes a version with a
     model-release record out of <code>releases/upcoming</code> (default also <code>MR_TotalMuscle_CT2MR/1.0.0</code>, D509); a
