@@ -518,6 +518,17 @@
   unless the base already shipped it that way (MR_AbdChest, covered by MR_WholeBody). An absorbed family is not in <code>models[]</code>;
   leaving it out moves the third number. Its model stays in the store and can be downloaded. First case: Kidney by Abdomen 2.0.9. Code:
   <code>app/packaging/absorbed.py</code>.</td></tr>
+  <tr id="operational-rois"><td><code>operational[]</code> (v2.32 §152.1, U425) in <code>GET /api/v1/releases/{v}/presets</code>,
+  <code>releases/from-upcoming/preview</code> and <code>releases/uploads/{id}/analyze</code></td><td>The ROIs no model makes: OncoStudio builds
+  them from other ROIs after the models ran (<code>generation_type</code> 2 in the preset file). Each row
+  <code>{roi, modality, region, formula, parts[{roi, margin_mm, made_by[], operational}], ok, problems[]}</code>; a part is judged by the
+  entry's own image type and by its exact name, the routed model stands first in <code>made_by</code>. Points
+  <code>operational_part_missing</code> (no packaged model makes the part), <code>operational_and_model</code> (a model makes an ROI of the
+  same name), <code>operational_cycle</code>. The two previews also carry <code>operational_problems[{kind, roi, modality, part, text}]</code> =
+  what the base package does not have; with one, both create calls answer 409 <code>operational_problem</code> (<code>message</code> names ROI
+  and part) unless the body says <code>acknowledge_operational: true</code>, and the record then keeps
+  <code>operational_acknowledged {by, at, problems}</code>. The entries themselves are never changed. Code:
+  <code>app/packaging/operational.py</code>.</td></tr>
   <tr id="from-upcoming"><td><code>POST releases/from-upcoming/preview</code>, <code>POST releases/from-upcoming</code> (§151.3)</td><td>Body
   <code>{models?: [{family, version}], remove?, version?, major?, usage?, notes?}</code>; without <code>models</code> the set above. The preview
   answers <code>{base, models[], presets{new, mr_routes, changed, points}, usage_changes[], configs[], proposal, warnings[]}</code> and

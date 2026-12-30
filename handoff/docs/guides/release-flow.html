@@ -114,6 +114,14 @@
   <p id="known-broken"><b>A version known not to work</b> can be ticked, but the preview says why it fails and <b>Create</b> refuses it
   (409 <code>known_broken</code>); the wizard refuses it too. First entries: the CT2MR 1.0.0 models (and MR_TotalMuscle_CT2MR 1.0.1), which stop when the app hands them the
   image on the GPU.</p>
+  <p id="operational-rois"><b>Operational ROIs</b> (CONTRACT §152, U425) are made by no model: OncoStudio builds them from other ROIs after the
+  models ran, e.g. <i>Bowels_PRV</i> = Bag_Bowel ∩ Bowels with 10 mm margins. Their entries go from package to package unchanged. The preview
+  checks that the package still makes every part, that no model makes an ROI of the same name, and that none is built from itself. A
+  problem the base package does not have stops <b>Create</b> (409 <code>operational_problem</code>, the text names the ROI and the part)
+  until the person acknowledges it (<code>acknowledge_operational: true</code>); the record keeps who did.
+  On the page the problem stands above <b>Create</b> with a tick, <i>I know, create the package anyway</i>; changing the models asks again. The
+  <a href="/roi-catalog">ROI catalog</a> lists them under its table. The list with formulas and models
+  is on the site's <code>/releases/&lt;version&gt;/presets</code>.</p>
   <p>The warnings are in English. A <i>documents-only</i> version (MR_HNN 2.2.0) can be packaged; the warning says who decided it and why.</p>
   <p id="absorbed-models"><b>A model that is no longer needed leaves by itself.</b> When the chosen models make everything a model of the base
   makes, and the presets, landmarks and crop rules no longer use it, the package goes without it. First case: Abdomen 2.0.9 makes both
