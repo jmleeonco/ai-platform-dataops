@@ -533,7 +533,8 @@
   formula editor's store. <code>GET</code> → <code>{package, items[{roi, modality, released, next, edited, by, at, reason}], parts[{roi, modality,
   made_by[], operational}], regions[]}</code> for every signed-in role; <b>admin only</b>: <code>PUT …/{modality}/{roi}</code>
   <code>{region?, formula[], color?, reason}</code>, <code>DELETE …</code> <code>{reason}</code> (left out of the next package),
-  <code>POST …/reset</code> (drop the edit), <code>POST …/check</code> (the PUT's body + roi and modality, or <code>remove: true</code>; writes
+  <code>POST …/reset</code> (drop the edit), <code>POST …/check</code> (the PUT's body + roi and modality, or <code>remove: true</code> =
+  would the <code>DELETE</code> be accepted; 200 <code>{ok: true, released, next}</code>, <code>next</code> null for a removal, or 422; writes
   nothing, no audit row). A refusal is 422 <code>{detail, message}</code>, <code>message</code> one sentence. Edits live in the git-tracked
   <code>data/operational_rois.json</code>, one commit and one audit row (<code>operational_roi</code>) per change, and count for the next
   package that is <b>created</b>, whichever way; previews and record list them as <code>operational_changes[{roi, modality, action, from,
