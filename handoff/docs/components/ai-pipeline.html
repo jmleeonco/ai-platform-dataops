@@ -529,6 +529,16 @@
   and part) unless the body says <code>acknowledge_operational: true</code>, and the record then keeps
   <code>operational_acknowledged {by, at, problems}</code>. The entries themselves are never changed. Code:
   <code>app/packaging/operational.py</code>.</td></tr>
+  <tr id="operational-edits"><td><code>/api/v1/operational-rois</code> (v2.33 §152.4, U426), also under <code>/api/v1/deploy</code></td><td>The
+  formula editor's store. <code>GET</code> → <code>{package, items[{roi, modality, released, next, edited, by, at, reason}], parts[{roi, modality,
+  made_by[], operational}], regions[]}</code> for every signed-in role; <b>admin only</b>: <code>PUT …/{modality}/{roi}</code>
+  <code>{region?, formula[], color?, reason}</code>, <code>DELETE …</code> <code>{reason}</code> (left out of the next package),
+  <code>POST …/reset</code> (drop the edit), <code>POST …/check</code> (the PUT's body + roi and modality, or <code>remove: true</code>; writes
+  nothing, no audit row). A refusal is 422 <code>{detail, message}</code>, <code>message</code> one sentence. Edits live in the git-tracked
+  <code>data/operational_rois.json</code>, one commit and one audit row (<code>operational_roi</code>) per change, and count for the next
+  package that is <b>created</b>, whichever way; previews and record list them as <code>operational_changes[{roi, modality, action, from,
+  to}]</code>. With no edit the preset file is byte for byte what it was. A formula follows the app's own grammar; a name holds only A–Z,
+  a–z, 0–9 and _. Code: <code>app/packaging/operational_edits.py</code>.</td></tr>
   <tr id="from-upcoming"><td><code>POST releases/from-upcoming/preview</code>, <code>POST releases/from-upcoming</code> (§151.3)</td><td>Body
   <code>{models?: [{family, version}], remove?, version?, major?, usage?, notes?}</code>; without <code>models</code> the set above. The preview
   answers <code>{base, models[], presets{new, mr_routes, changed, points}, usage_changes[], configs[], proposal, warnings[]}</code> and
