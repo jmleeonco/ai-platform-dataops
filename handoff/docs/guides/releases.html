@@ -163,14 +163,19 @@
   project that works on it; a project that only lists an already released ROI, with no label for it, does not. Labeling and
   Training of a next version stay, and so does the CQA of a model never released. Requests and project pages still say CQA
   for a patch.</p>
-  <p id="roadmap-recent"><b>Recently released</b> (최근 출시) stands above the counts when a product package came out in the
-  last 30 days: its version (a link to the package's page), the date, the number of new ROIs and the models changed in it
-  with their versions. Customer builds, candidates and models that are only deployed are not listed; without a package in
-  30 days the block is not drawn. Visitors without a login see it too.</p>
+  <p id="roadmap-recent"><b>Recently released</b> (최근 출시, CONTRACT §148.9, U428, W-RECENT-MODELS) stands above the counts and
+  lists the <b>models</b> released in the last 30 days, newest first: name, version (from → to when there was an earlier
+  one), date, number of ROIs, and <i>in &lt;package&gt;</i> or <i>not in a package yet</i>. Models of the same day share a line.
+  Patches (2.1.0 → 2.1.3), versions below 1.0.0 and withdrawn releases are not listed. A product package of the last 30 days
+  has its own line: its version (a link to the package's page), the date, the number of new ROIs and the models changed in
+  it. Customer builds and candidates are not listed; with neither a model nor a package the block is not drawn. Visitors
+  without a login see the same. The figure
+  <i>Shipped in a package (last 30 days)</i> (패키지로 출시, W-STRIP-LABEL) below counts only the ROIs a product package brought
+  out, so it can be 0 under a list of released models.</p>
   <ul>
     <li><b>The five words</b> (CONTRACT §148.1, U410, W-ROADMAP-STAGES): <i>Labeling</i>, <i>Training</i>, <i>CQA</i>,
     <i>Released</i> and <i>Estimated Release</i> — in the counts, the filters, the timeline, the table, the dialogs and the
-    Stages help. Click a count to filter; <i>Released</i> counts and opens the ROIs a product package brought out in the last
+    Stages help. Click a count to filter; <i>Shipped in a package</i> counts and opens the ROIs a product package brought out in the last
     30 days (they are not in the default list). <i>Estimated Release</i> is a column and a diamond, not a count (§148.8). The stage follows the
     data unless a lead sets it in the plan (the tooltip then names the stage the data says). An ROI without a label yet is
     <i>Labeling</i>, <i>not started</i>, 0 %. <i>On hold</i> is a mark beside the stage. Old links and saved filters keep
