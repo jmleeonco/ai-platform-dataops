@@ -1661,7 +1661,9 @@
       example) could fill the training container's memory and be killed. The executor now sizes the number of
       full-validation loader workers to the container's memory from your dataset (classes × the largest validation
       case, at the target spacing the training resamples to — since E-DATASET-CHECK, not at its native size) and
-      says so in the Submit log; the Check dataset stage leaves out a validation case whose full validation cannot fit even with one worker (and stops the job only when that leaves too few cases). A model of a few classes is unchanged. If a training is still killed, the
+      says so in the Submit log; the Check dataset stage leaves out a validation case whose full validation cannot fit even with one worker (and stops the job only when that leaves too few cases). A model of a few classes is unchanged. Since 2027-01-01 the scores are also computed one class at a time, which
+      needs much less memory and gives the same values
+      (<a href="../components/executor.html#fullval-memory">E-PELVIS162-OOM</a>). If a training is still killed, the
       stage error says where (<i>during full validation, batch k/n</i>) and what the node's memory showed
       (<a href="../components/executor.html#e-fullval-full-eval-workers">executor</a>).</li>
     <li id="executor-deploy-default"><b>Every training job deploys</b> (v1.88 §97.1, E-DEPLOY): the deploy switch
