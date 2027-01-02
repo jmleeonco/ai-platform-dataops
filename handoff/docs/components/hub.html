@@ -1021,7 +1021,8 @@ clause compares <code>manifest.assignment_id</code> as a uuid (primary key). Hea
   notes, minting a deploy version, the registry csv read. Everything served from the database and the hub's volumes keeps
   working: login, projects, worklists, assignments, claims, events, label (RTSTRUCT) uploads and downloads
   (<code>/srv/labels</code>), imports (<code>/srv/imports</code>), pre-labels (<code>/srv/prelabels</code>); the model list,
-  hidden models and the loop's versions fall back to the registry. A probe every 10 s closes it again without a restart.
+  hidden models and the loop's versions fall back to the registry. A probe every 10 s closes it again without a restart,
+  also when the share was mounted anew from another server while old calls still hang on the dead mount (S-NAS-RECONNECT).
   The NAS itself is its owner's to fix.</span></div>
   <div class="note warn"><b>The hub restarted during label saves (OOM, 768 MB)</b><span>Before S132 the label upload, the
   pre-label pull and the §11.5 transport copies parsed the whole RTSTRUCT and walked every element: a 15 MB file peaked at
